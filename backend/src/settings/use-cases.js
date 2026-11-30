@@ -97,7 +97,10 @@ export function createSyncDatabaseToCloudUseCase(dependencies) {
 
   return async function syncDatabaseToCloud() {
     const current = await settingsRepository.getSettings();
-    const syncUrl = current && current.cloud_sync_url ? current.cloud_sync_url.trim() : "";
+    let syncUrl = "";
+    if (current && current.cloud_sync_url) {
+      syncUrl = current.cloud_sync_url.trim();
+    }
     if (!syncUrl) {
       throw new ValidationError("Cloud sync URL is not configured");
     }
@@ -130,7 +133,10 @@ export function createSyncDatabaseToCloudUseCase(dependencies) {
         filename: filename
       };
     } catch (error) {
-      const errorMessage = error && error.message ? String(error.message).slice(0, 200) : "Cloud sync failed";
+      let errorMessage = "Cloud sync failed";
+      if (error && error.message) {
+        errorMessage = String(error.message).slice(0, 200);
+      }
       const updatedFailure = Object.assign({}, current, {
         cloud_sync_last_at: nowIso,
         cloud_sync_last_status: "FAILED",

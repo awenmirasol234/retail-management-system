@@ -101,7 +101,11 @@ export function createHttpCloudSyncUploader(dependencies) {
         if (error && error.name === "AbortError") {
           throw new CloudSyncFailedError("Cloud sync upload timed out");
         }
-        throw new CloudSyncFailedError(error && error.message ? error.message : "Cloud sync upload failed");
+        let message = "Cloud sync upload failed";
+        if (error && error.message) {
+          message = error.message;
+        }
+        throw new CloudSyncFailedError(message);
       } finally {
         clearTimeout(timer);
       }
