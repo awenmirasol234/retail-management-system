@@ -169,6 +169,8 @@ export function PosPage(props) {
   const submittingSaleRef = useRef(false);
   const [paymentStage, setPaymentStage] = useState("idle");
   const [pendingReceipt, setPendingReceipt] = useState(null);
+  const soundEnabledRef = useRef(true);
+  const checkoutAudioRef = useRef(null);
 
   const [completedReceipt, setCompletedReceipt] = useState(null);
 
@@ -200,6 +202,59 @@ export function PosPage(props) {
       }
     };
   }, []);
+
+  useEffect(function loadSoundPreference() {
+    let active = true;
+    if (typeof Audio === "function" && !checkoutAudioRef.current) {
+      try {
+        const preloaded = new Audio("/sounds/checkout.mp3");
+        preloaded.preload = "auto";
+        if (typeof preloaded.load === "function") {
+          preloaded.load();
+        }
+        checkoutAudioRef.current = preloaded;
+      } catch (error) {
+        // Ignore audio preload errors
+      }
+    }
+    api.getSettings()
+      .then(function applySoundPref(result) {
+        if (!active) {
+          return;
+        }
+        let settings = result;
+        if (result && result.data) {
+          settings = result.data;
+        }
+        if (settings && settings.sound_enabled !== undefined) {
+          soundEnabledRef.current = Number(settings.sound_enabled) !== 0;
+        }
+      })
+      .catch(function ignoreSettingsError() {});
+    return function cleanupSoundPref() {
+      active = false;
+    };
+  }, []);
+
+  function playCheckoutSound() {
+    if (!soundEnabledRef.current || typeof Audio !== "function") {
+      return;
+    }
+    try {
+      let audio = checkoutAudioRef.current;
+      if (!audio) {
+        audio = new Audio("/sounds/checkout.mp3");
+        checkoutAudioRef.current = audio;
+      }
+      audio.currentTime = 0;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(function ignoreAudioError() {});
+      }
+    } catch (error) {
+      // Ignore audio playback errors
+    }
+  }
 
   function setProductAddingState(productId, state) {
     if (addingTimersRef.current[productId]) {
@@ -925,6 +980,7 @@ export function PosPage(props) {
       }
 
       const result = await api.processSale(payload);
+      playCheckoutSound();
       if (props.onShiftChange) {
         props.onShiftChange();
       }
