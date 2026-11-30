@@ -345,7 +345,7 @@ export function DashboardPage(props) {
           return (
             <div key={item.product_id || idx} className="flex items-center justify-between py-3">
               <div className="flex items-center gap-3 min-w-0 pr-3">
-                <ProductThumb imageUrl={item.image_url} name={item.product_name} size="sm" bg="white" />
+                <ProductThumb imageUrl={item.image_url} name={item.product_name} size="sm" bg="white" noBorder={true} />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium text-[#171717]">
                     {item.product_name}

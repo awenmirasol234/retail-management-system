@@ -51,7 +51,8 @@ describe("Refactored page rendering", function () {
     }));
     expect(html).toContain("Top Selling Products");
     expect(html).toContain("Century Tuna 180g");
-    expect(html).toContain("bg-white border border-[#E9E9E9]");
+    expect(html).toContain("rounded-xl bg-white flex");
+    expect(html).not.toContain("rounded-xl bg-white border border-[#E9E9E9]");
   });
 
   it("renders loading feedback while awaiting the first report", function () {
