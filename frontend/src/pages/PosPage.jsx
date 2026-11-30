@@ -204,7 +204,6 @@ export function PosPage(props) {
   }, []);
 
   useEffect(function loadSoundPreference() {
-    let active = true;
     if (typeof Audio === "function" && !checkoutAudioRef.current) {
       try {
         const preloaded = new Audio("/sounds/checkout.mp3");
@@ -217,23 +216,18 @@ export function PosPage(props) {
         // Ignore audio preload errors
       }
     }
-    api.getSettings()
-      .then(function applySoundPref(result) {
-        if (!active) {
-          return;
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        const savedSound = window.localStorage.getItem("storeflow_sound_enabled");
+        if (savedSound === "0") {
+          soundEnabledRef.current = false;
+        } else if (savedSound === "1") {
+          soundEnabledRef.current = true;
         }
-        let settings = result;
-        if (result && result.data) {
-          settings = result.data;
-        }
-        if (settings && settings.sound_enabled !== undefined) {
-          soundEnabledRef.current = Number(settings.sound_enabled) !== 0;
-        }
-      })
-      .catch(function ignoreSettingsError() {});
-    return function cleanupSoundPref() {
-      active = false;
-    };
+      }
+    } catch (error) {
+      // Ignore storage access errors
+    }
   }, []);
 
   function playCheckoutSound() {

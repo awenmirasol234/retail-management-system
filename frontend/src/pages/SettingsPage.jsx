@@ -141,7 +141,15 @@ export function SettingsPage(props) {
           data = result.data;
         }
         if (data) {
-          setFormData(normalizeSettings(data));
+          const normalized = normalizeSettings(data);
+          setFormData(normalized);
+          try {
+            if (typeof window !== "undefined" && window.localStorage) {
+              window.localStorage.setItem("storeflow_sound_enabled", String(normalized.sound_enabled));
+            }
+          } catch (error) {
+            // Ignore storage access errors
+          }
         }
         setSettingsLoadFailed(false);
         setLoading(false);
@@ -210,7 +218,15 @@ export function SettingsPage(props) {
         saved = result.data;
       }
       if (saved) {
-        setFormData(normalizeSettings(saved));
+        const normalizedSaved = normalizeSettings(saved);
+        setFormData(normalizedSaved);
+        try {
+          if (typeof window !== "undefined" && window.localStorage) {
+            window.localStorage.setItem("storeflow_sound_enabled", String(normalizedSaved.sound_enabled));
+          }
+        } catch (error) {
+          // Ignore storage access errors
+        }
       }
       setSuccessMessage("Settings saved successfully");
     } catch (error) {
