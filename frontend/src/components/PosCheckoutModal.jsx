@@ -376,6 +376,44 @@ export function PosCheckoutModal(props) {
     );
   }
 
+  let orderItemsContent = <p className="py-4 text-xs text-[#777777]">No items in current sale.</p>;
+  if (itemList.length > 0) {
+    orderItemsContent = (
+      <div className={productListClass}>
+        {itemList.map(function renderItem(item, index) {
+          let itemKey = String(index);
+          if (item.key) {
+            itemKey = item.key;
+          } else if (item.product_id) {
+            itemKey = item.product_id + "-" + String(index);
+          }
+          const qty = Number(item.quantity) || 1;
+          const unitPrice = Number(item.unit_price) || 0;
+          const lineTotal = Math.round(unitPrice * qty * 100) / 100;
+
+          let rowTitle = formatQuantity(qty) + " × " + item.product_name;
+          if (item.custom_amount !== null && item.custom_amount !== undefined) {
+            rowTitle = item.product_name;
+          }
+
+          return (
+            <div key={itemKey} className="flex items-start justify-between gap-3 py-2 text-xs">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium text-[#171717]">{rowTitle}</div>
+                {item.option_label && (item.option_id || item.custom_amount !== null) && (
+                  <div className="truncate text-2xs text-[#777777]">{item.option_label}</div>
+                )}
+              </div>
+              <span className="shrink-0 font-mono font-semibold text-[#171717]">
+                {formatPeso(lineTotal)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   const leftOrderSummary = (
     <section
       aria-label="Order Summary"
@@ -389,42 +427,7 @@ export function PosCheckoutModal(props) {
           <span className="font-mono text-xs text-[#777777]">{itemCountLabel}</span>
         </div>
 
-        {itemList.length === 0 ? (
-          <p className="py-4 text-xs text-[#777777]">No items in current sale.</p>
-        ) : (
-          <div className={productListClass}>
-            {itemList.map(function renderItem(item, index) {
-              let itemKey = String(index);
-              if (item.key) {
-                itemKey = item.key;
-              } else if (item.product_id) {
-                itemKey = item.product_id + "-" + String(index);
-              }
-              const qty = Number(item.quantity) || 1;
-              const unitPrice = Number(item.unit_price) || 0;
-              const lineTotal = Math.round(unitPrice * qty * 100) / 100;
-
-              let rowTitle = formatQuantity(qty) + " × " + item.product_name;
-              if (item.custom_amount !== null && item.custom_amount !== undefined) {
-                rowTitle = item.product_name;
-              }
-
-              return (
-                <div key={itemKey} className="flex items-start justify-between gap-3 py-2 text-xs">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium text-[#171717]">{rowTitle}</div>
-                    {item.option_label && (item.option_id || item.custom_amount !== null) && (
-                      <div className="truncate text-2xs text-[#777777]">{item.option_label}</div>
-                    )}
-                  </div>
-                  <span className="shrink-0 font-mono font-semibold text-[#171717]">
-                    {formatPeso(lineTotal)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {orderItemsContent}
       </div>
 
       <div className="mt-auto space-y-2.5">
@@ -488,6 +491,11 @@ export function PosCheckoutModal(props) {
     }
 
     const cashInputId = formId + "-cash-received";
+
+    let comboAutofocus = undefined;
+    if (!hasCustomerSelected) {
+      comboAutofocus = "";
+    }
 
     paymentBody = (
       <div className="flex flex-1 flex-col justify-between gap-3.5">
@@ -703,6 +711,11 @@ export function PosCheckoutModal(props) {
       newOptionLabel = '+ New Customer "' + customerQuery.trim() + '"';
     }
 
+    let comboAutofocus = undefined;
+    if (!hasCustomerSelected) {
+      comboAutofocus = "";
+    }
+
     paymentBody = (
       <div className="flex flex-1 flex-col justify-between gap-3.5">
         <div ref={comboboxContainerRef} className="relative">
@@ -716,7 +729,7 @@ export function PosCheckoutModal(props) {
               ref={customerInputRef}
               type="text"
               role="combobox"
-              data-autofocus={!hasCustomerSelected ? "" : undefined}
+              data-autofocus={comboAutofocus}
               aria-expanded={dropdownOpen}
               aria-controls={listboxId}
               aria-activedescendant={activeDescendant}
