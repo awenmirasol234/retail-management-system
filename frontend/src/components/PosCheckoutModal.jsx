@@ -870,11 +870,25 @@ export function PosCheckoutModal(props) {
     paymentStage = "processing";
   }
 
+  const isCreditPayment = props.paymentMethod === "CREDIT";
   let modalTitle = "Complete Checkout";
   if (paymentStage === "processing") {
-    modalTitle = "Processing Payment";
+    if (isCreditPayment) {
+      modalTitle = "Recording Utang";
+    } else {
+      modalTitle = "Processing Payment";
+    }
   } else if (paymentStage === "success") {
-    modalTitle = "Payment Confirmed";
+    const confirmedSale = props.confirmedSale || {};
+    let confirmedMethod = props.paymentMethod;
+    if (confirmedSale.payment_method) {
+      confirmedMethod = confirmedSale.payment_method;
+    }
+    if (confirmedMethod === "CREDIT") {
+      modalTitle = "Utang Recorded";
+    } else {
+      modalTitle = "Payment Confirmed";
+    }
   }
 
   let modalBody = (
@@ -928,6 +942,13 @@ export function PosCheckoutModal(props) {
   );
 
   if (paymentStage === "processing") {
+    let processingHeading = "Processing payment...";
+    let processingSubtext = "Finalizing sale and updating inventory";
+    if (isCreditPayment) {
+      processingHeading = "Recording utang...";
+      processingSubtext = "Updating customer credit ledger and inventory";
+    }
+
     modalBody = (
       <div
         role="status"
@@ -938,8 +959,8 @@ export function PosCheckoutModal(props) {
           <Loader2 className="h-9 w-9 animate-spin text-[#171717]" aria-hidden="true" />
         </div>
         <div className="space-y-1">
-          <p className="text-base font-semibold text-[#171717]">Processing payment...</p>
-          <p className="text-xs text-[#777777]">Finalizing sale and updating inventory</p>
+          <p className="text-base font-semibold text-[#171717]">{processingHeading}</p>
+          <p className="text-xs text-[#777777]">{processingSubtext}</p>
         </div>
       </div>
     );
@@ -958,9 +979,15 @@ export function PosCheckoutModal(props) {
       confirmedChange = confirmedSale.change_amount;
     }
 
-    let changeSummary = null;
-    if (confirmedMethod === "CASH" && Number(confirmedChange) > 0) {
-      changeSummary = (
+    let successHeading = "Payment Confirmed";
+    let secondarySummary = null;
+    if (confirmedMethod === "CREDIT") {
+      successHeading = "Utang Recorded";
+      secondarySummary = (
+        <p className="text-sm font-medium text-[#777777]">Added to customer ledger</p>
+      );
+    } else if (confirmedMethod === "CASH" && Number(confirmedChange) > 0) {
+      secondarySummary = (
         <p className="text-sm font-medium text-[#777777]">
           Change due:{" "}
           <span className="font-mono font-semibold text-[#171717]">
@@ -1017,11 +1044,11 @@ export function PosCheckoutModal(props) {
         </div>
 
         <div className="payment-fade-up space-y-1">
-          <p className="text-lg font-bold text-[#171717]">Payment Confirmed</p>
+          <p className="text-lg font-bold text-[#171717]">{successHeading}</p>
           <p className="font-mono text-base font-semibold text-[#171717]">
             {formatPeso(confirmedTotal)}
           </p>
-          {changeSummary}
+          {secondarySummary}
         </div>
 
         {viewReceiptAction}

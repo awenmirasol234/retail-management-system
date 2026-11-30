@@ -436,6 +436,58 @@ describe("PosCheckoutModal two-column redesign", function () {
     expect(successHtml).toContain("₱120.00");
     expect(successHtml).toContain("₱30.00");
     expect(successHtml).toContain("View Receipt");
+
+    const utangProcessingHtml = renderToString(
+      React.createElement(PosCheckoutModal, {
+        open: true,
+        onClose: function () {},
+        paymentMethod: "CREDIT",
+        onPaymentMethodChange: function () {},
+        items: sampleItems.slice(0, 1),
+        subtotal: 120,
+        discount: 0,
+        total: 120,
+        amountPaid: "0",
+        onAmountPaidChange: function () {},
+        customerId: "cust-1",
+        onCustomerIdChange: function () {},
+        submitting: true,
+        paymentStage: "processing",
+        onSubmit: function () {},
+        customers: dummyCustomers
+      })
+    );
+    expect(utangProcessingHtml).toContain("Recording utang...");
+
+    const utangSuccessHtml = renderToString(
+      React.createElement(PosCheckoutModal, {
+        open: true,
+        onClose: function () {},
+        paymentMethod: "CREDIT",
+        onPaymentMethodChange: function () {},
+        items: [],
+        subtotal: 0,
+        discount: 0,
+        total: 0,
+        amountPaid: "",
+        onAmountPaidChange: function () {},
+        customerId: "",
+        onCustomerIdChange: function () {},
+        submitting: false,
+        paymentStage: "success",
+        confirmedSale: {
+          total_amount: 120,
+          payment_method: "CREDIT",
+          change_amount: 0
+        },
+        onViewReceipt: function () {},
+        onSubmit: function () {},
+        customers: dummyCustomers
+      })
+    );
+    expect(utangSuccessHtml).toContain("Utang Recorded");
+    expect(utangSuccessHtml).toContain("Added to customer ledger");
+    expect(utangSuccessHtml).toContain("₱120.00");
   });
 
   it("transitions from processing to checkmark animation to receipt modal in PosPage", async function () {
