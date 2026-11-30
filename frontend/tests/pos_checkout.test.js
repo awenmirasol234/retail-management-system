@@ -550,14 +550,19 @@ describe("PosCheckoutModal two-column redesign", function () {
       expect(container.textContent).not.toContain("Sale Completed");
 
       await act(async function () {
-        vi.advanceTimersByTime(950);
+        vi.advanceTimersByTime(3000);
       });
 
       expect(container.textContent).toContain("Payment Confirmed");
       expect(container.textContent).not.toContain("Sale Completed");
 
+      const viewReceiptBtn = Array.from(container.querySelectorAll("button")).find(function (btn) {
+        return btn.textContent.includes("View Receipt");
+      });
+      expect(viewReceiptBtn).toBeDefined();
+
       await act(async function () {
-        vi.advanceTimersByTime(650);
+        viewReceiptBtn.click();
       });
 
       expect(container.textContent).toContain("Sale Completed");

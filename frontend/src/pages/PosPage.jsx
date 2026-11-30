@@ -169,7 +169,6 @@ export function PosPage(props) {
   const submittingSaleRef = useRef(false);
   const [paymentStage, setPaymentStage] = useState("idle");
   const [pendingReceipt, setPendingReceipt] = useState(null);
-  const paymentSuccessTimerRef = useRef(null);
 
   const [completedReceipt, setCompletedReceipt] = useState(null);
 
@@ -198,10 +197,6 @@ export function PosPage(props) {
       if (cartBadgeTimerRef.current) {
         clearTimeout(cartBadgeTimerRef.current);
         cartBadgeTimerRef.current = null;
-      }
-      if (paymentSuccessTimerRef.current) {
-        clearTimeout(paymentSuccessTimerRef.current);
-        paymentSuccessTimerRef.current = null;
       }
     };
   }, []);
@@ -858,16 +853,18 @@ export function PosPage(props) {
   }
 
   function finishPaymentConfirmation(receipt) {
-    if (paymentSuccessTimerRef.current) {
-      clearTimeout(paymentSuccessTimerRef.current);
-      paymentSuccessTimerRef.current = null;
-    }
     setCheckoutModalOpen(false);
     setPaymentStage("idle");
     setPendingReceipt(null);
     if (receipt) {
       setCompletedReceipt(receipt);
     }
+  }
+
+  function closeCheckoutModal() {
+    setCheckoutModalOpen(false);
+    setPaymentStage("idle");
+    setPendingReceipt(null);
   }
 
   async function handleCompleteSale(event) {
@@ -937,25 +934,6 @@ export function PosPage(props) {
       setPendingReceipt(result);
       setPaymentStage("success");
       loadCatalog();
-
-      let holdMs = 1600;
-      if (typeof window !== "undefined" && window.matchMedia) {
-        const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-        if (reducedMotionQuery.matches) {
-          holdMs = 0;
-        }
-      }
-
-      if (holdMs === 0 || typeof window === "undefined") {
-        finishPaymentConfirmation(result);
-      } else {
-        if (paymentSuccessTimerRef.current) {
-          clearTimeout(paymentSuccessTimerRef.current);
-        }
-        paymentSuccessTimerRef.current = window.setTimeout(function completeConfirmation() {
-          finishPaymentConfirmation(result);
-        }, holdMs);
-      }
     } catch (error) {
       setPaymentStage("idle");
       setErrorBanner(error.message);
@@ -2056,9 +2034,7 @@ export function PosPage(props) {
       {/* Checkout Payment Modal */}
       <PosCheckoutModal
         open={checkoutModalOpen}
-        onClose={function closeCheckout() {
-          setCheckoutModalOpen(false);
-        }}
+        onClose={closeCheckoutModal}
         paymentMethod={paymentMethod}
         onPaymentMethodChange={handlePaymentMethodChange}
         items={cartItems}

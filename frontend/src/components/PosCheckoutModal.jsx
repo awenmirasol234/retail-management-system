@@ -441,14 +441,7 @@ export function PosCheckoutModal(props) {
 
   let paymentBody = null;
   if (props.paymentMethod === "CASH") {
-    let cashSummaryBox = (
-      <div
-        role="status"
-        className="rounded-xl border border-[#E9E9E9] bg-[#F5F5F4] px-4 py-3 text-xs text-[#777777]"
-      >
-        Enter cash received or select a preset to calculate change.
-      </div>
-    );
+    let cashSummaryBox = null;
 
     if (cashEvaluation.status === "invalid") {
       cashSummaryBox = (
@@ -534,7 +527,7 @@ export function PosCheckoutModal(props) {
                 cashEvaluation.amount !== null &&
                 Math.abs(cashEvaluation.amount - preset.amount) < 0.005;
               let presetClass =
-                "flex-1 min-w-[72px] rounded-xl border px-3 py-2 font-mono text-xs transition-colors cursor-pointer ";
+                "flex-1 min-w-[72px] min-h-[44px] rounded-xl border px-3 py-3 font-mono text-xs transition-colors cursor-pointer ";
               if (isMatching) {
                 presetClass =
                   presetClass + "border-[#171717] bg-[#171717] text-white font-semibold shadow-xs";
@@ -654,11 +647,7 @@ export function PosCheckoutModal(props) {
       }
     }
 
-    let balanceSummary = (
-      <div className="rounded-xl border border-dashed border-[#E9E9E9] bg-[#F5F5F4]/60 px-3.5 py-3 text-xs text-[#777777]">
-        Search and select a customer account or choose <span className="font-semibold text-[#171717]">+ New Customer</span>.
-      </div>
-    );
+    let balanceSummary = null;
 
     if (selectedCustomer) {
       let projectedRowClass =
@@ -734,9 +723,11 @@ export function PosCheckoutModal(props) {
               aria-autocomplete="list"
               value={customerQuery}
               placeholder="Search customer or add new..."
-              onFocus={function onComboFocus() {
-                setDropdownOpen(true);
-                setHighlightedIndex(0);
+              onClick={function onComboClick() {
+                if (!dropdownOpen) {
+                  setDropdownOpen(true);
+                  setHighlightedIndex(0);
+                }
               }}
               onChange={function onComboChange(event) {
                 const nextVal = event.target.value;
@@ -997,10 +988,10 @@ export function PosCheckoutModal(props) {
       );
     }
 
-    let viewReceiptAction = null;
+    let successActions = null;
     if (typeof props.onViewReceipt === "function") {
-      viewReceiptAction = (
-        <div className="payment-fade-up pt-2">
+      successActions = (
+        <div className="payment-fade-up flex items-center justify-center gap-2.5 pt-2">
           <Button
             type="button"
             variant="secondary"
@@ -1008,6 +999,14 @@ export function PosCheckoutModal(props) {
             onClick={props.onViewReceipt}
           >
             View Receipt
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={props.onClose}
+          >
+            Done
           </Button>
         </div>
       );
@@ -1051,7 +1050,7 @@ export function PosCheckoutModal(props) {
           {secondarySummary}
         </div>
 
-        {viewReceiptAction}
+        {successActions}
       </div>
     );
   }
@@ -1063,7 +1062,7 @@ export function PosCheckoutModal(props) {
       title={modalTitle}
       maxWidth="max-w-[820px]"
       panelClassName="rounded-[18px] sm:h-[580px]"
-      dismissDisabled={Boolean(props.submitting || savingCustomer || paymentStage !== "idle")}
+      dismissDisabled={Boolean(props.submitting || savingCustomer || paymentStage === "processing")}
     >
       {modalBody}
     </Modal>
