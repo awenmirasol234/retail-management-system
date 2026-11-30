@@ -489,7 +489,7 @@ export function PosCheckoutModal(props) {
       );
     }
 
-    let inputBorderClass = "border-[#E9E9E9] focus:border-[#171717] focus:ring-[#B9F36B]/30";
+    let inputBorderClass = "border-[#E9E9E9] focus:border-[#171717] focus:ring-[#171717]/10";
     if (cashEvaluation.status === "invalid") {
       inputBorderClass = "border-[#E0533C] focus:border-[#E0533C] focus:ring-[#E0533C]/20";
     }
@@ -748,7 +748,7 @@ export function PosCheckoutModal(props) {
                 }
               }}
               onKeyDown={handleComboboxKeyDown}
-              className="w-full rounded-xl border border-[#E9E9E9] bg-white py-2.5 pl-9 pr-14 text-sm text-[#171717] placeholder:text-[#777777] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#B9F36B]/30 transition-colors"
+              className="w-full rounded-xl border border-[#E9E9E9] bg-white py-2.5 pl-9 pr-14 text-sm text-[#171717] placeholder:text-[#777777] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#171717]/10 transition-colors"
             />
             {customerQuery.length > 0 && (
               <button

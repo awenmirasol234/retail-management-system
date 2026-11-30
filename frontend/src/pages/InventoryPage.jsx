@@ -1557,7 +1557,7 @@ export function InventoryPage(props) {
           onChange={function onActiveCheck(event) {
             updateProductField("is_active", event.target.checked);
           }}
-          className="mt-0.5 h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#B9F36B]/30 accent-[#171717]"
+          className="mt-0.5 h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
         />
         <div>
           <span>Active product (available on POS screen)</span>
@@ -2176,7 +2176,7 @@ export function InventoryPage(props) {
                       onChange={function onCheck(event) {
                         updateProductField("allow_custom_amount", event.target.checked);
                       }}
-                      className="mt-0.5 h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#B9F36B]/30 accent-[#171717]"
+                      className="mt-0.5 h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
                     />
                     <div>
                       <span>Allow custom peso amount ("Tingi")</span>
@@ -2518,7 +2518,7 @@ export function InventoryPage(props) {
                 onChange={function (e) {
                   setImportUpdateExisting(e.target.checked);
                 }}
-                className="h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#B9F36B]/30 accent-[#171717]"
+                className="h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
               />
               <span className="font-medium">Update existing products with matching barcodes</span>
             </label>

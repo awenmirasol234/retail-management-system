@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Database,
   Download,
+  KeyRound,
   Printer,
   Receipt,
   Save,
@@ -12,7 +13,9 @@ import {
 } from "lucide-react";
 import { api } from "../api.js";
 import { Button } from "../components/Button.jsx";
+import { FormActions } from "../components/FormActions.jsx";
 import { Input } from "../components/Input.jsx";
+import { Modal } from "../components/Modal.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
@@ -64,6 +67,13 @@ export function SettingsPage(props) {
   const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+
+  const [isChangePinOpen, setIsChangePinOpen] = useState(false);
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [changingPin, setChangingPin] = useState(false);
 
   const [formData, setFormData] = useState({
     store_name: "Duane Store",
@@ -179,6 +189,89 @@ export function SettingsPage(props) {
     } finally {
       setDownloadingBackup(false);
     }
+  }
+
+  function openChangePinModal() {
+    setCurrentPin("");
+    setNewPin("");
+    setConfirmPin("");
+    setPinError("");
+    setIsChangePinOpen(true);
+  }
+
+  function closeChangePinModal() {
+    if (changingPin) {
+      return;
+    }
+    setIsChangePinOpen(false);
+    setCurrentPin("");
+    setNewPin("");
+    setConfirmPin("");
+    setPinError("");
+  }
+
+  async function handleChangePinSubmit(event) {
+    if (event && event.preventDefault) {
+      event.preventDefault();
+    }
+    if (changingPin) {
+      return;
+    }
+
+    setPinError("");
+
+    if (!currentPin || currentPin.length < 4 || currentPin.length > 8) {
+      setPinError("Current PIN must be 4 to 8 digits");
+      return;
+    }
+    if (!newPin || newPin.length < 4 || newPin.length > 8) {
+      setPinError("New PIN must be 4 to 8 digits");
+      return;
+    }
+    if (newPin !== confirmPin) {
+      setPinError("New PIN and confirmation do not match");
+      return;
+    }
+    if (newPin === currentPin) {
+      setPinError("New PIN must be different from current PIN");
+      return;
+    }
+
+    setChangingPin(true);
+    try {
+      await api.changePin({
+        current_pin: currentPin,
+        new_pin: newPin
+      });
+      setIsChangePinOpen(false);
+      setCurrentPin("");
+      setNewPin("");
+      setConfirmPin("");
+      setPinError("");
+      setErrorMessage("");
+      setSuccessMessage("PIN updated successfully");
+    } catch (error) {
+      setPinError(error.message || "Failed to update PIN");
+    } finally {
+      setChangingPin(false);
+    }
+  }
+
+  let pinErrorBanner = null;
+  if (pinError) {
+    pinErrorBanner = (
+      <ErrorBanner
+        message={pinError}
+        onDismiss={function () {
+          setPinError("");
+        }}
+      />
+    );
+  }
+
+  let updatePinLabel = "Update PIN";
+  if (changingPin) {
+    updatePinLabel = "Updating...";
   }
 
   let errorBanner = null;
@@ -429,7 +522,7 @@ export function SettingsPage(props) {
                         handleFieldChange("sound_enabled", val);
                       }}
                       disabled={loading}
-                      className="h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#B9F36B]/30 accent-[#171717]"
+                      className="h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
                     />
                     <span className="text-sm text-[#171717]">Play sound on checkout</span>
                   </label>
@@ -437,7 +530,32 @@ export function SettingsPage(props) {
               </div>
             </div>
 
-            {/* Section 3: Staff & Access */}
+            {/* Section 3: Account Security */}
+            <div className="rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5">
+              <div className="mb-3.5 flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[#171717]" />
+                <h2 className="text-base font-semibold text-[#171717]">Account Security</h2>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <span className="text-sm text-[#777777]">
+                  Update your personal 4–8 digit terminal PIN
+                </span>
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={openChangePinModal}
+                  className="shrink-0"
+                >
+                  <KeyRound className="h-4 w-4" />
+                  <span>Change PIN</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Section 4: Staff & Access */}
             {(!props.capabilities || props.capabilities.staff_management) && (
             <div className="rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5">
               <div className="mb-3.5 flex items-center gap-2">
@@ -538,7 +656,7 @@ export function SettingsPage(props) {
                         handleFieldChange("show_cashier_on_receipt", val);
                       }}
                       disabled={loading}
-                      className="h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#B9F36B]/30 accent-[#171717]"
+                      className="h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
                     />
                     <span className="text-sm text-[#171717]">Print cashier name on receipt</span>
                   </label>
@@ -600,6 +718,71 @@ export function SettingsPage(props) {
           </div>
         </div>
       </form>}
+
+      <Modal
+        open={isChangePinOpen}
+        onClose={closeChangePinModal}
+        title="Change PIN"
+        size="sm"
+      >
+        <form onSubmit={handleChangePinSubmit} className="space-y-4">
+          {pinErrorBanner}
+
+          <Input
+            label="Current PIN"
+            type="password"
+            inputMode="numeric"
+            maxLength={8}
+            autoComplete="current-password"
+            placeholder="Enter current PIN"
+            value={currentPin}
+            onChange={function (e) {
+              setPinError("");
+              setCurrentPin(e.target.value.replace(/\D/g, ""));
+            }}
+            disabled={changingPin}
+            required
+          />
+
+          <Input
+            label="New PIN (4-8 digits)"
+            type="password"
+            inputMode="numeric"
+            maxLength={8}
+            autoComplete="new-password"
+            placeholder="Enter new PIN"
+            value={newPin}
+            onChange={function (e) {
+              setPinError("");
+              setNewPin(e.target.value.replace(/\D/g, ""));
+            }}
+            disabled={changingPin}
+            required
+          />
+
+          <Input
+            label="Confirm New PIN"
+            type="password"
+            inputMode="numeric"
+            maxLength={8}
+            autoComplete="new-password"
+            placeholder="Re-enter new PIN"
+            value={confirmPin}
+            onChange={function (e) {
+              setPinError("");
+              setConfirmPin(e.target.value.replace(/\D/g, ""));
+            }}
+            disabled={changingPin}
+            required
+          />
+
+          <FormActions
+            onCancel={closeChangePinModal}
+            confirmLabel={updatePinLabel}
+            submitting={changingPin}
+          />
+        </form>
+      </Modal>
     </PageLayout>
   );
 }

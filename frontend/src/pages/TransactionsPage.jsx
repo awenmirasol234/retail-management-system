@@ -388,7 +388,7 @@ export function TransactionsPage(props) {
                       updateReturnQty(item.sale_item_id, event.target.value);
                     }}
                     placeholder="0"
-                    className="w-20 rounded-xl border border-[#E9E9E9] bg-white px-2.5 py-1.5 text-right font-mono text-xs text-[#171717] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#B9F36B]/30"
+                    className="w-20 rounded-xl border border-[#E9E9E9] bg-white px-2.5 py-1.5 text-right font-mono text-xs text-[#171717] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#171717]/10"
                   />
                 </div>
               );

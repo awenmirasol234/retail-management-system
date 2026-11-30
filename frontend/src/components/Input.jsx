@@ -56,7 +56,7 @@ export function Input(props) {
     );
   }
 
-  let borderClass = " border-[#E9E9E9] focus:border-[#171717] focus:ring-[#B9F36B]/30";
+  let borderClass = " border-[#E9E9E9] focus:border-[#171717] focus:ring-[#171717]/10";
   if (props.error) {
     borderClass = " border-[#E0533C] focus:border-[#E0533C] focus:ring-[#E0533C]/20";
   }

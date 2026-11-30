@@ -82,7 +82,7 @@ export function SearchInput(props) {
         placeholder={props.placeholder}
         aria-label={computedAriaLabel}
         className={
-          "w-full rounded-xl border border-[#E9E9E9] bg-white text-[#171717] placeholder:text-[#777777] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#B9F36B]/30 transition-colors " +
+          "w-full rounded-xl border border-[#E9E9E9] bg-white text-[#171717] placeholder:text-[#777777] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#171717]/10 transition-colors " +
           inputSizeClass
         }
       />

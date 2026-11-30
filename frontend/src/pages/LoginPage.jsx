@@ -153,7 +153,7 @@ export function LoginPage(props) {
                   setUsername(e.target.value);
                 }}
                 placeholder="Enter username"
-                className="w-full rounded-xl border border-[#E9E9E9] bg-white py-2.5 pl-10 pr-3.5 text-sm font-medium text-[#171717] placeholder:text-[#777777] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#B9F36B]/30 transition-colors"
+                className="w-full rounded-xl border border-[#E9E9E9] bg-white py-2.5 pl-10 pr-3.5 text-sm font-medium text-[#171717] placeholder:text-[#777777] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#171717]/10 transition-colors"
                 autoComplete="username"
               />
             </div>
