@@ -36,7 +36,10 @@ describe("Customers & Utang UI components", function () {
     expect(html).toContain("Phone Number");
     expect(html).toContain("Credit Limit (₱)");
     expect(html).toContain("Address / Landmark");
+    expect(html).toContain("Credit Settings");
     expect(html).toContain("Create Customer");
+    expect(html.indexOf("Address / Landmark")).toBeLessThan(html.indexOf("Credit Limit (₱)"));
+    expect(html).toMatch(/<label for="[^"]+"[^>]*>Address \/ Landmark<\/label>/);
   });
 
   it("renders CustomerModal in edit mode with active toggle", function () {

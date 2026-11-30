@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { api } from "../api.js";
-import { Button } from "./Button.jsx";
 import { ErrorBanner } from "./ErrorBanner.jsx";
 import { FormActions } from "./FormActions.jsx";
 import { Input } from "./Input.jsx";
@@ -106,6 +105,7 @@ export function CustomerModal(props) {
   });
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const addressId = useId();
 
   const isEdit = Boolean(props.customer && props.customer.customer_id);
 
@@ -216,17 +216,17 @@ export function CustomerModal(props) {
       <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
         {errorElement}
 
-        <Input
-          label="Full Name *"
-          placeholder="e.g. Maria Santos"
-          value={fullName}
-          onChange={function handleNameChange(event) {
-            setFullName(event.target.value);
-          }}
-          required
-        />
+        <div className="space-y-3.5">
+          <Input
+            label="Full Name *"
+            placeholder="e.g. Maria Santos"
+            value={fullName}
+            onChange={function handleNameChange(event) {
+              setFullName(event.target.value);
+            }}
+            required
+          />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
           <Input
             label="Phone Number"
             placeholder="e.g. 0917-123-4567"
@@ -235,6 +235,28 @@ export function CustomerModal(props) {
               setPhone(event.target.value);
             }}
           />
+
+          <div>
+            <label htmlFor={addressId} className="mb-1.5 block text-xs font-medium text-[#171717]">
+              Address / Landmark
+            </label>
+            <textarea
+              id={addressId}
+              value={address}
+              onChange={function handleAddressChange(event) {
+                setAddress(event.target.value);
+              }}
+              placeholder="e.g. Block 4 Lot 12, Purok 2, Near Chapel"
+              rows={2}
+              className="w-full rounded-xl border border-[#E9E9E9] bg-white px-3.5 py-2.5 text-sm text-[#171717] placeholder:text-[#777777] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#171717]/10 transition-colors"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-3.5 border-t border-[#E9E9E9] pt-4">
+          <div className="text-2xs font-semibold uppercase tracking-wider text-[#777777]">
+            Credit Settings
+          </div>
 
           <Input
             label="Credit Limit (₱)"
@@ -248,29 +270,15 @@ export function CustomerModal(props) {
             }}
             helper="Maximum allowed outstanding balance"
           />
-        </div>
 
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#171717]">
-            Address / Landmark
-          </label>
-          <textarea
-            value={address}
-            onChange={function handleAddressChange(event) {
-              setAddress(event.target.value);
-            }}
-            placeholder="e.g. Block 4 Lot 12, Purok 2, Near Chapel"
-            rows={2}
-            className="w-full rounded-xl border border-[#E9E9E9] bg-white px-3.5 py-2.5 text-sm text-[#171717] placeholder:text-[#777777] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#171717]/10 transition-colors"
-          />
+          {activeCheckboxElement}
         </div>
-
-        {activeCheckboxElement}
 
         <FormActions
           onCancel={props.onClose}
           confirmLabel={confirmLabel}
           disabled={submitting}
+          className="border-t border-[#E9E9E9] pt-4"
         />
       </form>
     </Modal>
