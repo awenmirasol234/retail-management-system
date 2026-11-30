@@ -56,6 +56,7 @@ backend/src/
 ├── credit/                  # Customers, credit limit enforcement, utang ledgers
 ├── shifts/                  # Cashier shifts, cash movements, drawer reconciliation
 ├── reports/                 # Daily/monthly sales summaries, inventory valuation, profit metrics
+├── settings/                # Store settings, receipt config, SQLite backup, cloud sync
 ├── app.js                   # Composition root: wires repos, use cases, middleware, routers
 └── server.js                # Environment configuration and HTTP listener entry point
 
@@ -64,6 +65,9 @@ frontend/src/
 ├── format.js                # Peso (₱), 4-decimal quantity, and Asia/Manila date formatters
 ├── products.js              # Product search filters and stock-level classifications
 ├── cart.js                  # Pure cart math (subtotals, discounts, tingi conversions, totals)
+├── chart-data.js            # Chart data transformations for dashboard and reports
+├── escpos.js                # ESC/POS byte stream builder for 58mm/80mm thermal receipts
+├── printer.js               # Web Serial / WebUSB thermal printer transport and preferences
 ├── export.js                # Client-side CSV generator and print helpers
 ├── navigation.js            # Route keys, path mappings, role visibility definitions
 ├── components/              # Shared UI primitives (buttons, inputs, modals, layout, stat cards)

@@ -61,6 +61,8 @@ npm run dev
 
 Open `http://localhost:5173`. Vite proxies `/api` and `/uploads` requests to `http://localhost:3001`.
 
+To test a production frontend build locally or over LAN in one command, run `python prod.py` from the repository root (builds the frontend and starts the backend on port `3001` and Vite preview on port `4173`).
+
 ### Step 4: First-Time Setup & Authentication
 
 1. Open `http://localhost:5173` in a browser.

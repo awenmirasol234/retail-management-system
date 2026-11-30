@@ -40,7 +40,7 @@ Duane Store is a local-first retail point-of-sale (POS) and inventory management
 - Global barcode uniqueness across `products` and `product_selling_options`.
 - Image attachments stored in `uploads/products/` with static serving.
 - Initial stock is recorded in the inventory audit ledger, alongside bulk stock-in with pack multiplier, stock adjustments (`ADJUSTMENT`, `DAMAGED`, `EXPIRED`), and low-stock alerts.
-- Bulk product setup and export via RFC 4180 CSV import and export with barcode conflict protection, auto-categorization, unit alias normalization, and stock adjustment auditing.
+- Bulk product setup and export via RFC 4180 CSV and Excel (`.xlsx`) import, template download, and export with barcode conflict protection, auto-categorization, unit alias normalization, and stock adjustment auditing.
 
 ### 3.2 Sales & POS Checkout (`backend/src/sales/`)
 - Fast POS checkout supporting default base units, preset selling options, and ad-hoc custom peso ("tingi") sales.
@@ -63,7 +63,12 @@ Duane Store is a local-first retail point-of-sale (POS) and inventory management
 - Daily sales, gross revenue, net profit (`SUM(subtotal - base_quantity * unit_cost)`).
 - Product sales performance rankings.
 - Inventory valuation and stock movement audit logs.
-- Client-side CSV export and browser receipt print layout.
+- Client-side CSV export, browser receipt print layout, and direct ESC/POS thermal printing (`frontend/src/escpos.js`, `frontend/src/printer.js`) over Web Serial and WebUSB.
+
+### 3.6 Store Settings, Backups & Cloud Sync (`backend/src/settings/`)
+- Store profile and receipt header/footer customization.
+- Downloadable SQLite backup snapshots (`/api/settings/backup`).
+- Manual and scheduled HTTP cloud backup sync (`cloud-sync.js`).
 
 ---
 
@@ -91,7 +96,7 @@ Execute tests before every commit:
 
 ---
 
-## 5. Roadmap & Deferred Items (Phase 5)
+## 5. Phase 5 Capabilities (Implemented)
 
-- **Direct Hardware ESC/POS Printer Adapter**: WebUSB or serial ESC/POS thermal printing (browser print via `@media print` currently supported).
-- **Automated Cloud Sync**: Background cloud backup snapshot synchronization without coupling core domain logic to external cloud providers.
+- **Direct Hardware ESC/POS Printer Adapter**: Implemented in `frontend/src/escpos.js` and `frontend/src/printer.js` using Web Serial and WebUSB for 58mm/80mm thermal printers, alongside `@media print` browser printing.
+- **Automated Cloud Sync**: Implemented in `backend/src/settings/cloud-sync.js` and `backend/src/settings/sqlite-backup.js` with configurable HTTP snapshot uploads (`HOURLY` / `DAILY`) and manual sync triggers.
