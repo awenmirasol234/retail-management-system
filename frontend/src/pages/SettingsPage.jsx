@@ -12,10 +12,17 @@ import {
   Users
 } from "lucide-react";
 import { api } from "../api.js";
+import {
+  getPrinterCapabilities,
+  getPrinterPreferences,
+  savePrinterPreferences,
+  thermalPrinter
+} from "../printer.js";
 import { Button } from "../components/Button.jsx";
 import { FormActions } from "../components/FormActions.jsx";
 import { Input } from "../components/Input.jsx";
 import { Modal } from "../components/Modal.jsx";
+import { Select } from "../components/Select.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
@@ -74,6 +81,14 @@ export function SettingsPage(props) {
   const [confirmPin, setConfirmPin] = useState("");
   const [pinError, setPinError] = useState("");
   const [changingPin, setChangingPin] = useState(false);
+
+  const [printerPrefs, setPrinterPrefs] = useState(function initPrinterPrefs() {
+    return getPrinterPreferences();
+  });
+  const [printerStatus, setPrinterStatus] = useState(function initPrinterStatus() {
+    return thermalPrinter.getStatus();
+  });
+  const [printerBusy, setPrinterBusy] = useState(false);
 
   const [formData, setFormData] = useState({
     store_name: "Duane Store",
@@ -257,6 +272,60 @@ export function SettingsPage(props) {
     }
   }
 
+  function handlePrinterPrefChange(field, value) {
+    const patch = {};
+    patch[field] = value;
+    const updated = savePrinterPreferences(patch);
+    setPrinterPrefs(updated);
+  }
+
+  async function handleTogglePrinterConnection() {
+    if (printerBusy) {
+      return;
+    }
+    setPrinterBusy(true);
+    setErrorMessage("");
+    setSuccessMessage("");
+    try {
+      if (printerStatus.connected) {
+        await thermalPrinter.disconnect();
+        setPrinterStatus(thermalPrinter.getStatus());
+        setSuccessMessage("Thermal printer disconnected");
+      } else {
+        const status = await thermalPrinter.connect({
+          transport: printerPrefs.transport,
+          baudRate: printerPrefs.baudRate
+        });
+        setPrinterStatus(status);
+        setSuccessMessage("Connected to " + (status.label || "thermal printer"));
+      }
+    } catch (error) {
+      setErrorMessage(error.message || "Failed to connect thermal printer");
+    } finally {
+      setPrinterBusy(false);
+    }
+  }
+
+  async function handleTestThermalPrint() {
+    if (printerBusy || !printerStatus.connected) {
+      return;
+    }
+    setPrinterBusy(true);
+    setErrorMessage("");
+    setSuccessMessage("");
+    try {
+      await thermalPrinter.printTestPage({
+        paperWidth: printerPrefs.paperWidth,
+        storeName: formData.store_name
+      });
+      setSuccessMessage("Test receipt sent to thermal printer");
+    } catch (error) {
+      setErrorMessage(error.message || "Failed to send test print");
+    } finally {
+      setPrinterBusy(false);
+    }
+  }
+
   let pinErrorBanner = null;
   if (pinError) {
     pinErrorBanner = (
@@ -272,6 +341,24 @@ export function SettingsPage(props) {
   let updatePinLabel = "Update PIN";
   if (changingPin) {
     updatePinLabel = "Updating...";
+  }
+
+  const printerCaps = getPrinterCapabilities();
+  let serialOptionLabel = "Web Serial (Unsupported)";
+  if (printerCaps.serialSupported) {
+    serialOptionLabel = "Web Serial";
+  }
+  let usbOptionLabel = "WebUSB (Unsupported)";
+  if (printerCaps.usbSupported) {
+    usbOptionLabel = "WebUSB";
+  }
+  let printerConnectionLabel = "Not connected";
+  if (printerStatus.connected) {
+    printerConnectionLabel = "Connected: " + (printerStatus.label || "Thermal Printer");
+  }
+  let connectPrinterButtonLabel = "Connect Printer";
+  if (printerStatus.connected) {
+    connectPrinterButtonLabel = "Disconnect";
   }
 
   let errorBanner = null;
@@ -711,6 +798,77 @@ export function SettingsPage(props) {
 
                       {previewFooterNote}
                     </div>
+                  </div>
+                </div>
+
+                {/* Hardware ESC/POS Printer */}
+                <div className="border-t border-[#E9E9E9] pt-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#171717]">
+                      Hardware ESC/POS Printer
+                    </span>
+                    <span className="text-2xs font-medium text-[#777777]">
+                      {printerConnectionLabel}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Select
+                      label="Connection"
+                      size="sm"
+                      value={printerPrefs.transport}
+                      onChange={function (e) {
+                        handlePrinterPrefChange("transport", e.target.value);
+                      }}
+                      disabled={printerStatus.connected || printerBusy}
+                      options={[
+                        {
+                          value: "serial",
+                          label: serialOptionLabel
+                        },
+                        {
+                          value: "usb",
+                          label: usbOptionLabel
+                        }
+                      ]}
+                    />
+
+                    <Select
+                      label="Paper Width"
+                      size="sm"
+                      value={printerPrefs.paperWidth}
+                      onChange={function (e) {
+                        handlePrinterPrefChange("paperWidth", e.target.value);
+                      }}
+                      disabled={printerBusy}
+                      options={[
+                        { value: "58mm", label: "58mm (32 cols)" },
+                        { value: "80mm", label: "80mm (48 cols)" }
+                      ]}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleTogglePrinterConnection}
+                      disabled={printerBusy}
+                    >
+                      <Printer className="h-4 w-4" />
+                      <span>{connectPrinterButtonLabel}</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleTestThermalPrint}
+                      disabled={!printerStatus.connected || printerBusy}
+                    >
+                      <span>Test Print</span>
+                    </Button>
                   </div>
                 </div>
               </div>

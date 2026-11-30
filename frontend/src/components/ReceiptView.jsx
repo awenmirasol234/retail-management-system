@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import { formatPeso, formatQuantity, formatSmartDateTime } from "../format.js";
+import { thermalPrinter } from "../printer.js";
 import { Button } from "./Button.jsx";
+import { ErrorBanner } from "./ErrorBanner.jsx";
 import { api } from "../api.js";
 
 export function ReceiptView(props) {
   const sale = props.sale;
   const items = props.items;
   const [internalSettings, setInternalSettings] = useState(props.storeSettings || null);
+  const [printingThermal, setPrintingThermal] = useState(false);
+  const [thermalError, setThermalError] = useState("");
 
   useEffect(function syncSettings() {
     if (props.storeSettings) {
@@ -124,8 +128,60 @@ export function ReceiptView(props) {
     );
   }
 
+  const printerStatus = thermalPrinter.getStatus();
+
+  async function handleDirectThermalPrint() {
+    if (printingThermal) {
+      return;
+    }
+    setPrintingThermal(true);
+    setThermalError("");
+    try {
+      await thermalPrinter.printReceipt({
+        sale: sale,
+        items: items,
+        storeSettings: settings
+      });
+    } catch (error) {
+      setThermalError(error.message || "Failed to print to thermal printer");
+    } finally {
+      setPrintingThermal(false);
+    }
+  }
+
+  let thermalErrorBanner = null;
+  if (thermalError) {
+    thermalErrorBanner = (
+      <ErrorBanner
+        message={thermalError}
+        onDismiss={function () {
+          setThermalError("");
+        }}
+      />
+    );
+  }
+
+  let directPrintButton = null;
+  if (printerStatus.connected) {
+    let directLabel = "Direct Print (ESC/POS)";
+    if (printingThermal) {
+      directLabel = "Printing...";
+    }
+    directPrintButton = (
+      <Button
+        variant="secondary"
+        onClick={handleDirectThermalPrint}
+        disabled={printingThermal}
+      >
+        <Printer className="h-4 w-4" />
+        <span>{directLabel}</span>
+      </Button>
+    );
+  }
+
   return (
     <div className="space-y-5">
+      {thermalErrorBanner}
       <div
         id="thermal-receipt"
         className="mx-auto w-full max-w-[300px] rounded-xl border border-[#E9E9E9] bg-white p-5 font-mono text-xs text-[#171717]"
@@ -186,6 +242,7 @@ export function ReceiptView(props) {
       </div>
 
       <div className="flex justify-end gap-2">
+        {directPrintButton}
         <Button
           variant="primary"
           onClick={function printReceipt() {
