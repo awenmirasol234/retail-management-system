@@ -275,7 +275,31 @@ export function DashboardPage(props) {
     }
   }
 
-  let lowStockList = <EmptyState message="All stock levels are healthy." padding="md" />;
+  let browseInventoryAction = null;
+  let goToPosAction = null;
+  if (typeof props.onNavigate === "function") {
+    browseInventoryAction = {
+      label: "Browse Inventory",
+      variant: "secondary",
+      onClick: function goToInventory() {
+        props.onNavigate("inventory");
+      }
+    };
+    goToPosAction = {
+      label: "Go to POS",
+      onClick: function goToPos() {
+        props.onNavigate("pos");
+      }
+    };
+  }
+
+  let lowStockList = (
+    <EmptyState
+      message="All stock levels are healthy."
+      padding="md"
+      action={browseInventoryAction}
+    />
+  );
   if (lowStock.length > 0) {
     lowStockList = (
       <div className="divide-y divide-[#E9E9E9]">
@@ -307,7 +331,13 @@ export function DashboardPage(props) {
     );
   }
 
-  let topProductsList = <EmptyState message="No sales data recorded today." padding="md" />;
+  let topProductsList = (
+    <EmptyState
+      message="No sales data recorded today."
+      padding="md"
+      action={goToPosAction}
+    />
+  );
   if (topProducts.length > 0) {
     topProductsList = (
       <div className="divide-y divide-[#E9E9E9]">
@@ -483,6 +513,7 @@ export function DashboardPage(props) {
                 data={activePieData}
                 centerLabel={pieCenterLabel}
                 centerCaption={activePieCaption}
+                emptyAction={goToPosAction}
                 className="mt-2 flex-1"
               />
             </section>

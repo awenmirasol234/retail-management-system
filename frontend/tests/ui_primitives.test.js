@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { DataTable } from "../src/components/DataTable.jsx";
+import { EmptyState } from "../src/components/EmptyState.jsx";
 import { Button } from "../src/components/Button.jsx";
 import { ErrorBanner } from "../src/components/ErrorBanner.jsx";
 import { FilterPill } from "../src/components/FilterPill.jsx";
@@ -11,6 +12,7 @@ import { Modal } from "../src/components/Modal.jsx";
 import { PaymentMethodToggle } from "../src/components/PaymentMethodToggle.jsx";
 import { SearchInput } from "../src/components/SearchInput.jsx";
 import { Select } from "../src/components/Select.jsx";
+import { TableEmptyRow } from "../src/components/TableEmptyRow.jsx";
 
 describe("Standardized UI primitives & accessibility", function () {
   it("associates Input label with input element via explicit or auto-generated id", function () {
@@ -322,5 +324,39 @@ describe("Standardized UI primitives & accessibility", function () {
       })
     );
     expect(html.match(/disabled=""/g)).toHaveLength(2);
+  });
+
+  it("renders EmptyState and TableEmptyRow with primary and secondary action buttons", function () {
+    const emptyHtml = renderToString(
+      React.createElement(EmptyState, {
+        message: "No products yet.",
+        description: "Add your first item to begin selling.",
+        action: { label: "Add Product", onClick: function () {} },
+        secondaryAction: { label: "Clear Filters", onClick: function () {} }
+      })
+    );
+    expect(emptyHtml).toContain("No products yet.");
+    expect(emptyHtml).toContain("Add your first item to begin selling.");
+    expect(emptyHtml).toContain("Add Product");
+    expect(emptyHtml).toContain("Clear Filters");
+    expect(emptyHtml).toContain("bg-[#B9F36B]");
+
+    const rowHtml = renderToString(
+      React.createElement(
+        "table",
+        null,
+        React.createElement(
+          "tbody",
+          null,
+          React.createElement(TableEmptyRow, {
+            colSpan: 4,
+            message: "No sales in this date range.",
+            action: { label: "Go to POS", onClick: function () {} }
+          })
+        )
+      )
+    );
+    expect(rowHtml).toContain("No sales in this date range.");
+    expect(rowHtml).toContain("Go to POS");
   });
 });

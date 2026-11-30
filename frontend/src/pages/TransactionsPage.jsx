@@ -222,8 +222,42 @@ export function TransactionsPage(props) {
     emptyFilterMessage = 'No transactions matching "' + searchQuery + '".';
   }
 
-  let tableBody = <TableEmptyRow colSpan="6" message="No completed sales yet." />;
-  let mobileSalesList = <EmptyState message="No transactions recorded yet." />;
+  let emptySalesAction = null;
+  if (props && typeof props.onNavigate === "function") {
+    emptySalesAction = {
+      label: "Go to POS",
+      onClick: function goToPos() {
+        props.onNavigate("pos");
+      }
+    };
+  }
+
+  let clearSalesFilterLabel = "Clear Filters";
+  if (searchQuery.trim().length > 0 && paymentFilter === "ALL") {
+    clearSalesFilterLabel = "Clear Search";
+  }
+  const clearSalesFilterAction = {
+    label: clearSalesFilterLabel,
+    variant: "secondary",
+    onClick: function clearSalesFilters() {
+      setSearchQuery("");
+      setPaymentFilter("ALL");
+    }
+  };
+
+  let tableBody = (
+    <TableEmptyRow
+      colSpan="6"
+      message="No completed sales yet."
+      action={emptySalesAction}
+    />
+  );
+  let mobileSalesList = (
+    <EmptyState
+      message="No transactions recorded yet."
+      action={emptySalesAction}
+    />
+  );
   if (!hasLoadedSales) {
     if (salesLoadFailed) {
       tableBody = <TableEmptyRow colSpan="6" message="Could not load transactions." />;
@@ -265,7 +299,13 @@ export function TransactionsPage(props) {
       mobileSalesList = null;
     }
   } else if (sales.length > 0 && filteredSales.length === 0) {
-    tableBody = <TableEmptyRow colSpan="6" message={emptyFilterMessage} />;
+    tableBody = (
+      <TableEmptyRow
+        colSpan="6"
+        message={emptyFilterMessage}
+        action={clearSalesFilterAction}
+      />
+    );
   } else if (filteredSales.length > 0) {
     tableBody = filteredSales.map(function renderSaleRow(sale) {
       return (
@@ -303,7 +343,12 @@ export function TransactionsPage(props) {
   }
 
   if (hasLoadedSales && sales.length > 0 && filteredSales.length === 0) {
-    mobileSalesList = <EmptyState message={emptyFilterMessage} />;
+    mobileSalesList = (
+      <EmptyState
+        message={emptyFilterMessage}
+        action={clearSalesFilterAction}
+      />
+    );
   } else if (hasLoadedSales && filteredSales.length > 0) {
     mobileSalesList = filteredSales.map(function renderSaleCard(sale) {
       return (

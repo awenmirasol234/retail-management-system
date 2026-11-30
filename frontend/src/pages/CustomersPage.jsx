@@ -234,14 +234,40 @@ export function CustomersPage(props) {
       mobileCardsContent = null;
     }
   } else if (filteredCustomers.length === 0) {
+    let customerEmptyMessage = "No customers added yet.";
+    let customerEmptyAction = {
+      label: "Add Customer",
+      onClick: handleOpenCreateCustomer
+    };
+
+    if (customers.length > 0) {
+      customerEmptyMessage = "No customers match the current filter or search criteria.";
+      let clearLabel = "Clear Filters";
+      if (searchQuery.trim().length > 0 && balanceFilter === "ALL") {
+        clearLabel = "Clear Search";
+      }
+      customerEmptyAction = {
+        label: clearLabel,
+        variant: "secondary",
+        onClick: function clearCustomerFilters() {
+          setSearchQuery("");
+          setBalanceFilter("ALL");
+        }
+      };
+    }
+
     tableBodyContent = (
       <TableEmptyRow
         colSpan={6}
-        message="No customers match the current filter or search criteria."
+        message={customerEmptyMessage}
+        action={customerEmptyAction}
       />
     );
     mobileCardsContent = (
-      <EmptyState message="No customers match the current filter or search criteria." />
+      <EmptyState
+        message={customerEmptyMessage}
+        action={customerEmptyAction}
+      />
     );
   } else {
     tableBodyContent = filteredCustomers.map(function renderCustomerRow(customer) {

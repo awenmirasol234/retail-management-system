@@ -97,7 +97,8 @@ describe("Page loading skeletons", function () {
       );
     });
 
-    expect(container.textContent).toContain("No customers match the current filter");
+    expect(container.textContent).toContain("No customers added yet.");
+    expect(container.textContent).toContain("Add Customer");
     expect(container.querySelector('[aria-label="Loading customers"]')).toBeNull();
   });
 

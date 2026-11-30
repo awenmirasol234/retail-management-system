@@ -338,6 +338,7 @@ export function App(props) {
   } else if (activePage === "pos") {
     pageElement = (
       <PosPage
+        onNavigate={handleNavigate}
         currentUser={currentUser}
         capabilities={activeCapabilities}
         activeShift={activeShift}
@@ -373,10 +374,10 @@ export function App(props) {
       );
     }
   } else if (activePage === "transactions") {
-    pageElement = <TransactionsPage currentUser={currentUser} />;
+    pageElement = <TransactionsPage onNavigate={handleNavigate} currentUser={currentUser} />;
   } else if (activePage === "reports") {
     if (currentUser.role === "OWNER") {
-      pageElement = <ReportsPage currentUser={currentUser} />;
+      pageElement = <ReportsPage onNavigate={handleNavigate} currentUser={currentUser} />;
     } else {
       pageElement = (
         <NotFoundPage

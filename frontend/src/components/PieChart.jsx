@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatPeso } from "../format.js";
+import { EmptyState } from "./EmptyState.jsx";
 
 const DEFAULT_PALETTE = [
   "#171717",
@@ -117,8 +118,12 @@ export function PieChart(props) {
       emptyText = props.emptyMessage;
     }
     return (
-      <div className="flex h-56 items-center justify-center rounded-xl bg-[#FBFBFA] font-mono text-xs text-[#777777]">
-        {emptyText}
+      <div className="flex min-h-56 items-center justify-center rounded-xl bg-[#FBFBFA]">
+        <EmptyState
+          message={emptyText}
+          padding="sm"
+          action={props.emptyAction}
+        />
       </div>
     );
   }

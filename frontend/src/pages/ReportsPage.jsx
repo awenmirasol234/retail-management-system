@@ -99,7 +99,7 @@ function ReportsSkeleton(props) {
   );
 }
 
-export function ReportsPage() {
+export function ReportsPage(props) {
   const [activeTab, setActiveTab] = useState("SALES");
   const [range, setRange] = useState(function initRange() {
     const today = getManilaIsoDateOffset(0);
@@ -355,12 +355,47 @@ export function ReportsPage() {
     return "shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#777777] hover:text-[#171717] hover:bg-[#EEEEED] cursor-pointer transition-colors";
   }
 
+  let expandDateRangeAction = null;
+  if (activePreset !== "MONTH") {
+    expandDateRangeAction = {
+      label: "Expand to 30 Days",
+      variant: "secondary",
+      onClick: function expandToMonth() {
+        selectPreset("MONTH");
+      }
+    };
+  }
+
+  let goToPosAction = null;
+  if (props && typeof props.onNavigate === "function") {
+    goToPosAction = {
+      label: "Go to POS",
+      onClick: function goToPos() {
+        props.onNavigate("pos");
+      }
+    };
+  }
+
+  let dateEmptyPrimaryAction = goToPosAction;
+  let dateEmptySecondaryAction = null;
+  if (expandDateRangeAction) {
+    dateEmptyPrimaryAction = expandDateRangeAction;
+    dateEmptySecondaryAction = goToPosAction;
+  }
+
   let activeTabContent = null;
 
   if (activeTab === "SALES") {
     let dailyRowsContent = null;
     if (dailyRows.length === 0) {
-      dailyRowsContent = <TableEmptyRow colSpan="4" message="No sales in this date range." />;
+      dailyRowsContent = (
+        <TableEmptyRow
+          colSpan="4"
+          message="No sales in this date range."
+          action={dateEmptyPrimaryAction}
+          secondaryAction={dateEmptySecondaryAction}
+        />
+      );
     } else {
       dailyRowsContent = dailyRows.map(function (row) {
         return (
@@ -419,8 +454,24 @@ export function ReportsPage() {
 
     let productRowsContent = null;
     if (filteredTopProducts.length === 0) {
+      let productEmptyMsg = "No product sales in this date range.";
+      let productEmptyAction = expandDateRangeAction;
+      if (searchTerm.trim().length > 0) {
+        productEmptyMsg = 'No product sales matching "' + searchTerm.trim() + '".';
+        productEmptyAction = {
+          label: "Clear Search",
+          variant: "secondary",
+          onClick: function clearProductSearch() {
+            setSearchTerm("");
+          }
+        };
+      }
       productRowsContent = (
-        <TableEmptyRow colSpan="4" message="No product sales match this date range or search." />
+        <TableEmptyRow
+          colSpan="4"
+          message={productEmptyMsg}
+          action={productEmptyAction}
+        />
       );
     } else {
       productRowsContent = filteredTopProducts.map(function (item) {
@@ -477,7 +528,13 @@ export function ReportsPage() {
   } else if (activeTab === "CATEGORIES") {
     let categorySalesContent = null;
     if (categorySales.length === 0) {
-      categorySalesContent = <TableEmptyRow colSpan="4" message="No category sales in this range." />;
+      categorySalesContent = (
+        <TableEmptyRow
+          colSpan="4"
+          message="No category sales in this date range."
+          action={dateEmptyPrimaryAction}
+        />
+      );
     } else {
       categorySalesContent = categorySales.map(function (cat) {
         return (
@@ -553,8 +610,26 @@ export function ReportsPage() {
 
     let movementsRowsContent = null;
     if (filteredMovements.length === 0) {
+      const hasMovementFilters = filterType !== "ALL" || searchTerm.trim().length > 0;
+      let movementEmptyMsg = "No stock movements in this date range.";
+      let movementEmptyAction = expandDateRangeAction;
+      if (hasMovementFilters) {
+        movementEmptyMsg = "No stock movements match the current filters.";
+        movementEmptyAction = {
+          label: "Clear Filters",
+          variant: "secondary",
+          onClick: function clearMovementFilters() {
+            setFilterType("ALL");
+            setSearchTerm("");
+          }
+        };
+      }
       movementsRowsContent = (
-        <TableEmptyRow colSpan="6" message="No stock movements match this date range or filter." />
+        <TableEmptyRow
+          colSpan="6"
+          message={movementEmptyMsg}
+          action={movementEmptyAction}
+        />
       );
     } else {
       movementsRowsContent = filteredMovements.map(function (tx) {
@@ -667,8 +742,29 @@ export function ReportsPage() {
 
     let transactionRowsContent = null;
     if (filteredTransactions.length === 0) {
+      const hasTxFilters = filterType !== "ALL" || searchTerm.trim().length > 0;
+      let txEmptyMsg = "No completed transactions in this date range.";
+      let txEmptyAction = dateEmptyPrimaryAction;
+      let txSecondaryAction = dateEmptySecondaryAction;
+      if (hasTxFilters) {
+        txEmptyMsg = "No transactions match the current filters.";
+        txEmptyAction = {
+          label: "Clear Filters",
+          variant: "secondary",
+          onClick: function clearTxFilters() {
+            setFilterType("ALL");
+            setSearchTerm("");
+          }
+        };
+        txSecondaryAction = null;
+      }
       transactionRowsContent = (
-        <TableEmptyRow colSpan="8" message="No completed transactions in this date range." />
+        <TableEmptyRow
+          colSpan="8"
+          message={txEmptyMsg}
+          action={txEmptyAction}
+          secondaryAction={txSecondaryAction}
+        />
       );
     } else {
       transactionRowsContent = filteredTransactions.map(function (sale) {

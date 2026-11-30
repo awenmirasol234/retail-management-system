@@ -1074,9 +1074,48 @@ export function PosPage(props) {
   } else if (!hasLoadedProducts) {
     productGridContent = null;
   } else if (filteredProducts.length === 0) {
+    let posEmptyMessage = "No products found. Add items in Inventory.";
+    let posEmptyAction = null;
+
+    if (products.length === 0) {
+      const isOwner = Boolean(props && props.currentUser && props.currentUser.role === "OWNER");
+      if (isOwner && props && typeof props.onNavigate === "function") {
+        posEmptyAction = {
+          label: "Add in Inventory",
+          onClick: function goToInventory() {
+            props.onNavigate("inventory");
+          }
+        };
+      }
+    } else {
+      const hasSearch = searchQuery.trim().length > 0;
+      const hasCategory = selectedCategoryId !== "ALL";
+      if (hasSearch && !hasCategory) {
+        posEmptyMessage = 'No products matching "' + searchQuery.trim() + '".';
+      } else {
+        posEmptyMessage = "No matching products found.";
+      }
+      let clearLabel = "Clear Filters";
+      if (hasSearch && !hasCategory) {
+        clearLabel = "Clear Search";
+      }
+      posEmptyAction = {
+        label: clearLabel,
+        variant: "secondary",
+        onClick: function clearPosFilters() {
+          setSearchQuery("");
+          setSelectedCategoryId("ALL");
+        }
+      };
+    }
+
     productGridContent = (
-      <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-[#E9E9E9] bg-white text-sm text-[#777777]">
-        No products found. Add items in Inventory.
+      <div className="rounded-2xl border border-dashed border-[#E9E9E9] bg-white">
+        <EmptyState
+          message={posEmptyMessage}
+          padding="lg"
+          action={posEmptyAction}
+        />
       </div>
     );
   } else {

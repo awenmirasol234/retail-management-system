@@ -923,13 +923,62 @@ export function InventoryPage(props) {
   const errorElement = <ErrorBanner message={errorBanner} className="mb-4 sm:mb-5" />;
 
   let emptyProductsMessage = "No products yet.";
+  let emptyProductsAction = null;
   let productColumnCount = 5;
   if (canWrite) {
-    emptyProductsMessage = "No products yet. Use Add Product to start.";
+    emptyProductsMessage = "No products yet.";
     productColumnCount = 6;
   }
-  let productTableBody = <TableEmptyRow colSpan={productColumnCount} message={emptyProductsMessage} />;
-  let mobileCardsContent = <EmptyState message={emptyProductsMessage} />;
+
+  if (products.length === 0) {
+    if (canWrite) {
+      emptyProductsAction = {
+        label: "Add Product",
+        onClick: openCreateProduct
+      };
+    }
+  } else if (filteredProducts.length === 0) {
+    const hasSearch = searchQuery.trim().length > 0;
+    const hasCategory = selectedCategoryId !== "ALL";
+
+    if (lowStockOnly && !hasSearch && !hasCategory) {
+      emptyProductsMessage = "No products currently meet the low-stock criteria.";
+    } else if (hasSearch && !lowStockOnly && !hasCategory) {
+      emptyProductsMessage = 'No products matching "' + searchQuery.trim() + '".';
+    } else if (hasCategory && !lowStockOnly && !hasSearch) {
+      emptyProductsMessage = "No products in this category.";
+    } else {
+      emptyProductsMessage = "No products match the current filters.";
+    }
+
+    let clearLabel = "Clear Filters";
+    if (hasSearch && !lowStockOnly && !hasCategory) {
+      clearLabel = "Clear Search";
+    }
+    emptyProductsAction = {
+      label: clearLabel,
+      variant: "secondary",
+      onClick: function clearInventoryFilters() {
+        setSearchQuery("");
+        setSelectedCategoryId("ALL");
+        setLowStockOnly(false);
+      }
+    };
+  }
+
+  let productTableBody = (
+    <TableEmptyRow
+      colSpan={productColumnCount}
+      message={emptyProductsMessage}
+      action={emptyProductsAction}
+    />
+  );
+  let mobileCardsContent = (
+    <EmptyState
+      message={emptyProductsMessage}
+      action={emptyProductsAction}
+    />
+  );
   if (!hasLoadedInventory) {
     if (inventoryLoadFailed) {
       productTableBody = <TableEmptyRow colSpan={productColumnCount} message="Could not load products." />;
