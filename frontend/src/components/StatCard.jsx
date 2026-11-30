@@ -31,8 +31,8 @@ function renderTrendPill(trend, trendLabel) {
         toneClasses
       }
     >
-      <TrendIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span>{trend.label}</span>
+      <TrendIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
     </span>
   );
 }
