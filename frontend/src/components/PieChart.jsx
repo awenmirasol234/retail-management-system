@@ -127,8 +127,8 @@ export function PieChart(props) {
   const svgSize = 200;
   const cx = svgSize / 2;
   const cy = svgSize / 2;
-  const outerR = 85;
-  let innerR = 54;
+  const outerR = 88;
+  let innerR = 58;
   if (!isDonut) {
     innerR = 0;
   }
@@ -194,7 +194,7 @@ export function PieChart(props) {
         <div className="relative shrink-0 flex items-center justify-center">
           <svg
             viewBox={"0 0 " + svgSize + " " + svgSize}
-            className="w-36 h-36 @md:w-40 @md:h-40 overflow-visible chart-donut-animate"
+            className="w-40 h-40 @md:w-44 @md:h-44 overflow-visible chart-donut-animate"
             role="img"
             aria-label="Distribution pie chart"
           >
@@ -239,14 +239,14 @@ export function PieChart(props) {
 
           {/* Donut Center Caption */}
           {isDonut && (
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center p-2 chart-center-animate">
-              <span className="truncate max-w-[85px] text-3xs font-medium text-[#777777] uppercase tracking-wider">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6 py-4 chart-center-animate">
+              <span className="w-full max-w-[82px] @md:max-w-[92px] truncate text-3xs font-medium text-[#777777] uppercase tracking-wider">
                 {centerLabelText}
               </span>
-              <span className="font-mono text-xs @md:text-sm font-bold text-[#171717] leading-tight">
+              <span className="w-full max-w-[88px] @md:max-w-[98px] truncate font-mono text-xs @md:text-sm font-bold text-[#171717] leading-tight">
                 {centerValueText}
               </span>
-              <span className="font-mono text-3xs text-[#777777] mt-0.5">
+              <span className="w-full max-w-[82px] @md:max-w-[92px] truncate font-mono text-3xs text-[#777777] mt-0.5">
                 {centerSubtext}
               </span>
             </div>
@@ -254,7 +254,7 @@ export function PieChart(props) {
         </div>
 
         {/* Legend Button List */}
-        <div className="w-full flex-1 space-y-1 chart-legend-animate">
+        <div className="w-full min-w-0 flex-1 space-y-1 chart-legend-animate">
           {slices.map(function (slice, index) {
             const isHovered = hoveredIndex === index;
             let itemBg = "hover:bg-[#EEEEED]/60";
