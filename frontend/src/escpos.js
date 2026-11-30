@@ -284,10 +284,17 @@ export function buildReceiptEscPosBytes(options) {
 
   for (let i = 0; i < items.length; i = i + 1) {
     const item = items[i];
-    const itemName = item.option_name_snapshot || "Item";
+    let itemName = item.option_name_snapshot || "Item";
+    let unitSuffix = "";
+    if (item.product_name) {
+      itemName = item.product_name;
+      if (item.option_name_snapshot) {
+        unitSuffix = " " + item.option_name_snapshot;
+      }
+    }
     const subtotalText = formatEscPosAmount(item.subtotal);
     builder.pushLine(formatTwoColumnLine(itemName, subtotalText, cols));
-    const qtyDetail = "  " + formatQuantity(item.quantity) + " x " + formatEscPosAmount(item.unit_price);
+    const qtyDetail = "  " + formatQuantity(item.quantity) + sanitizeEscPosText(unitSuffix) + " x " + formatEscPosAmount(item.unit_price);
     builder.pushLine(qtyDetail);
   }
 

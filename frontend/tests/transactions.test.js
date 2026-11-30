@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { filterSales } from "../src/pages/TransactionsPage.jsx";
+// @vitest-environment jsdom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { TransactionsPage, filterSales } from "../src/pages/TransactionsPage.jsx";
+import { api } from "../src/api.js";
 
 describe("filterSales", function () {
   const sampleSales = [
@@ -36,5 +41,121 @@ describe("filterSales", function () {
   it("handles null or non-array sales gracefully", function () {
     expect(filterSales(null, "1001")).toEqual([]);
     expect(filterSales(undefined, "1001")).toEqual([]);
+  });
+});
+
+describe("TransactionsPage receipt details modal", function () {
+  let container = null;
+  let root = null;
+
+  beforeEach(function () {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async function () {
+    if (root) {
+      await act(async function () {
+        root.unmount();
+      });
+    }
+    if (container) {
+      container.remove();
+      container = null;
+    }
+    vi.restoreAllMocks();
+  });
+
+  it("constrains modal height, adds scrollable item lists, and supports mobile tabs", async function () {
+    const bulkItems = [];
+    for (let i = 1; i <= 12; i = i + 1) {
+      bulkItems.push({
+        sale_item_id: "si-" + String(i),
+        option_name_snapshot: "Bulk Item " + String(i),
+        quantity: 2,
+        unit_price: 25,
+        subtotal: 50
+      });
+    }
+
+    vi.spyOn(api, "listSales").mockResolvedValue([
+      {
+        sale_id: "sale-1",
+        receipt_number: "20261130-0010",
+        created_at: "2026-11-30T10:00:00Z",
+        payment_method: "CASH",
+        total_amount: 600,
+        status: "COMPLETED"
+      }
+    ]);
+    vi.spyOn(api, "getSale").mockResolvedValue({
+      sale: {
+        sale_id: "sale-1",
+        receipt_number: "20261130-0010",
+        created_at: "2026-11-30T10:00:00Z",
+        payment_method: "CASH",
+        subtotal_amount: 600,
+        discount_amount: 0,
+        total_amount: 600,
+        amount_paid: 600,
+        change_amount: 0,
+        credit_amount: 0
+      },
+      items: bulkItems
+    });
+    vi.spyOn(api, "getSettings").mockResolvedValue({ store_name: "Duane Store" });
+
+    await act(async function () {
+      root.render(React.createElement(TransactionsPage));
+    });
+
+    const viewBtn = Array.from(container.querySelectorAll("button")).find(function (btn) {
+      return btn.textContent.includes("Receipt / Return");
+    });
+    expect(viewBtn).toBeDefined();
+
+    await act(async function () {
+      viewBtn.click();
+    });
+
+    const dialog = container.querySelector("dialog");
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).toContain("Order Details (12)");
+    expect(dialog.textContent).toContain("Products Transacted");
+    expect(dialog.textContent).toContain("Bulk Item 1");
+    expect(dialog.textContent).toContain("Bulk Item 12");
+
+    const receiptTab = Array.from(dialog.querySelectorAll('[role="tab"]')).find(function (tab) {
+      return tab.textContent.trim() === "Receipt";
+    });
+    await act(async function () {
+      receiptTab.click();
+    });
+    expect(receiptTab.getAttribute("aria-selected")).toBe("true");
+    expect(dialog.textContent).toContain("Print Receipt");
+
+    const returnTab = Array.from(dialog.querySelectorAll('[role="tab"]')).find(function (tab) {
+      return tab.textContent.trim() === "Return Items";
+    });
+    await act(async function () {
+      returnTab.click();
+    });
+    expect(returnTab.getAttribute("aria-selected")).toBe("true");
+    expect(dialog.textContent).toContain("Estimated Refund");
+    expect(dialog.textContent).toContain("Process Return");
+
+    const plusBtn = dialog.querySelector('button[aria-label="Increase return quantity for Bulk Item 1"]');
+    await act(async function () {
+      plusBtn.click();
+    });
+    expect(dialog.textContent).toContain("₱25.00");
   });
 });

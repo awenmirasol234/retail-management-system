@@ -184,7 +184,7 @@ export function ReceiptView(props) {
       {thermalErrorBanner}
       <div
         id="thermal-receipt"
-        className="mx-auto w-full max-w-[300px] rounded-xl border border-[#E9E9E9] bg-white p-5 font-mono text-xs text-[#171717]"
+        className="mx-auto w-full max-w-[400px] rounded-xl border border-[#E9E9E9] bg-white p-5 font-mono text-xs text-[#171717]"
       >
         <div className="text-center border-b border-dashed border-[#E9E9E9] pb-3 mb-3 space-y-0.5">
           <div className="text-sm font-bold uppercase">{storeName}</div>
@@ -199,14 +199,22 @@ export function ReceiptView(props) {
 
         <div className="space-y-2 border-b border-dashed border-[#E9E9E9] pb-3 mb-3">
           {items && items.map(function renderItem(item) {
+            let itemTitle = item.option_name_snapshot;
+            let unitLabel = "";
+            if (item.product_name) {
+              itemTitle = item.product_name;
+              if (item.option_name_snapshot) {
+                unitLabel = " " + item.option_name_snapshot;
+              }
+            }
             return (
               <div key={item.sale_item_id}>
-                <div className="flex justify-between">
-                  <span className="truncate pr-2">{item.option_name_snapshot}</span>
-                  <span>{formatPeso(item.subtotal)}</span>
+                <div className="flex justify-between gap-3">
+                  <span className="truncate">{itemTitle}</span>
+                  <span className="shrink-0">{formatPeso(item.subtotal)}</span>
                 </div>
                 <div className="text-tiny text-[#777777]">
-                  {formatQuantity(item.quantity)} x {formatPeso(item.unit_price)}
+                  {formatQuantity(item.quantity) + unitLabel} x {formatPeso(item.unit_price)}
                 </div>
               </div>
             );

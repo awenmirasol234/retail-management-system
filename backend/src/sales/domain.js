@@ -146,6 +146,8 @@ export function calculateSaleLine(input) {
 
   return {
     product_id: input.product.product_id,
+    product_name: input.product.product_name || "",
+    base_unit: input.product.base_unit || "",
     option_id: rawLine.option_id,
     option_name_snapshot: rawLine.option_name_snapshot,
     quantity: fromQuantityInt(rawLine.quantity_int),

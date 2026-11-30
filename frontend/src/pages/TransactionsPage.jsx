@@ -28,6 +28,16 @@ function getPaymentTone(method) {
   return "blue";
 }
 
+function getStatusTone(status) {
+  if (status === "RETURNED") {
+    return "red";
+  }
+  if (status === "PARTIALLY_RETURNED") {
+    return "amber";
+  }
+  return "green";
+}
+
 export function filterSales(salesList, query) {
   if (!salesList || !Array.isArray(salesList)) {
     return [];
@@ -77,6 +87,7 @@ export function TransactionsPage(props) {
   const [returnRemarks, setReturnRemarks] = useState("");
   const [returnMessage, setReturnMessage] = useState("");
   const [submittingReturn, setSubmittingReturn] = useState(false);
+  const [activeModalTab, setActiveModalTab] = useState("details");
 
   async function loadSales() {
     setErrorBanner("");
@@ -105,6 +116,7 @@ export function TransactionsPage(props) {
     setReturnMessage("");
     setReturnQuantities({});
     setReturnRemarks("");
+    setActiveModalTab("details");
     try {
       const details = await api.getSale(saleId);
       setSelectedOrder(details);
@@ -347,52 +359,307 @@ export function TransactionsPage(props) {
       );
     }
 
-    modalBody = (
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-        <ReceiptView sale={selectedOrder.sale} items={selectedOrder.items} />
+    const orderItems = selectedOrder.items || [];
+    const sale = selectedOrder.sale;
 
-        <form onSubmit={handleProcessReturn} className="space-y-4 border-t pt-5 md:border-l md:border-t-0 md:pl-7 md:pt-0 border-[#E9E9E9]">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#171717]">
-            <RotateCcw className="h-4 w-4 text-[#171717]" />
-            <span>Return Items</span>
+    function getTabClass(tabKey) {
+      let cls =
+        "flex-1 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ";
+      if (activeModalTab === tabKey) {
+        cls = cls + "bg-[#171717] text-white font-semibold shadow-2xs";
+      } else {
+        cls = cls + "text-[#777777] hover:text-[#171717]";
+      }
+      return cls;
+    }
+
+    let estimatedRefund = 0;
+    for (let i = 0; i < orderItems.length; i = i + 1) {
+      const item = orderItems[i];
+      const qty = Number(returnQuantities[item.sale_item_id]);
+      const soldQty = Number(item.quantity);
+      if (Number.isFinite(qty) && qty > 0 && Number.isFinite(soldQty) && soldQty > 0) {
+        const lineRate = Number(item.subtotal) / soldQty;
+        estimatedRefund = estimatedRefund + lineRate * Math.min(qty, soldQty);
+      }
+    }
+    estimatedRefund = Math.round(estimatedRefund * 100) / 100;
+
+    let cashierDisplay = "Staff";
+    if (sale.cashier_name) {
+      cashierDisplay = sale.cashier_name;
+    } else if (sale.created_by) {
+      cashierDisplay = sale.created_by;
+    }
+
+    let tabContent = null;
+    if (activeModalTab === "details") {
+      let discountSummaryRow = null;
+      if (Number(sale.discount_amount) > 0) {
+        discountSummaryRow = (
+          <div className="flex justify-between text-xs text-[#777777]">
+            <span>Order Discount</span>
+            <span className="font-mono text-rose-600">-{formatPeso(sale.discount_amount)}</span>
           </div>
+        );
+      }
+
+      let creditSummaryRow = null;
+      if (Number(sale.credit_amount) > 0) {
+        creditSummaryRow = (
+          <div className="flex justify-between text-xs text-[#777777]">
+            <span>Credit (Utang) Charged</span>
+            <span className="font-mono font-semibold text-amber-700">
+              {formatPeso(sale.credit_amount)}
+            </span>
+          </div>
+        );
+      }
+
+      let changeSummaryRow = null;
+      if (sale.payment_method === "CASH" || Number(sale.amount_paid) > 0) {
+        changeSummaryRow = (
+          <div className="flex justify-between text-xs text-[#777777]">
+            <span>Cash Paid / Change</span>
+            <span className="font-mono text-[#171717]">
+              {formatPeso(sale.amount_paid)} / {formatPeso(sale.change_amount)}
+            </span>
+          </div>
+        );
+      }
+
+      tabContent = (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-[#E9E9E9] bg-[#FAFAFA] p-3.5 text-xs sm:grid-cols-3">
+            <div>
+              <div className="text-2xs text-[#777777]">Status</div>
+              <div className="mt-0.5">
+                <Badge tone={getStatusTone(sale.status)}>{sale.status || "COMPLETED"}</Badge>
+              </div>
+            </div>
+            <div>
+              <div className="text-2xs text-[#777777]">Date & Time</div>
+              <div className="mt-0.5 font-medium text-[#171717]">{formatSmartDateTime(sale.created_at)}</div>
+            </div>
+            <div>
+              <div className="text-2xs text-[#777777]">Payment</div>
+              <div className="mt-0.5">
+                <Badge tone={getPaymentTone(sale.payment_method)}>{sale.payment_method}</Badge>
+              </div>
+            </div>
+            <div>
+              <div className="text-2xs text-[#777777]">Cashier</div>
+              <div className="mt-0.5 font-medium text-[#171717]">{cashierDisplay}</div>
+            </div>
+            <div>
+              <div className="text-2xs text-[#777777]">Line Items</div>
+              <div className="mt-0.5 font-mono font-semibold text-[#171717]">
+                {String(orderItems.length)} item(s)
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-[#E9E9E9] bg-white">
+            <div className="border-b border-[#E9E9E9] bg-[#FAFAFA] px-4 py-2.5 text-xs font-semibold text-[#171717]">
+              Products Transacted
+            </div>
+            <div className="divide-y divide-[#E9E9E9]">
+              {orderItems.map(function renderDetailItem(item) {
+                let itemTitle = item.option_name_snapshot;
+                let unitBadge = null;
+                if (item.product_name) {
+                  itemTitle = item.product_name;
+                  if (item.option_name_snapshot) {
+                    unitBadge = (
+                      <span className="ml-2 rounded-md border border-[#E9E9E9] bg-[#F5F5F4] px-1.5 py-0.5 text-3xs font-medium text-[#777777]">
+                        {item.option_name_snapshot}
+                      </span>
+                    );
+                  }
+                }
+
+                let baseStockNote = null;
+                if (item.base_quantity !== undefined && item.base_quantity !== null) {
+                  let baseUnitText = "";
+                  if (item.base_unit) {
+                    baseUnitText = " " + item.base_unit;
+                  }
+                  baseStockNote = (
+                    <span className="ml-2 text-[#777777]">
+                      {"· Stock deducted: " + formatQuantity(item.base_quantity) + baseUnitText}
+                    </span>
+                  );
+                }
+
+                let discountNote = null;
+                if (Number(item.discount_amount) > 0) {
+                  discountNote = (
+                    <span className="ml-2 text-rose-600">
+                      (-{formatPeso(item.discount_amount)} disc)
+                    </span>
+                  );
+                }
+
+                return (
+                  <div
+                    key={item.sale_item_id}
+                    className="flex items-center justify-between gap-4 px-4 py-3 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center">
+                        <span className="font-semibold text-[#171717]">{itemTitle}</span>
+                        {unitBadge}
+                      </div>
+                      <div className="mt-0.5 font-mono text-tiny text-[#777777]">
+                        {formatQuantity(item.quantity)} × {formatPeso(item.unit_price)}
+                        {baseStockNote}
+                        {discountNote}
+                      </div>
+                    </div>
+                    <div className="shrink-0 font-mono text-sm font-semibold text-[#171717]">
+                      {formatPeso(item.subtotal)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#E9E9E9] bg-[#FAFAFA] p-4 space-y-2">
+            <div className="flex justify-between text-xs text-[#777777]">
+              <span>Subtotal</span>
+              <span className="font-mono text-[#171717]">{formatPeso(sale.subtotal_amount)}</span>
+            </div>
+            {discountSummaryRow}
+            <div className="flex justify-between border-t border-[#E9E9E9] pt-2 text-sm font-bold text-[#171717]">
+              <span>Total</span>
+              <span className="font-mono">{formatPeso(sale.total_amount)}</span>
+            </div>
+            {creditSummaryRow}
+            {changeSummaryRow}
+          </div>
+        </div>
+      );
+    } else if (activeModalTab === "receipt") {
+      tabContent = <ReceiptView sale={sale} items={orderItems} />;
+    } else {
+      tabContent = (
+        <form onSubmit={handleProcessReturn} className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#171717]">
+              <RotateCcw className="h-4 w-4 text-[#171717]" />
+              <span>Select items to return</span>
+            </div>
+            <span className="font-mono text-xs text-[#777777]">
+              {String(orderItems.length) + " item(s)"}
+            </span>
+          </div>
+
           {returnStatusBanner}
 
-          <div className="space-y-3">
-            {selectedOrder.items.map(function renderItemReturn(item) {
+          <div className="space-y-2.5">
+            {orderItems.map(function renderItemReturn(item) {
               let value = returnQuantities[item.sale_item_id];
               if (value === undefined) {
                 value = "";
               }
+              const currentQty = Number(value) || 0;
+              const maxQty = Number(item.quantity) || 0;
+              const isMaxSelected = maxQty > 0 && Math.abs(currentQty - maxQty) < 0.0001;
+              let allButtonLabel = "All";
+              if (isMaxSelected) {
+                allButtonLabel = "Clear";
+              }
+
+              let returnTitle = item.option_name_snapshot;
+              let returnOptionNote = "";
+              if (item.product_name) {
+                returnTitle = item.product_name;
+                if (item.option_name_snapshot) {
+                  returnOptionNote = item.option_name_snapshot + " · ";
+                }
+              }
+
               return (
                 <div
                   key={item.sale_item_id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#E9E9E9] p-3.5"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E9E9E9] bg-white p-3.5"
                 >
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-[#171717]">
-                      {item.option_name_snapshot}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-xs text-[#171717]">
+                      {returnTitle}
                     </div>
                     <div className="mt-0.5 font-mono text-tiny text-[#777777]">
-                      Sold: {formatQuantity(item.quantity)} · {formatPeso(item.subtotal)}
+                      {returnOptionNote}Sold: {formatQuantity(item.quantity)} · {formatPeso(item.subtotal)}
                     </div>
                   </div>
-                  <input
-                    type="number"
-                    step="0.0001"
-                    min="0"
-                    max={item.quantity}
-                    value={value}
-                    aria-label={"Return quantity for " + item.option_name_snapshot}
-                    onChange={function onChange(event) {
-                      updateReturnQty(item.sale_item_id, event.target.value);
-                    }}
-                    placeholder="0"
-                    className="w-20 rounded-xl border border-[#E9E9E9] bg-white px-2.5 py-1.5 text-right font-mono text-xs text-[#171717] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#171717]/10"
-                  />
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={"Decrease return quantity for " + item.option_name_snapshot}
+                      onClick={function stepDown() {
+                        const next = Math.max(0, currentQty - 1);
+                        if (next <= 0) {
+                          updateReturnQty(item.sale_item_id, "");
+                        } else {
+                          updateReturnQty(item.sale_item_id, String(next));
+                        }
+                      }}
+                      disabled={currentQty <= 0}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E9E9E9] bg-white text-sm font-semibold text-[#171717] hover:bg-[#EEEEED] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      min="0"
+                      max={item.quantity}
+                      value={value}
+                      aria-label={"Return quantity for " + item.option_name_snapshot}
+                      onChange={function onChange(event) {
+                        updateReturnQty(item.sale_item_id, event.target.value);
+                      }}
+                      placeholder="0"
+                      className="h-8 w-16 rounded-lg border border-[#E9E9E9] bg-white px-2 text-center font-mono text-xs text-[#171717] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#171717]/10"
+                    />
+                    <button
+                      type="button"
+                      aria-label={"Increase return quantity for " + item.option_name_snapshot}
+                      onClick={function stepUp() {
+                        const next = Math.min(maxQty, currentQty + 1);
+                        updateReturnQty(item.sale_item_id, String(next));
+                      }}
+                      disabled={currentQty >= maxQty}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E9E9E9] bg-white text-sm font-semibold text-[#171717] hover:bg-[#EEEEED] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={function toggleAll() {
+                        if (isMaxSelected) {
+                          updateReturnQty(item.sale_item_id, "");
+                        } else {
+                          updateReturnQty(item.sale_item_id, String(maxQty));
+                        }
+                      }}
+                      className="h-8 rounded-lg border border-[#E9E9E9] bg-[#F5F5F4] px-2.5 text-2xs font-semibold text-[#171717] hover:bg-[#EEEEED] cursor-pointer"
+                    >
+                      {allButtonLabel}
+                    </button>
+                  </div>
                 </div>
               );
             })}
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-[#E9E9E9] bg-[#FAFAFA] px-4 py-3 text-xs">
+            <span className="font-medium text-[#777777]">Estimated Refund</span>
+            <span className="font-mono text-sm font-bold text-[#171717]">
+              {formatPeso(estimatedRefund)}
+            </span>
           </div>
 
           <Input
@@ -409,6 +676,52 @@ export function TransactionsPage(props) {
             Process Return
           </Button>
         </form>
+      );
+    }
+
+    modalBody = (
+      <div className="space-y-5">
+        <div
+          role="tablist"
+          aria-label="Transaction sections"
+          className="flex items-center gap-1 rounded-xl border border-[#E9E9E9] bg-[#F5F5F4] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeModalTab === "details"}
+            onClick={function showDetailsTab() {
+              setActiveModalTab("details");
+            }}
+            className={getTabClass("details")}
+          >
+            {"Order Details (" + String(orderItems.length) + ")"}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeModalTab === "receipt"}
+            onClick={function showReceiptTab() {
+              setActiveModalTab("receipt");
+            }}
+            className={getTabClass("receipt")}
+          >
+            Receipt
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeModalTab === "return"}
+            onClick={function showReturnTab() {
+              setActiveModalTab("return");
+            }}
+            className={getTabClass("return")}
+          >
+            Return Items
+          </button>
+        </div>
+
+        {tabContent}
       </div>
     );
   }

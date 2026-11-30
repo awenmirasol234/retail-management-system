@@ -28,6 +28,8 @@ function mapSaleItemRow(row) {
     sale_item_id: row.sale_item_id,
     sale_id: row.sale_id,
     product_id: row.product_id,
+    product_name: row.product_name || "",
+    base_unit: row.base_unit || "",
     option_id: row.option_id,
     option_name_snapshot: row.option_name_snapshot,
     quantity: fromQuantityInt(row.quantity_int),
@@ -74,7 +76,12 @@ export function createSqliteSalesRepository(database) {
   `);
 
   const findSaleStmt = database.prepare("SELECT * FROM sales_transactions WHERE sale_id = ?");
-  const findSaleItemsStmt = database.prepare("SELECT * FROM sales_items WHERE sale_id = ?");
+  const findSaleItemsStmt = database.prepare(`
+    SELECT si.*, p.product_name, p.base_unit
+    FROM sales_items si
+    LEFT JOIN products p ON p.product_id = si.product_id
+    WHERE si.sale_id = ?
+  `);
   const listRecentSalesStmt = database.prepare(
     "SELECT * FROM sales_transactions ORDER BY created_at DESC LIMIT ?"
   );
