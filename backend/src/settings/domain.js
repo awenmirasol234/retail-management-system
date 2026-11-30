@@ -11,6 +11,19 @@ export class DatabaseBackupUnavailableError extends DomainError {
   }
 }
 
+export class CloudSyncFailedError extends DomainError {
+  constructor(message) {
+    super(
+      message || "Cloud sync upload failed",
+      "CLOUD_SYNC_FAILED",
+      502
+    );
+    this.name = "CloudSyncFailedError";
+  }
+}
+
+export const VALID_CLOUD_SYNC_INTERVALS = ["OFF", "HOURLY", "DAILY"];
+
 export const DEFAULT_STORE_SETTINGS = {
   id: "default",
   store_name: "Duane Store",
@@ -23,6 +36,12 @@ export const DEFAULT_STORE_SETTINGS = {
   default_low_stock_threshold: 5,
   sound_enabled: 1,
   show_cashier_on_receipt: 1,
+  cloud_sync_enabled: 0,
+  cloud_sync_url: "",
+  cloud_sync_interval: "OFF",
+  cloud_sync_last_at: "",
+  cloud_sync_last_status: "",
+  cloud_sync_last_error: "",
   updated_at: "1970-01-01T00:00:00.000Z"
 };
 
@@ -72,6 +91,50 @@ export function validateStoreSettings(input) {
     }
     if (cashierVal !== 0 && cashierVal !== 1) {
       throw new ValidationError("Show cashier on receipt must be 0 or 1");
+    }
+  }
+
+  if (input.cloud_sync_enabled !== undefined) {
+    let syncVal = input.cloud_sync_enabled;
+    if (typeof syncVal === "boolean") {
+      if (syncVal) {
+        syncVal = 1;
+      } else {
+        syncVal = 0;
+      }
+    }
+    if (syncVal !== 0 && syncVal !== 1) {
+      throw new ValidationError("Cloud sync enabled must be 0 or 1");
+    }
+  }
+
+  if (input.cloud_sync_interval !== undefined) {
+    if (
+      typeof input.cloud_sync_interval !== "string" ||
+      !VALID_CLOUD_SYNC_INTERVALS.includes(input.cloud_sync_interval)
+    ) {
+      throw new ValidationError("Cloud sync interval must be OFF, HOURLY, or DAILY");
+    }
+  }
+
+  if (input.cloud_sync_url !== undefined && input.cloud_sync_url !== null) {
+    if (typeof input.cloud_sync_url !== "string") {
+      throw new ValidationError("Cloud sync URL must be a string");
+    }
+    const trimmedUrl = input.cloud_sync_url.trim();
+    if (trimmedUrl.length > 500) {
+      throw new ValidationError("Cloud sync URL cannot exceed 500 characters");
+    }
+    if (trimmedUrl.length > 0) {
+      let parsedUrl = null;
+      try {
+        parsedUrl = new URL(trimmedUrl);
+      } catch (error) {
+        throw new ValidationError("Cloud sync URL must be a valid http or https URL");
+      }
+      if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+        throw new ValidationError("Cloud sync URL must use http or https");
+      }
     }
   }
 

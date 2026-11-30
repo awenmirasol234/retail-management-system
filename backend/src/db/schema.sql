@@ -303,5 +303,11 @@ CREATE TABLE IF NOT EXISTS store_settings (
   default_low_stock_threshold INTEGER NOT NULL DEFAULT 5,
   sound_enabled INTEGER NOT NULL DEFAULT 1,
   show_cashier_on_receipt INTEGER NOT NULL DEFAULT 1,
+  cloud_sync_enabled INTEGER NOT NULL DEFAULT 0,
+  cloud_sync_url TEXT NOT NULL DEFAULT '',
+  cloud_sync_interval TEXT NOT NULL DEFAULT 'OFF',
+  cloud_sync_last_at TEXT NOT NULL DEFAULT '',
+  cloud_sync_last_status TEXT NOT NULL DEFAULT '',
+  cloud_sync_last_error TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );

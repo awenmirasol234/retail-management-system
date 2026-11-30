@@ -167,6 +167,9 @@ export function PosPage(props) {
   const [customerIdInput, setCustomerIdInput] = useState("");
   const [submittingSale, setSubmittingSale] = useState(false);
   const submittingSaleRef = useRef(false);
+  const [paymentStage, setPaymentStage] = useState("idle");
+  const [pendingReceipt, setPendingReceipt] = useState(null);
+  const paymentSuccessTimerRef = useRef(null);
 
   const [completedReceipt, setCompletedReceipt] = useState(null);
 
@@ -195,6 +198,10 @@ export function PosPage(props) {
       if (cartBadgeTimerRef.current) {
         clearTimeout(cartBadgeTimerRef.current);
         cartBadgeTimerRef.current = null;
+      }
+      if (paymentSuccessTimerRef.current) {
+        clearTimeout(paymentSuccessTimerRef.current);
+        paymentSuccessTimerRef.current = null;
       }
     };
   }, []);
@@ -850,6 +857,19 @@ export function PosPage(props) {
     setCheckoutModalOpen(true);
   }
 
+  function finishPaymentConfirmation(receipt) {
+    if (paymentSuccessTimerRef.current) {
+      clearTimeout(paymentSuccessTimerRef.current);
+      paymentSuccessTimerRef.current = null;
+    }
+    setCheckoutModalOpen(false);
+    setPaymentStage("idle");
+    setPendingReceipt(null);
+    if (receipt) {
+      setCompletedReceipt(receipt);
+    }
+  }
+
   async function handleCompleteSale(event) {
     event.preventDefault();
     if (submittingSaleRef.current) {
@@ -864,6 +884,7 @@ export function PosPage(props) {
 
     submittingSaleRef.current = true;
     setSubmittingSale(true);
+    setPaymentStage("processing");
 
     try {
       const payloadItems = [];
@@ -910,13 +931,33 @@ export function PosPage(props) {
       if (props.onShiftChange) {
         props.onShiftChange();
       }
-      setCheckoutModalOpen(false);
       clearCart();
       setCustomerIdInput("");
       setAmountPaidInput("");
-      setCompletedReceipt(result);
-      await loadCatalog();
+      setPendingReceipt(result);
+      setPaymentStage("success");
+      loadCatalog();
+
+      let holdMs = 1600;
+      if (typeof window !== "undefined" && window.matchMedia) {
+        const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+        if (reducedMotionQuery.matches) {
+          holdMs = 0;
+        }
+      }
+
+      if (holdMs === 0 || typeof window === "undefined") {
+        finishPaymentConfirmation(result);
+      } else {
+        if (paymentSuccessTimerRef.current) {
+          clearTimeout(paymentSuccessTimerRef.current);
+        }
+        paymentSuccessTimerRef.current = window.setTimeout(function completeConfirmation() {
+          finishPaymentConfirmation(result);
+        }, holdMs);
+      }
     } catch (error) {
+      setPaymentStage("idle");
       setErrorBanner(error.message);
     } finally {
       submittingSaleRef.current = false;
@@ -2030,6 +2071,11 @@ export function PosPage(props) {
         onCustomerIdChange={setCustomerIdInput}
         changePreview={changePreview}
         submitting={submittingSale}
+        paymentStage={paymentStage}
+        confirmedSale={pendingReceipt && pendingReceipt.sale}
+        onViewReceipt={function handleViewReceiptNow() {
+          finishPaymentConfirmation(pendingReceipt);
+        }}
         errorMessage={errorBanner}
         onSubmit={handleCompleteSale}
         customers={customers}

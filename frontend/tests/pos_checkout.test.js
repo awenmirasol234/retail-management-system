@@ -376,4 +376,142 @@ describe("PosCheckoutModal two-column redesign", function () {
       }, { status: 201 }));
     });
   });
+
+  it("renders processing spinner and success checkmark states in PosCheckoutModal", function () {
+    const processingHtml = renderToString(
+      React.createElement(PosCheckoutModal, {
+        open: true,
+        onClose: function () {},
+        paymentMethod: "CASH",
+        onPaymentMethodChange: function () {},
+        items: sampleItems.slice(0, 1),
+        subtotal: 120,
+        discount: 0,
+        total: 120,
+        amountPaid: "120",
+        onAmountPaidChange: function () {},
+        customerId: "",
+        onCustomerIdChange: function () {},
+        submitting: true,
+        paymentStage: "processing",
+        onSubmit: function () {},
+        customers: dummyCustomers
+      })
+    );
+
+    expect(processingHtml).toContain("Processing payment...");
+    expect(processingHtml).toContain("Finalizing sale and updating inventory");
+    expect(processingHtml).toContain("animate-spin");
+
+    const successHtml = renderToString(
+      React.createElement(PosCheckoutModal, {
+        open: true,
+        onClose: function () {},
+        paymentMethod: "CASH",
+        onPaymentMethodChange: function () {},
+        items: [],
+        subtotal: 0,
+        discount: 0,
+        total: 0,
+        amountPaid: "",
+        onAmountPaidChange: function () {},
+        customerId: "",
+        onCustomerIdChange: function () {},
+        submitting: false,
+        paymentStage: "success",
+        confirmedSale: {
+          total_amount: 120,
+          payment_method: "CASH",
+          change_amount: 30
+        },
+        onViewReceipt: function () {},
+        onSubmit: function () {},
+        customers: dummyCustomers
+      })
+    );
+
+    expect(successHtml).toContain("Payment Confirmed");
+    expect(successHtml).toContain("payment-pop-in");
+    expect(successHtml).toContain("payment-check-draw");
+    expect(successHtml).toContain("₱120.00");
+    expect(successHtml).toContain("₱30.00");
+    expect(successHtml).toContain("View Receipt");
+  });
+
+  it("transitions from processing to checkmark animation to receipt modal in PosPage", async function () {
+    vi.useFakeTimers();
+    let resolveSale;
+    vi.stubGlobal("fetch", vi.fn(function mockFetch(url) {
+      if (url === "/api/sales") {
+        return new Promise(function (resolve) {
+          resolveSale = resolve;
+        });
+      }
+      return Promise.resolve(Response.json({ data: [] }));
+    }));
+
+    try {
+      await act(async function () {
+        root.render(
+          React.createElement(PosPage, {
+            initialProducts: [
+              { product_id: "p1", product_name: "Rice", base_unit: "Pack", current_stock: 5, selling_price: 50, is_active: true }
+            ],
+            initialCartItems: [
+              { key: "p1:base", product_id: "p1", product_name: "Rice", base_unit: "Pack", unit_price: 50, quantity: 1, base_quantity_per_unit: 1, custom_amount: null }
+            ]
+          })
+        );
+      });
+
+      const checkoutTrigger = Array.from(container.querySelectorAll("button")).find(function (btn) {
+        return btn.textContent.includes("Checkout");
+      });
+      await act(async function () {
+        checkoutTrigger.click();
+      });
+
+      const exactBtn = Array.from(container.querySelectorAll("button")).find(function (btn) {
+        return btn.textContent.trim() === "Exact";
+      });
+      await act(async function () {
+        exactBtn.click();
+      });
+
+      const form = container.querySelector("dialog form");
+      await act(async function () {
+        form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      });
+
+      expect(container.textContent).toContain("Processing payment...");
+
+      await act(async function () {
+        resolveSale(Response.json({
+          data: {
+            sale: { sale_id: "sale-1", receipt_number: "20261130-0001", total_amount: 50, payment_method: "CASH", amount_paid: 50, change_amount: 0 },
+            items: []
+          }
+        }, { status: 201 }));
+      });
+
+      expect(container.textContent).toContain("Payment Confirmed");
+      expect(container.textContent).not.toContain("Sale Completed");
+
+      await act(async function () {
+        vi.advanceTimersByTime(950);
+      });
+
+      expect(container.textContent).toContain("Payment Confirmed");
+      expect(container.textContent).not.toContain("Sale Completed");
+
+      await act(async function () {
+        vi.advanceTimersByTime(650);
+      });
+
+      expect(container.textContent).toContain("Sale Completed");
+      expect(container.textContent).toContain("OR #20261130-0001");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

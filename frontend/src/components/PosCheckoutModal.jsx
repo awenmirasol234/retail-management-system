@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertCircle, ChevronDown, Search, UserPlus, X } from "lucide-react";
+import { AlertCircle, ChevronDown, Loader2, Search, UserPlus, X } from "lucide-react";
 import { evaluateCashTendered, getSmartCashPresets } from "../cart.js";
 import { formatPeso, formatQuantity } from "../format.js";
 import { Button } from "./Button.jsx";
@@ -863,62 +863,182 @@ export function PosCheckoutModal(props) {
     confirmLabel = "Processing...";
   }
 
+  let paymentStage = "idle";
+  if (props.paymentStage === "processing" || props.paymentStage === "success") {
+    paymentStage = props.paymentStage;
+  } else if (props.submitting) {
+    paymentStage = "processing";
+  }
+
+  let modalTitle = "Complete Checkout";
+  if (paymentStage === "processing") {
+    modalTitle = "Processing Payment";
+  } else if (paymentStage === "success") {
+    modalTitle = "Payment Confirmed";
+  }
+
+  let modalBody = (
+    <form id={formId} onSubmit={handleFormSubmit} className="flex flex-1 min-h-0 flex-col gap-4">
+      <ErrorBanner message={props.errorMessage} />
+
+      <div className="grid flex-1 min-h-0 grid-cols-1 sm:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] gap-5 items-stretch">
+        {leftOrderSummary}
+
+        <section
+          aria-label="Payment Details"
+          className="flex min-h-0 flex-col justify-between gap-4"
+        >
+          <div className="flex flex-1 min-h-0 flex-col gap-3.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#171717]">
+              Payment Details
+            </h3>
+
+            <PaymentMethodToggle
+              paymentMethod={props.paymentMethod}
+              onChange={props.onPaymentMethodChange}
+              allowCredit={props.allowCredit}
+            />
+
+            {paymentBody}
+          </div>
+
+          <div className="mt-auto flex items-center justify-end gap-2.5 border-t border-[#E9E9E9] pt-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={props.onClose}
+              disabled={props.submitting}
+              className="flex-1 sm:flex-initial"
+            >
+              Cancel
+            </Button>
+            <Button
+              buttonRef={confirmButtonRef}
+              type="submit"
+              variant="primary"
+              disabled={submitDisabled}
+              className="flex-1 sm:flex-initial font-semibold"
+            >
+              {confirmLabel}
+            </Button>
+          </div>
+        </section>
+      </div>
+    </form>
+  );
+
+  if (paymentStage === "processing") {
+    modalBody = (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 py-8 text-center"
+      >
+        <div className="flex h-20 w-20 items-center justify-center rounded-full border border-[#E9E9E9] bg-[#F5F5F4]">
+          <Loader2 className="h-9 w-9 animate-spin text-[#171717]" aria-hidden="true" />
+        </div>
+        <div className="space-y-1">
+          <p className="text-base font-semibold text-[#171717]">Processing payment...</p>
+          <p className="text-xs text-[#777777]">Finalizing sale and updating inventory</p>
+        </div>
+      </div>
+    );
+  } else if (paymentStage === "success") {
+    const confirmedSale = props.confirmedSale || {};
+    let confirmedTotal = props.total;
+    if (confirmedSale.total_amount !== undefined) {
+      confirmedTotal = confirmedSale.total_amount;
+    }
+    let confirmedMethod = props.paymentMethod;
+    if (confirmedSale.payment_method) {
+      confirmedMethod = confirmedSale.payment_method;
+    }
+    let confirmedChange = props.changePreview;
+    if (confirmedSale.change_amount !== undefined) {
+      confirmedChange = confirmedSale.change_amount;
+    }
+
+    let changeSummary = null;
+    if (confirmedMethod === "CASH" && Number(confirmedChange) > 0) {
+      changeSummary = (
+        <p className="text-sm font-medium text-[#777777]">
+          Change due:{" "}
+          <span className="font-mono font-semibold text-[#171717]">
+            {formatPeso(confirmedChange)}
+          </span>
+        </p>
+      );
+    }
+
+    let viewReceiptAction = null;
+    if (typeof props.onViewReceipt === "function") {
+      viewReceiptAction = (
+        <div className="payment-fade-up pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={props.onViewReceipt}
+          >
+            View Receipt
+          </Button>
+        </div>
+      );
+    }
+
+    modalBody = (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 py-8 text-center"
+      >
+        <div className="relative flex h-24 w-24 items-center justify-center">
+          <span
+            aria-hidden="true"
+            className="payment-ring-pulse absolute inset-0 rounded-full bg-[#B9F36B]"
+          />
+          <div className="payment-pop-in relative flex h-20 w-20 items-center justify-center rounded-full bg-[#B9F36B] text-[#171717] shadow-sm">
+            <svg
+              viewBox="0 0 40 40"
+              className="h-11 w-11"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M11 20.5L17.5 27L29.5 14"
+                stroke="currentColor"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="payment-check-draw"
+              />
+            </svg>
+          </div>
+        </div>
+
+        <div className="payment-fade-up space-y-1">
+          <p className="text-lg font-bold text-[#171717]">Payment Confirmed</p>
+          <p className="font-mono text-base font-semibold text-[#171717]">
+            {formatPeso(confirmedTotal)}
+          </p>
+          {changeSummary}
+        </div>
+
+        {viewReceiptAction}
+      </div>
+    );
+  }
+
   return (
     <Modal
       open={props.open}
       onClose={props.onClose}
-      title="Complete Checkout"
+      title={modalTitle}
       maxWidth="max-w-[820px]"
       panelClassName="rounded-[18px] sm:h-[580px]"
-      dismissDisabled={Boolean(props.submitting || savingCustomer)}
+      dismissDisabled={Boolean(props.submitting || savingCustomer || paymentStage !== "idle")}
     >
-      <form id={formId} onSubmit={handleFormSubmit} className="flex flex-1 min-h-0 flex-col gap-4">
-        <ErrorBanner message={props.errorMessage} />
-
-        <div className="grid flex-1 min-h-0 grid-cols-1 sm:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] gap-5 items-stretch">
-          {leftOrderSummary}
-
-          <section
-            aria-label="Payment Details"
-            className="flex min-h-0 flex-col justify-between gap-4"
-          >
-            <div className="flex flex-1 min-h-0 flex-col gap-3.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#171717]">
-                Payment Details
-              </h3>
-
-              <PaymentMethodToggle
-                paymentMethod={props.paymentMethod}
-                onChange={props.onPaymentMethodChange}
-                allowCredit={props.allowCredit}
-              />
-
-              {paymentBody}
-            </div>
-
-            <div className="mt-auto flex items-center justify-end gap-2.5 border-t border-[#E9E9E9] pt-3">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={props.onClose}
-                disabled={props.submitting}
-                className="flex-1 sm:flex-initial"
-              >
-                Cancel
-              </Button>
-              <Button
-                buttonRef={confirmButtonRef}
-                type="submit"
-                variant="primary"
-                disabled={submitDisabled}
-                className="flex-1 sm:flex-initial font-semibold"
-              >
-                {confirmLabel}
-              </Button>
-            </div>
-          </section>
-        </div>
-      </form>
+      {modalBody}
     </Modal>
   );
 }

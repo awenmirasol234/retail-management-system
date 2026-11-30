@@ -1,4 +1,5 @@
 import { validateStoreSettings } from "./domain.js";
+import { ValidationError } from "../shared/errors.js";
 
 export function createGetSettingsUseCase(dependencies) {
   const settingsRepository = dependencies.settingsRepository;
@@ -27,7 +28,8 @@ export function createUpdateSettingsUseCase(dependencies) {
       "phone",
       "tax_number",
       "receipt_header",
-      "receipt_footer"
+      "receipt_footer",
+      "cloud_sync_url"
     ];
     for (let i = 0; i < stringFields.length; i = i + 1) {
       const field = stringFields[i];
@@ -44,7 +46,11 @@ export function createUpdateSettingsUseCase(dependencies) {
       updated.default_low_stock_threshold = Number(input.default_low_stock_threshold);
     }
 
-    const toggleFields = ["sound_enabled", "show_cashier_on_receipt"];
+    if (input.cloud_sync_interval !== undefined) {
+      updated.cloud_sync_interval = input.cloud_sync_interval;
+    }
+
+    const toggleFields = ["sound_enabled", "show_cashier_on_receipt", "cloud_sync_enabled"];
     for (let i = 0; i < toggleFields.length; i = i + 1) {
       const field = toggleFields[i];
       if (input[field] !== undefined) {
@@ -80,5 +86,63 @@ export function createCreateDatabaseBackupUseCase(dependencies) {
       filename: "storeflow-backup-" + date + ".db",
       cleanup: backup.cleanup
     };
+  };
+}
+
+export function createSyncDatabaseToCloudUseCase(dependencies) {
+  const settingsRepository = dependencies.settingsRepository;
+  const backupService = dependencies.databaseBackupService;
+  const cloudSyncUploader = dependencies.cloudSyncUploader;
+  const clock = dependencies.clock;
+
+  return async function syncDatabaseToCloud() {
+    const current = await settingsRepository.getSettings();
+    const syncUrl = current && current.cloud_sync_url ? current.cloud_sync_url.trim() : "";
+    if (!syncUrl) {
+      throw new ValidationError("Cloud sync URL is not configured");
+    }
+
+    const nowIso = clock.nowIso();
+    const date = nowIso.slice(0, 10);
+    const filename = "storeflow-backup-" + date + ".db";
+    const backup = await backupService.createBackup();
+
+    try {
+      await cloudSyncUploader.uploadBackup({
+        url: syncUrl,
+        filePath: backup.path,
+        filename: filename,
+        storeName: current.store_name || "Duane Store",
+        syncedAt: nowIso
+      });
+
+      const updatedSuccess = Object.assign({}, current, {
+        cloud_sync_last_at: nowIso,
+        cloud_sync_last_status: "SUCCESS",
+        cloud_sync_last_error: "",
+        updated_at: nowIso
+      });
+      await settingsRepository.saveSettings(updatedSuccess);
+
+      return {
+        synced_at: nowIso,
+        status: "SUCCESS",
+        filename: filename
+      };
+    } catch (error) {
+      const errorMessage = error && error.message ? String(error.message).slice(0, 200) : "Cloud sync failed";
+      const updatedFailure = Object.assign({}, current, {
+        cloud_sync_last_at: nowIso,
+        cloud_sync_last_status: "FAILED",
+        cloud_sync_last_error: errorMessage,
+        updated_at: nowIso
+      });
+      await settingsRepository.saveSettings(updatedFailure);
+      throw error;
+    } finally {
+      if (typeof backup.cleanup === "function") {
+        backup.cleanup();
+      }
+    }
   };
 }

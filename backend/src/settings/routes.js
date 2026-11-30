@@ -20,5 +20,10 @@ export function createSettingsRouter(dependencies) {
     response.download(backup.path, backup.filename, backup.cleanup);
   });
 
+  router.post("/settings/cloud-sync", async function syncDatabaseToCloud(request, response) {
+    const result = await useCases.syncDatabaseToCloud();
+    response.json({ data: result });
+  });
+
   return router;
 }

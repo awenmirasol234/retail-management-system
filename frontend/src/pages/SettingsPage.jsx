@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
+  CloudUpload,
   Database,
   Download,
   KeyRound,
@@ -50,6 +51,16 @@ function normalizeSettings(data) {
     showCashier = 1;
   }
 
+  let cloudSyncEnabled = Number(settings.cloud_sync_enabled);
+  if (cloudSyncEnabled !== 0 && cloudSyncEnabled !== 1) {
+    cloudSyncEnabled = 0;
+  }
+
+  let cloudSyncInterval = "OFF";
+  if (settings.cloud_sync_interval === "HOURLY" || settings.cloud_sync_interval === "DAILY") {
+    cloudSyncInterval = settings.cloud_sync_interval;
+  }
+
   return {
     store_name: settings.store_name || "",
     tagline: settings.tagline || "",
@@ -60,7 +71,13 @@ function normalizeSettings(data) {
     receipt_footer: settings.receipt_footer || "",
     default_low_stock_threshold: threshold,
     sound_enabled: soundEnabled,
-    show_cashier_on_receipt: showCashier
+    show_cashier_on_receipt: showCashier,
+    cloud_sync_enabled: cloudSyncEnabled,
+    cloud_sync_url: settings.cloud_sync_url || "",
+    cloud_sync_interval: cloudSyncInterval,
+    cloud_sync_last_at: settings.cloud_sync_last_at || "",
+    cloud_sync_last_status: settings.cloud_sync_last_status || "",
+    cloud_sync_last_error: settings.cloud_sync_last_error || ""
   };
 }
 
@@ -89,6 +106,7 @@ export function SettingsPage(props) {
     return thermalPrinter.getStatus();
   });
   const [printerBusy, setPrinterBusy] = useState(false);
+  const [syncingCloud, setSyncingCloud] = useState(false);
 
   const [formData, setFormData] = useState({
     store_name: "Duane Store",
@@ -100,7 +118,13 @@ export function SettingsPage(props) {
     receipt_footer: "",
     default_low_stock_threshold: 5,
     sound_enabled: 1,
-    show_cashier_on_receipt: 1
+    show_cashier_on_receipt: 1,
+    cloud_sync_enabled: 0,
+    cloud_sync_url: "",
+    cloud_sync_interval: "OFF",
+    cloud_sync_last_at: "",
+    cloud_sync_last_status: "",
+    cloud_sync_last_error: ""
   });
 
   useEffect(function loadSettings() {
@@ -174,7 +198,10 @@ export function SettingsPage(props) {
         receipt_footer: formData.receipt_footer.trim(),
         default_low_stock_threshold: Number(formData.default_low_stock_threshold),
         sound_enabled: formData.sound_enabled,
-        show_cashier_on_receipt: formData.show_cashier_on_receipt
+        show_cashier_on_receipt: formData.show_cashier_on_receipt,
+        cloud_sync_enabled: formData.cloud_sync_enabled,
+        cloud_sync_url: formData.cloud_sync_url.trim(),
+        cloud_sync_interval: formData.cloud_sync_interval
       };
 
       const result = await api.updateSettings(payload);
@@ -326,6 +353,40 @@ export function SettingsPage(props) {
     }
   }
 
+  async function handleCloudSyncNow() {
+    if (syncingCloud || loading) {
+      return;
+    }
+    setSyncingCloud(true);
+    setErrorMessage("");
+    setSuccessMessage("");
+    try {
+      const result = await api.syncDatabaseToCloud();
+      let syncData = result;
+      if (result && result.data) {
+        syncData = result.data;
+      }
+      setFormData(function (prev) {
+        return Object.assign({}, prev, {
+          cloud_sync_last_at: (syncData && syncData.synced_at) || prev.cloud_sync_last_at,
+          cloud_sync_last_status: "SUCCESS",
+          cloud_sync_last_error: ""
+        });
+      });
+      setSuccessMessage("Database snapshot synced to cloud");
+    } catch (error) {
+      setFormData(function (prev) {
+        return Object.assign({}, prev, {
+          cloud_sync_last_status: "FAILED",
+          cloud_sync_last_error: error.message || "Cloud sync failed"
+        });
+      });
+      setErrorMessage(error.message || "Failed to sync database to cloud");
+    } finally {
+      setSyncingCloud(false);
+    }
+  }
+
   let pinErrorBanner = null;
   if (pinError) {
     pinErrorBanner = (
@@ -359,6 +420,24 @@ export function SettingsPage(props) {
   let connectPrinterButtonLabel = "Connect Printer";
   if (printerStatus.connected) {
     connectPrinterButtonLabel = "Disconnect";
+  }
+
+  let syncNowLabel = "Sync Now";
+  if (syncingCloud) {
+    syncNowLabel = "Syncing...";
+  }
+
+  let cloudSyncStatusText = "Never synced";
+  if (formData.cloud_sync_last_status === "SUCCESS") {
+    cloudSyncStatusText = "Last sync succeeded";
+    if (formData.cloud_sync_last_at) {
+      cloudSyncStatusText = cloudSyncStatusText + " (" + formData.cloud_sync_last_at.slice(0, 16).replace("T", " ") + " UTC)";
+    }
+  } else if (formData.cloud_sync_last_status === "FAILED") {
+    cloudSyncStatusText = "Last sync failed";
+    if (formData.cloud_sync_last_error) {
+      cloudSyncStatusText = cloudSyncStatusText + ": " + formData.cloud_sync_last_error;
+    }
   }
 
   let errorBanner = null;
@@ -687,6 +766,7 @@ export function SettingsPage(props) {
                 </span>
 
                 <Button
+                  type="button"
                   variant="secondary"
                   size="sm"
                   onClick={handleDownloadBackup}
@@ -696,6 +776,72 @@ export function SettingsPage(props) {
                   <Download className="h-4 w-4" />
                   <span>{downloadButtonText}</span>
                 </Button>
+              </div>
+
+              <div className="mt-4 border-t border-[#E9E9E9] pt-4 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.cloud_sync_enabled === 1}
+                      onChange={function (e) {
+                        let val = 0;
+                        if (e.target.checked) {
+                          val = 1;
+                        }
+                        handleFieldChange("cloud_sync_enabled", val);
+                      }}
+                      disabled={loading}
+                      className="h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
+                    />
+                    <span className="text-sm font-medium text-[#171717]">Enable automated cloud sync</span>
+                  </label>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleCloudSyncNow}
+                    disabled={syncingCloud || loading || !formData.cloud_sync_url.trim()}
+                    className="shrink-0"
+                  >
+                    <CloudUpload className="h-4 w-4" />
+                    <span>{syncNowLabel}</span>
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Sync Endpoint URL"
+                      type="url"
+                      value={formData.cloud_sync_url}
+                      onChange={function (e) {
+                        handleFieldChange("cloud_sync_url", e.target.value);
+                      }}
+                      placeholder="https://backup.example.com/upload"
+                      disabled={loading}
+                    />
+                  </div>
+
+                  <div>
+                    <Select
+                      label="Sync Interval"
+                      value={formData.cloud_sync_interval}
+                      onChange={function (e) {
+                        handleFieldChange("cloud_sync_interval", e.target.value);
+                      }}
+                      disabled={loading}
+                      options={[
+                        { value: "OFF", label: "Off (Manual only)" },
+                        { value: "HOURLY", label: "Hourly" },
+                        { value: "DAILY", label: "Daily" }
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                <div className="text-2xs text-[#777777]">{cloudSyncStatusText}</div>
               </div>
             </div>
             )}

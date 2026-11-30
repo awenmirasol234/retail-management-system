@@ -387,6 +387,9 @@ export const api = {
   },
   downloadBackup() {
     return this.downloadFile("/api/settings/backup", "storeflow-backup.db", "Failed to download database backup");
+  },
+  syncDatabaseToCloud() {
+    return request("POST", "/api/settings/cloud-sync");
   }
 };
 

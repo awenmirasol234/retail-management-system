@@ -113,8 +113,13 @@ import { createAuthCrypto } from "./auth/crypto.js";
 import {
   createCreateDatabaseBackupUseCase,
   createGetSettingsUseCase,
+  createSyncDatabaseToCloudUseCase,
   createUpdateSettingsUseCase
 } from "./settings/use-cases.js";
+import {
+  createCloudSyncScheduler,
+  createHttpCloudSyncUploader
+} from "./settings/cloud-sync.js";
 import { createSettingsRouter } from "./settings/routes.js";
 
 function createErrorHandler() {
@@ -292,11 +297,29 @@ export function createApp(options) {
     changePin: createChangePinUseCase(sharedDeps)
   };
 
+  const cloudSyncUploader = config.cloudSyncUploader || createHttpCloudSyncUploader();
+  const syncDatabaseToCloudUseCase = createSyncDatabaseToCloudUseCase({
+    settingsRepository: settingsRepository,
+    databaseBackupService: databaseBackupService,
+    cloudSyncUploader: cloudSyncUploader,
+    clock: clock
+  });
+
   const settingsUseCases = {
     getSettings: createGetSettingsUseCase(sharedDeps),
     updateSettings: createUpdateSettingsUseCase(sharedDeps),
-    createDatabaseBackup: createCreateDatabaseBackupUseCase(sharedDeps)
+    createDatabaseBackup: createCreateDatabaseBackupUseCase(sharedDeps),
+    syncDatabaseToCloud: syncDatabaseToCloudUseCase
   };
+
+  const cloudSyncScheduler = createCloudSyncScheduler({
+    settingsRepository: settingsRepository,
+    syncDatabaseToCloud: syncDatabaseToCloudUseCase,
+    clock: clock
+  });
+  if (config.databasePath && config.databasePath !== ":memory:") {
+    cloudSyncScheduler.start();
+  }
 
   const authMiddleware = createAuthMiddleware(authUseCases);
   const enforceAuth = Boolean(config.enforceAuth || process.env.ENFORCE_AUTH === "true");
@@ -337,6 +360,7 @@ export function createApp(options) {
   app.use("/api/customers", requireFeature(features, "customerCredit"));
   app.use("/api/shifts", requireFeature(features, "cashDrawer"));
   app.use("/api/settings/backup", requireFeature(features, "databaseBackup"));
+  app.use("/api/settings/cloud-sync", requireFeature(features, "databaseBackup"));
 
   if (enforceAuth) {
     const requireAuthOrOwnerForWrite = function checkAuth(request, response, next) {
@@ -445,7 +469,8 @@ export function createApp(options) {
       auth: authUseCases,
       shifts: shiftsUseCases,
       settings: settingsUseCases,
-      features: features
+      features: features,
+      cloudSyncScheduler: cloudSyncScheduler
     }
   };
 }
