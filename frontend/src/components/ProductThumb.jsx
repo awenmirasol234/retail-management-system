@@ -49,6 +49,11 @@ export function ProductThumb(props) {
     }
   }
 
+  let radiusClass = "rounded-xl";
+  if (props.roundedClass) {
+    radiusClass = props.roundedClass;
+  }
+
   let extraClass = "";
   if (props.className) {
     extraClass = " " + props.className;
@@ -58,7 +63,9 @@ export function ProductThumb(props) {
     return (
       <div
         className={
-          "overflow-hidden rounded-xl " +
+          "overflow-hidden " +
+          radiusClass +
+          " " +
           bgClass +
           " flex items-center justify-center " +
           sizeClass +
@@ -81,7 +88,8 @@ export function ProductThumb(props) {
   return (
     <div
       className={
-        "rounded-xl " +
+        radiusClass +
+        " " +
         bgClass +
         " flex items-center justify-center text-[#777777] font-semibold text-sm select-none " +
         sizeClass +

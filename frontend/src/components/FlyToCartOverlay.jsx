@@ -134,6 +134,7 @@ export function FlyToCartOverlay(props) {
           imageUrl={productImageUrl}
           name={productName}
           size="sm"
+          roundedClass="rounded-[10px]"
         />
       </div>
     </div>

@@ -1292,7 +1292,7 @@ export function InventoryPage(props) {
     }
 
     let thumbnailElement = (
-      <div className="h-12 w-12 rounded-lg bg-[#EEEEED] flex items-center justify-center shrink-0">
+      <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0">
         <Upload className="h-5 w-5 text-[#777777]" />
       </div>
     );
@@ -1301,7 +1301,7 @@ export function InventoryPage(props) {
         <img
           src={imagePreviewUrl}
           alt="Preview"
-          className="h-12 w-12 rounded-lg object-cover border border-[#E9E9E9] shrink-0"
+          className="h-12 w-12 rounded-xs object-cover border border-[#E9E9E9] shrink-0"
         />
       );
     }
@@ -1340,7 +1340,7 @@ export function InventoryPage(props) {
   } else if (existingImageUrl) {
     const existingSrc = resolveImageUrl(existingImageUrl);
     let existingImageElement = (
-      <div className="h-12 w-12 rounded-lg bg-[#EEEEED] flex items-center justify-center shrink-0">
+      <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0">
         <Upload className="h-5 w-5 text-[#777777]" />
       </div>
     );
@@ -1349,7 +1349,7 @@ export function InventoryPage(props) {
         <img
           src={existingSrc}
           alt="Current product"
-          className="h-12 w-12 rounded-lg object-cover border border-[#E9E9E9] shrink-0"
+          className="h-12 w-12 rounded-xs object-cover border border-[#E9E9E9] shrink-0"
         />
       );
     }
@@ -1404,20 +1404,20 @@ export function InventoryPage(props) {
   const trimmedUrl = imageUrlInput.trim();
   if (trimmedUrl.length > 0) {
     let thumbnailElement = (
-      <div className="h-12 w-12 rounded-lg bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
+      <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
         <Globe className="h-5 w-5 text-[#777777]" />
       </div>
     );
 
     if (imageUrlStatus === "loading") {
       thumbnailElement = (
-        <div className="h-12 w-12 rounded-lg bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
+        <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#171717] border-t-transparent" />
         </div>
       );
     } else if (imageUrlStatus === "error") {
       thumbnailElement = (
-        <div className="h-12 w-12 rounded-lg bg-rose-50 flex items-center justify-center shrink-0 border border-rose-200">
+        <div className="h-12 w-12 rounded-xs bg-rose-50 flex items-center justify-center shrink-0 border border-rose-200">
           <AlertCircle className="h-5 w-5 text-rose-600" />
         </div>
       );
@@ -1426,7 +1426,7 @@ export function InventoryPage(props) {
         <img
           src={trimmedUrl}
           alt="Preview"
-          className="h-12 w-12 rounded-lg object-cover border border-[#E9E9E9] shrink-0"
+          className="h-12 w-12 rounded-xs object-cover border border-[#E9E9E9] shrink-0"
         />
       );
     }
@@ -1772,7 +1772,7 @@ export function InventoryPage(props) {
     importFileContent = (
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E9E9E9] bg-white p-3.5 shadow-2xs">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 shrink-0">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xs bg-emerald-50 border border-emerald-200 shrink-0">
             <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
           </div>
           <div className="min-w-0">
@@ -1803,7 +1803,7 @@ export function InventoryPage(props) {
             onClick={function removeFile() {
               setImportFile(null);
             }}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#777777] hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-xs text-[#777777] hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
             title="Remove file"
           >
             <X className="h-4 w-4" />
@@ -1858,7 +1858,7 @@ export function InventoryPage(props) {
                         setImportUpdateExisting(false);
                         setImportModalOpen(true);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#EEEEED] transition-colors cursor-pointer"
+                      className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#EEEEED] transition-colors cursor-pointer"
                     >
                       <Upload className="h-3.5 w-3.5 text-[#777777]" />
                       <span>Import Products</span>
@@ -1877,7 +1877,7 @@ export function InventoryPage(props) {
                     setDataMenuOpen(false);
                     handleExportXlsx();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#EEEEED] transition-colors cursor-pointer"
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#EEEEED] transition-colors cursor-pointer"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
                   <span>Export to Excel (.xlsx)</span>
@@ -1889,7 +1889,7 @@ export function InventoryPage(props) {
                     setDataMenuOpen(false);
                     handleExportCsv();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#EEEEED] transition-colors cursor-pointer"
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#EEEEED] transition-colors cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5 text-[#777777]" />
                   <span>Export to CSV (.csv)</span>

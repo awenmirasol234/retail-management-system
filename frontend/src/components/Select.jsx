@@ -381,7 +381,7 @@ export function Select(props) {
               const isHighlighted = index === highlightedIndex;
 
               let itemClass =
-                "flex w-full items-center justify-between rounded-lg transition-colors cursor-pointer text-left select-none ";
+                "flex w-full items-center justify-between rounded-md transition-colors cursor-pointer text-left select-none ";
               if (props.size === "sm") {
                 itemClass = itemClass + "px-2.5 py-1.5 text-xs ";
               } else {

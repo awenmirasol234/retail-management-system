@@ -702,7 +702,7 @@ export function PosCheckoutModal(props) {
     }
 
     let newOptionClass =
-      "mt-1 flex w-full items-center gap-2 rounded-lg border-t border-[#E9E9E9] px-3 py-2 text-left text-xs font-semibold text-[#171717] cursor-pointer transition-colors ";
+      "mt-1 flex w-full items-center gap-2 rounded-md border-t border-[#E9E9E9] px-3 py-2 text-left text-xs font-semibold text-[#171717] cursor-pointer transition-colors ";
     if (highlightedIndex === filteredCustomers.length) {
       newOptionClass = newOptionClass + "bg-[#EEEEED]";
     } else {
@@ -799,7 +799,7 @@ export function PosCheckoutModal(props) {
                   const isHighlighted = index === highlightedIndex;
                   const isSelected = customer.customer_id === props.customerId;
                   let optionClass =
-                    "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer ";
+                    "flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-xs transition-colors cursor-pointer ";
                   if (isHighlighted || isSelected) {
                     optionClass = optionClass + "bg-[#EEEEED] font-semibold text-[#171717]";
                   } else {

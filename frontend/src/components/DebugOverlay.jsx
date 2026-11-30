@@ -106,7 +106,7 @@ export function DebugOverlay(props) {
           onClick={function () {
             setIsExpanded(true);
           }}
-          className="ml-1 rounded p-1 text-[#A3A3A3] hover:text-white cursor-pointer"
+          className="ml-1 rounded-md p-1 text-[#A3A3A3] hover:text-white cursor-pointer"
           title="Expand Details"
         >
           <ChevronUp className="h-3.5 w-3.5" />
@@ -116,7 +116,7 @@ export function DebugOverlay(props) {
           onClick={function () {
             setIsVisible(false);
           }}
-          className="rounded p-1 text-[#A3A3A3] hover:text-rose-400 cursor-pointer"
+          className="rounded-md p-1 text-[#A3A3A3] hover:text-rose-400 cursor-pointer"
           title="Hide Overlay (Press Alt+D to reopen)"
         >
           <X className="h-3.5 w-3.5" />
