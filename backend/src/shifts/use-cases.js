@@ -8,22 +8,16 @@ import {
   validateActualCash
 } from "./domain.js";
 import { normalizeOptionalText, requireNonEmptyText } from "../shared/validation.js";
+import { runInUnitOfWork } from "../shared/ports.js";
 
-function runInUnitOfWork(dependencies, work) {
-  if (dependencies.unitOfWork) {
-    return dependencies.unitOfWork.run(work);
-  }
-  return work();
-}
-
-function buildShiftSummary(shift, totals, extraFields) {
-  return Object.assign({}, totals, { opening_cash: shift.opening_cash }, extraFields);
+function buildShiftSummary(shift, totals) {
+  return Object.assign({}, totals, { opening_cash: shift.opening_cash });
 }
 
 export function createOpenShiftUseCase(dependencies) {
   return async function openShift(input) {
     const safeInput = input || {};
-    return runInUnitOfWork(dependencies, async function runOpenShift() {
+    return runInUnitOfWork(dependencies.unitOfWork, async function runOpenShift() {
       const userId = requireNonEmptyText(safeInput.user_id, "user_id");
 
       if (dependencies.userRepository) {
@@ -80,7 +74,7 @@ export function createGetActiveShiftUseCase(dependencies) {
     }
 
     const totals = await dependencies.shiftRepository.getShiftTotals(shift.shift_id);
-    const summary = buildShiftSummary(shift, totals, {});
+    const summary = buildShiftSummary(shift, totals);
     summary.expected_cash = calculateExpectedCash(summary);
 
     return {
@@ -93,7 +87,7 @@ export function createGetActiveShiftUseCase(dependencies) {
 export function createRecordCashMovementUseCase(dependencies) {
   return async function recordCashMovement(input) {
     const safeInput = input || {};
-    return runInUnitOfWork(dependencies, async function runRecordCashMovement() {
+    return runInUnitOfWork(dependencies.unitOfWork, async function runRecordCashMovement() {
       const shiftId = requireNonEmptyText(safeInput.shift_id, "shift_id");
 
       const shift = await dependencies.shiftRepository.findById(shiftId);
@@ -125,7 +119,7 @@ export function createRecordCashMovementUseCase(dependencies) {
 export function createCloseShiftUseCase(dependencies) {
   return async function closeShift(input) {
     const safeInput = input || {};
-    return runInUnitOfWork(dependencies, async function runCloseShift() {
+    return runInUnitOfWork(dependencies.unitOfWork, async function runCloseShift() {
       const shiftId = requireNonEmptyText(safeInput.shift_id, "shift_id");
 
       const shift = await dependencies.shiftRepository.findById(shiftId);
@@ -138,7 +132,7 @@ export function createCloseShiftUseCase(dependencies) {
 
       const actualCash = validateActualCash(safeInput.actual_cash);
       const totals = await dependencies.shiftRepository.getShiftTotals(shiftId);
-      const summary = buildShiftSummary(shift, totals, {});
+      const summary = buildShiftSummary(shift, totals);
       const expectedCash = calculateExpectedCash(summary);
       const variance = calculateVariance(actualCash, expectedCash);
       summary.expected_cash = expectedCash;
@@ -187,7 +181,7 @@ export function createGetShiftUseCase(dependencies) {
 
     const totals = await dependencies.shiftRepository.getShiftTotals(shiftId);
     const movements = await dependencies.cashMovementRepository.listByShiftId(shiftId);
-    const summary = buildShiftSummary(shift, totals, {});
+    const summary = buildShiftSummary(shift, totals);
 
     let expectedCash = shift.expected_cash;
     if (expectedCash === null || expectedCash === undefined) {

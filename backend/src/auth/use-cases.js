@@ -9,6 +9,7 @@ import {
   validateUsername
 } from "./domain.js";
 import { normalizeBoolean } from "../shared/validation.js";
+import { runInUnitOfWork } from "../shared/ports.js";
 
 function createSessionExpiry(nowIso) {
   const nowMilliseconds = Date.parse(nowIso);
@@ -16,13 +17,6 @@ function createSessionExpiry(nowIso) {
     throw new ValidationError("System clock returned an invalid timestamp");
   }
   return new Date(nowMilliseconds + DEFAULT_SESSION_DURATION_MS).toISOString();
-}
-
-function runInUnitOfWork(dependencies, work) {
-  if (dependencies.unitOfWork) {
-    return dependencies.unitOfWork.run(work);
-  }
-  return work();
 }
 
 function buildNewUserRecord(dependencies, fields) {
@@ -103,7 +97,7 @@ export function createSetupInitialOwnerUseCase(dependencies) {
       return issueSession(dependencies, user, user.created_at);
     };
 
-    return runInUnitOfWork(dependencies, createOwner);
+    return runInUnitOfWork(dependencies.unitOfWork, createOwner);
   };
 }
 
@@ -226,7 +220,7 @@ export function createUpdateUserUseCase(dependencies) {
   const clock = dependencies.clock;
 
   return async function updateUser(userId, input) {
-    return runInUnitOfWork(dependencies, async function updateUserInTransaction() {
+    return runInUnitOfWork(dependencies.unitOfWork, async function updateUserInTransaction() {
       if (!userId || typeof userId !== "string") {
         throw new ValidationError("User ID is required");
       }
@@ -315,7 +309,7 @@ export function createChangePinUseCase(dependencies) {
       throw new ValidationError("Input is required");
     }
 
-    const userId = input.userId;
+    const userId = input.user_id;
     if (!userId || typeof userId !== "string") {
       throw new ValidationError("User ID is required");
     }

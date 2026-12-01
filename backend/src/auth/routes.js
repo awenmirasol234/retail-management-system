@@ -53,7 +53,7 @@ export function createAuthRouter(authUseCases) {
       throw new UnauthorizedError("Authentication required");
     }
     const payload = Object.assign({}, requireObjectBody(request.body), {
-      userId: request.user.user_id
+      user_id: request.user.user_id
     });
     const result = await authUseCases.changePin(payload);
     response.json({ data: result });

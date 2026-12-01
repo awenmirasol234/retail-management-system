@@ -22,6 +22,15 @@ export const INVENTORY_TRANSACTION_TYPES = {
 };
 
 const VALID_TRANSACTION_TYPES = new Set(Object.values(INVENTORY_TRANSACTION_TYPES));
+const MAX_IMAGE_URL_LENGTH = 2048;
+
+function isAllowedProductImageUrl(imageUrl) {
+  return (
+    imageUrl.startsWith("http://") ||
+    imageUrl.startsWith("https://") ||
+    imageUrl.startsWith("/uploads/")
+  );
+}
 
 export function createCategoryEntity(input) {
   const categoryId = requireNonEmptyText(input.category_id, "category_id");
@@ -63,14 +72,10 @@ export function createProductEntity(input) {
   const description = normalizeOptionalText(input.description, "description");
   const imageUrl = normalizeOptionalText(input.image_url, "image_url");
   if (imageUrl !== null) {
-    if (imageUrl.length > 2048) {
+    if (imageUrl.length > MAX_IMAGE_URL_LENGTH) {
       throw new ValidationError("image_url cannot exceed 2048 characters");
     }
-    const isAllowedPath =
-      imageUrl.startsWith("http://") ||
-      imageUrl.startsWith("https://") ||
-      imageUrl.startsWith("/uploads/");
-    if (!isAllowedPath) {
+    if (!isAllowedProductImageUrl(imageUrl)) {
       throw new ValidationError("image_url must be an HTTP/HTTPS URL or a local path");
     }
   }
@@ -425,50 +430,146 @@ function parseCsvBoolean(value, defaultValue) {
   return null;
 }
 
+function indexByBarcode(items, isIncluded) {
+  const index = new Map();
+  if (!Array.isArray(items)) {
+    return index;
+  }
+  for (let itemIndex = 0; itemIndex < items.length; itemIndex = itemIndex + 1) {
+    const item = items[itemIndex];
+    if (item.barcode && isIncluded(item)) {
+      index.set(item.barcode, item);
+    }
+  }
+  return index;
+}
+
+function normalizeCsvRowKeys(rawRow) {
+  const row = {};
+  const keys = Object.keys(rawRow);
+  for (let keyIndex = 0; keyIndex < keys.length; keyIndex = keyIndex + 1) {
+    const key = keys[keyIndex];
+    let normalizedKey = key.trim().toLowerCase();
+    if (normalizedKey === "category_name") {
+      normalizedKey = "category";
+    }
+    row[normalizedKey] = rawRow[key];
+  }
+  return row;
+}
+
+function readOptionalCsvText(value) {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  const trimmed = String(value).trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  return trimmed;
+}
+
+function validateCsvBarcode(options) {
+  const barcode = options.barcode;
+  if (barcode === null) {
+    return;
+  }
+  if (barcode.length > 128) {
+    options.errors.push(
+      'Row ' + options.rowNum + ': "barcode" cannot exceed 128 characters.'
+    );
+    return;
+  }
+
+  if (options.fileBarcodes.has(barcode)) {
+    options.errors.push(
+      'Row ' +
+        options.rowNum +
+        ': Duplicate barcode "' +
+        barcode +
+        '" found in CSV (already used in row ' +
+        options.fileBarcodes.get(barcode) +
+        ")."
+    );
+  } else {
+    options.fileBarcodes.set(barcode, options.rowNum);
+  }
+
+  const existingOption = options.existingOptionsByBarcode.get(barcode);
+  if (existingOption) {
+    options.errors.push(
+      'Row ' +
+        options.rowNum +
+        ': Barcode "' +
+        barcode +
+        '" is already assigned to a selling option ("' +
+        existingOption.option_name +
+        '").'
+    );
+  }
+
+  const existingProduct = options.existingProductsByBarcode.get(barcode);
+  if (existingProduct && !options.updateExisting) {
+    options.errors.push(
+      'Row ' +
+        options.rowNum +
+        ': Barcode "' +
+        barcode +
+        '" is already assigned to an existing product ("' +
+        existingProduct.product_name +
+        '"). Check "Update existing products if barcode matches" to allow updating existing items.'
+    );
+  }
+}
+
+function validateCsvImageUrl(imageUrl, rowNum, errors) {
+  if (imageUrl === null) {
+    return;
+  }
+  if (imageUrl.length > MAX_IMAGE_URL_LENGTH) {
+    errors.push('Row ' + rowNum + ': "image_url" cannot exceed 2048 characters.');
+    return;
+  }
+  if (!isAllowedProductImageUrl(imageUrl)) {
+    errors.push(
+      'Row ' + rowNum + ': "image_url" must start with http://, https://, or a local / path.'
+    );
+  }
+}
+
+function finiteOrDefault(value, defaultValue) {
+  if (Number.isFinite(value)) {
+    return value;
+  }
+  return defaultValue;
+}
+
 export function validateProductCsvRows(parsedRows, existingProducts, existingOptions, updateExisting) {
   if (!Array.isArray(parsedRows) || parsedRows.length === 0) {
     throw new ValidationError("CSV file contains no product data rows");
   }
 
-  const existingProductsByBarcode = new Map();
-  if (Array.isArray(existingProducts)) {
-    for (let p = 0; p < existingProducts.length; p = p + 1) {
-      const prod = existingProducts[p];
-      if (prod.barcode && prod.deleted_at === null) {
-        existingProductsByBarcode.set(prod.barcode, prod);
-      }
+  const existingProductsByBarcode = indexByBarcode(
+    existingProducts,
+    function isLiveProduct(product) {
+      return product.deleted_at === null;
     }
-  }
+  );
 
-  const existingOptionsByBarcode = new Map();
-  if (Array.isArray(existingOptions)) {
-    for (let o = 0; o < existingOptions.length; o = o + 1) {
-      const opt = existingOptions[o];
-      if (opt.barcode && opt.is_active) {
-        existingOptionsByBarcode.set(opt.barcode, opt);
-      }
+  const existingOptionsByBarcode = indexByBarcode(
+    existingOptions,
+    function isActiveOption(option) {
+      return option.is_active;
     }
-  }
+  );
 
   const fileBarcodes = new Map();
   const errors = [];
   const validatedRecords = [];
 
   for (let i = 0; i < parsedRows.length; i = i + 1) {
-    const rawRow = parsedRows[i];
     const rowNum = i + 2; // Line 1 is headers; line 2 is first data row
-
-    // Normalize keys (case-insensitive & map category_name -> category)
-    const row = {};
-    const keys = Object.keys(rawRow);
-    for (let k = 0; k < keys.length; k = k + 1) {
-      const key = keys[k];
-      let normKey = key.trim().toLowerCase();
-      if (normKey === "category_name") {
-        normKey = "category";
-      }
-      row[normKey] = rawRow[key];
-    }
+    const row = normalizeCsvRowKeys(parsedRows[i]);
 
     // 1. product_name (Required)
     const rawName = row["product_name"];
@@ -525,107 +626,29 @@ export function validateProductCsvRows(parsedRows, existingProducts, existingOpt
     }
 
     // 9. barcode (Optional string, unique if provided)
-    let barcode = null;
-    const rawBarcode = row["barcode"];
-    if (rawBarcode !== undefined && rawBarcode !== null && String(rawBarcode).trim() !== "") {
-      barcode = String(rawBarcode).trim();
-      if (barcode.length > 128) {
-        errors.push('Row ' + rowNum + ': "barcode" cannot exceed 128 characters.');
-      } else {
-        // In-file duplicate check
-        if (fileBarcodes.has(barcode)) {
-          errors.push(
-            'Row ' +
-              rowNum +
-              ': Duplicate barcode "' +
-              barcode +
-              '" found in CSV (already used in row ' +
-              fileBarcodes.get(barcode) +
-              ').'
-          );
-        } else {
-          fileBarcodes.set(barcode, rowNum);
-        }
+    const barcode = readOptionalCsvText(row["barcode"]);
+    validateCsvBarcode({
+      barcode: barcode,
+      rowNum: rowNum,
+      fileBarcodes: fileBarcodes,
+      existingOptionsByBarcode: existingOptionsByBarcode,
+      existingProductsByBarcode: existingProductsByBarcode,
+      updateExisting: updateExisting,
+      errors: errors
+    });
 
-        // Selling options duplicate check
-        const existingOption = existingOptionsByBarcode.get(barcode);
-        if (existingOption) {
-          errors.push(
-            'Row ' +
-              rowNum +
-              ': Barcode "' +
-              barcode +
-              '" is already assigned to a selling option ("' +
-              existingOption.option_name +
-              '").'
-          );
-        }
-
-        // Existing product duplicate check
-        const existingProd = existingProductsByBarcode.get(barcode);
-        if (existingProd && !updateExisting) {
-          errors.push(
-            'Row ' +
-              rowNum +
-              ': Barcode "' +
-              barcode +
-              '" is already assigned to an existing product ("' +
-              existingProd.product_name +
-              '"). Check "Update existing products if barcode matches" to allow updating existing items.'
-          );
-        }
-      }
-    }
-
-    // Category and description
-    let category = null;
-    if (row["category"] !== undefined && row["category"] !== null && String(row["category"]).trim() !== "") {
-      category = String(row["category"]).trim();
-    }
-
-    let description = null;
-    if (row["description"] !== undefined && row["description"] !== null && String(row["description"]).trim() !== "") {
-      description = String(row["description"]).trim();
-    }
-
-    // image_url (Optional string, max 2048 chars, http/https or /uploads/ path)
-    let imageUrl = null;
-    const rawImageUrl = row["image_url"];
-    if (rawImageUrl !== undefined && rawImageUrl !== null && String(rawImageUrl).trim() !== "") {
-      imageUrl = String(rawImageUrl).trim();
-      if (imageUrl.length > 2048) {
-        errors.push('Row ' + rowNum + ': "image_url" cannot exceed 2048 characters.');
-      } else {
-        const isAllowedPath =
-          imageUrl.startsWith("http://") ||
-          imageUrl.startsWith("https://") ||
-          imageUrl.startsWith("/uploads/");
-        if (!isAllowedPath) {
-          errors.push('Row ' + rowNum + ': "image_url" must start with http://, https://, or a local / path.');
-        }
-      }
-    }
+    // Optional text columns
+    const category = readOptionalCsvText(row["category"]);
+    const description = readOptionalCsvText(row["description"]);
+    const imageUrl = readOptionalCsvText(row["image_url"]);
+    validateCsvImageUrl(imageUrl, rowNum, errors);
 
     let existingProduct = null;
-    if (barcode && existingProductsByBarcode.has(barcode)) {
-      existingProduct = existingProductsByBarcode.get(barcode);
-    }
-
-    let validatedCostPrice = 0;
-    if (Number.isFinite(costPrice)) {
-      validatedCostPrice = costPrice;
-    }
-    let validatedSellingPrice = 0;
-    if (Number.isFinite(sellingPrice)) {
-      validatedSellingPrice = sellingPrice;
-    }
-    let validatedCurrentStock = 0;
-    if (Number.isFinite(currentStock)) {
-      validatedCurrentStock = currentStock;
-    }
-    let validatedReorderLevel = 0;
-    if (Number.isFinite(reorderLevel)) {
-      validatedReorderLevel = reorderLevel;
+    if (barcode !== null) {
+      const matchedProduct = existingProductsByBarcode.get(barcode);
+      if (matchedProduct) {
+        existingProduct = matchedProduct;
+      }
     }
 
     validatedRecords.push({
@@ -636,11 +659,11 @@ export function validateProductCsvRows(parsedRows, existingProducts, existingOpt
       description: description,
       image_url: imageUrl,
       base_unit: baseUnit,
-      cost_price: validatedCostPrice,
-      selling_price: validatedSellingPrice,
-      current_stock: validatedCurrentStock,
+      cost_price: finiteOrDefault(costPrice, 0),
+      selling_price: finiteOrDefault(sellingPrice, 0),
+      current_stock: finiteOrDefault(currentStock, 0),
       stock_provided: stockProvided,
-      reorder_level: validatedReorderLevel,
+      reorder_level: finiteOrDefault(reorderLevel, 0),
       allow_custom_amount: Boolean(allowCustomAmount),
       is_active: Boolean(isActive),
       existing_product: existingProduct

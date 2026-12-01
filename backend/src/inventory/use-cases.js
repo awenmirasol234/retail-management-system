@@ -5,6 +5,7 @@ import {
   normalizeOptionalText,
   requireNonEmptyText
 } from "../shared/validation.js";
+import { runInUnitOfWork } from "../shared/ports.js";
 import { generateCsv, parseCsv } from "../shared/csv.js";
 import { generateProductXlsxTemplate, generateProductsXlsx, parseXlsx } from "../shared/xlsx.js";
 import {
@@ -116,10 +117,7 @@ export function createCreateProductUseCase(dependencies) {
       return product;
     };
 
-    if (dependencies.unitOfWork) {
-      return dependencies.unitOfWork.run(saveProduct);
-    }
-    return saveProduct();
+    return runInUnitOfWork(dependencies.unitOfWork, saveProduct);
   };
 }
 
@@ -249,7 +247,7 @@ export function createSaveSellingOptionUseCase(dependencies) {
 export function createStockInUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
-    return dependencies.unitOfWork.run(async function runStockIn() {
+    return runInUnitOfWork(dependencies.unitOfWork, async function runStockIn() {
       const product = await dependencies.productRepository.findById(safeInput.product_id);
       if (!product || product.deleted_at !== null) {
         throw new NotFoundError("Product not found: " + safeInput.product_id);
@@ -321,7 +319,7 @@ export function createStockInUseCase(dependencies) {
 export function createAdjustStockUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
-    return dependencies.unitOfWork.run(async function runAdjustStock() {
+    return runInUnitOfWork(dependencies.unitOfWork, async function runAdjustStock() {
       const allowedTypes = new Set([
         INVENTORY_TRANSACTION_TYPES.ADJUSTMENT,
         INVENTORY_TRANSACTION_TYPES.DAMAGED,
@@ -541,6 +539,166 @@ function emitImportProgress(onProgress, stage, percent, processed, total) {
   });
 }
 
+async function loadAllSellingOptions(dependencies, products) {
+  if (!dependencies.sellingOptionRepository) {
+    return [];
+  }
+  const optionArrays = await Promise.all(
+    products.map(function listOptions(product) {
+      return dependencies.sellingOptionRepository.listByProductId(product.product_id);
+    })
+  );
+  let allOptions = [];
+  for (let index = 0; index < optionArrays.length; index = index + 1) {
+    allOptions = allOptions.concat(optionArrays[index]);
+  }
+  return allOptions;
+}
+
+function indexCategoriesByName(categories) {
+  const categoryMap = new Map();
+  for (let index = 0; index < categories.length; index = index + 1) {
+    const category = categories[index];
+    categoryMap.set(category.category_name.trim().toLowerCase(), category.category_id);
+  }
+  return categoryMap;
+}
+
+async function resolveImportCategoryId(dependencies, categoryMap, categoryName) {
+  if (!categoryName) {
+    return null;
+  }
+  const categoryKey = categoryName.trim().toLowerCase();
+  if (categoryMap.has(categoryKey)) {
+    return categoryMap.get(categoryKey);
+  }
+
+  const categoryId = dependencies.idGenerator.nextId();
+  const category = createCategoryEntity({
+    category_id: categoryId,
+    category_name: categoryName.trim(),
+    description: "Created via CSV import",
+    is_active: true
+  });
+  await dependencies.categoryRepository.save(category);
+  categoryMap.set(categoryKey, categoryId);
+  return categoryId;
+}
+
+async function recordImportStockChange(dependencies, options) {
+  const previousStockInt = toQuantityInt(options.previous_stock, "current_stock");
+  const newStockInt = toQuantityInt(options.new_stock, "current_stock");
+  if (!options.stock_provided || newStockInt === previousStockInt) {
+    return;
+  }
+
+  const stockDiff = fromQuantityInt(newStockInt - previousStockInt);
+  let transactionType = INVENTORY_TRANSACTION_TYPES.ADJUSTMENT;
+  if (stockDiff > 0) {
+    transactionType = INVENTORY_TRANSACTION_TYPES.STOCK_IN;
+  }
+
+  const stockTransaction = createInventoryTransactionEntity({
+    transaction_id: dependencies.idGenerator.nextId(),
+    product_id: options.product_id,
+    supplier_id: null,
+    option_id: null,
+    transaction_type: transactionType,
+    quantity: stockDiff,
+    unit_cost: options.unit_cost,
+    reference_number: "CSV-UPDATE",
+    remarks:
+      "Stock update from CSV import (was " +
+      options.previous_stock +
+      ", now " +
+      options.new_stock +
+      ")",
+    created_by: options.created_by,
+    created_at: options.now
+  });
+  await dependencies.inventoryTransactionRepository.save(stockTransaction);
+}
+
+async function updateProductFromImport(dependencies, record, categoryId, now, createdBy) {
+  const existing = record.existing_product;
+  let nextStock = existing.current_stock;
+  if (record.stock_provided) {
+    nextStock = record.current_stock;
+  }
+
+  const updatedProduct = createProductEntity({
+    product_id: existing.product_id,
+    category_id: preferNonNull(categoryId, existing.category_id),
+    product_name: record.product_name,
+    barcode: preferNonNull(record.barcode, existing.barcode),
+    description: preferNonNull(record.description, existing.description),
+    image_url: preferNonNull(record.image_url, existing.image_url),
+    base_unit: record.base_unit,
+    current_stock: nextStock,
+    cost_price: record.cost_price,
+    selling_price: record.selling_price,
+    reorder_level: record.reorder_level,
+    allow_custom_amount: record.allow_custom_amount,
+    is_active: record.is_active,
+    deleted_at: null,
+    created_at: existing.created_at || now,
+    updated_at: now
+  });
+  await dependencies.productRepository.save(updatedProduct);
+
+  await recordImportStockChange(dependencies, {
+    product_id: existing.product_id,
+    previous_stock: existing.current_stock,
+    new_stock: nextStock,
+    stock_provided: record.stock_provided,
+    unit_cost: record.cost_price,
+    created_by: createdBy,
+    now: now
+  });
+  return updatedProduct;
+}
+
+async function createProductFromImport(dependencies, record, categoryId, now, createdBy) {
+  const productId = dependencies.idGenerator.nextId();
+  const product = createProductEntity({
+    product_id: productId,
+    category_id: categoryId,
+    product_name: record.product_name,
+    barcode: record.barcode,
+    description: record.description,
+    image_url: record.image_url,
+    base_unit: record.base_unit,
+    current_stock: record.current_stock,
+    cost_price: record.cost_price,
+    selling_price: record.selling_price,
+    reorder_level: record.reorder_level,
+    allow_custom_amount: record.allow_custom_amount,
+    is_active: record.is_active,
+    deleted_at: null,
+    created_at: now,
+    updated_at: now
+  });
+  await dependencies.productRepository.save(product);
+
+  if (record.current_stock > 0) {
+    const initialTransaction = createInventoryTransactionEntity({
+      transaction_id: dependencies.idGenerator.nextId(),
+      product_id: productId,
+      supplier_id: null,
+      option_id: null,
+      transaction_type: INVENTORY_TRANSACTION_TYPES.STOCK_IN,
+      quantity: record.current_stock,
+      unit_cost: record.cost_price,
+      reference_number: "CSV-IMPORT",
+      remarks: "Initial inventory stock from CSV import",
+      created_by: createdBy,
+      created_at: now
+    });
+    await dependencies.inventoryTransactionRepository.save(initialTransaction);
+  }
+  return product;
+}
+
 export function createImportProductsFromCsvUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
@@ -575,16 +733,7 @@ export function createImportProductsFromCsvUseCase(dependencies) {
     ]);
 
     // Also fetch selling options across products to check barcode collisions
-    let allSellingOptions = [];
-    if (dependencies.sellingOptionRepository) {
-      const optionPromises = existingProducts.map(function (prod) {
-        return dependencies.sellingOptionRepository.listByProductId(prod.product_id);
-      });
-      const optionArrays = await Promise.all(optionPromises);
-      for (let i = 0; i < optionArrays.length; i = i + 1) {
-        allSellingOptions = allSellingOptions.concat(optionArrays[i]);
-      }
-    }
+    const allSellingOptions = await loadAllSellingOptions(dependencies, existingProducts);
 
     // 4. Validate all data rows (All-or-nothing check)
     const validatedRecords = validateProductCsvRows(
@@ -596,11 +745,7 @@ export function createImportProductsFromCsvUseCase(dependencies) {
     emitImportProgress(onProgress, "validating", 35, parsed.rowCount, parsed.rowCount);
 
     // 5. Category lookup map (case-insensitive name -> category_id)
-    const categoryMap = new Map();
-    for (let c = 0; c < existingCategories.length; c = c + 1) {
-      const cat = existingCategories[c];
-      categoryMap.set(cat.category_name.trim().toLowerCase(), cat.category_id);
-    }
+    const categoryMap = indexCategoriesByName(existingCategories);
 
     // 6. Execute in atomic transaction
     const performImport = async function performImport() {
@@ -614,137 +759,33 @@ export function createImportProductsFromCsvUseCase(dependencies) {
 
       for (let i = 0; i < totalRecords; i = i + 1) {
         const record = validatedRecords[i];
+        const categoryId = await resolveImportCategoryId(
+          dependencies,
+          categoryMap,
+          record.category_name
+        );
 
-        // Resolve or create category
-        let categoryId = null;
-        if (record.category_name) {
-          const lowerCatName = record.category_name.trim().toLowerCase();
-          if (categoryMap.has(lowerCatName)) {
-            categoryId = categoryMap.get(lowerCatName);
-          } else {
-            // Auto-create missing category
-            const newCatId = dependencies.idGenerator.nextId();
-            const newCategory = createCategoryEntity({
-              category_id: newCatId,
-              category_name: record.category_name.trim(),
-              description: "Created via CSV import",
-              is_active: true
-            });
-            await dependencies.categoryRepository.save(newCategory);
-            categoryMap.set(lowerCatName, newCatId);
-            categoryId = newCatId;
-          }
-        }
-
+        let savedProduct = null;
         if (record.existing_product && updateExisting) {
-          // Update existing product
-          const existing = record.existing_product;
-          const prevStock = existing.current_stock;
-          let newStock = prevStock;
-          if (record.stock_provided) {
-            newStock = record.current_stock;
-          }
-
-          const nextCategoryId = preferNonNull(categoryId, existing.category_id);
-          const nextBarcode = preferNonNull(record.barcode, existing.barcode);
-          const nextDescription = preferNonNull(record.description, existing.description);
-          const nextImageUrl = preferNonNull(record.image_url, existing.image_url);
-
-          const updatedProduct = createProductEntity({
-            product_id: existing.product_id,
-            category_id: nextCategoryId,
-            product_name: record.product_name,
-            barcode: nextBarcode,
-            description: nextDescription,
-            image_url: nextImageUrl,
-            base_unit: record.base_unit,
-            current_stock: newStock,
-            cost_price: record.cost_price,
-            selling_price: record.selling_price,
-            reorder_level: record.reorder_level,
-            allow_custom_amount: record.allow_custom_amount,
-            is_active: record.is_active,
-            deleted_at: null,
-            created_at: existing.created_at || now,
-            updated_at: now
-          });
-
-          await dependencies.productRepository.save(updatedProduct);
-
-          const previousStockInt = toQuantityInt(prevStock, "current_stock");
-          const newStockInt = toQuantityInt(newStock, "current_stock");
-
-          // If stock was provided and changed, record an inventory audit transaction
-          if (record.stock_provided && newStockInt !== previousStockInt) {
-            const stockDiff = fromQuantityInt(newStockInt - previousStockInt);
-            let transactionType = INVENTORY_TRANSACTION_TYPES.ADJUSTMENT;
-            if (stockDiff > 0) {
-              transactionType = INVENTORY_TRANSACTION_TYPES.STOCK_IN;
-            }
-
-            const stockTx = createInventoryTransactionEntity({
-              transaction_id: dependencies.idGenerator.nextId(),
-              product_id: existing.product_id,
-              supplier_id: null,
-              option_id: null,
-              transaction_type: transactionType,
-              quantity: stockDiff,
-              unit_cost: record.cost_price,
-              reference_number: "CSV-UPDATE",
-              remarks: "Stock update from CSV import (was " + prevStock + ", now " + newStock + ")",
-              created_by: createdBy,
-              created_at: now
-            });
-            await dependencies.inventoryTransactionRepository.save(stockTx);
-          }
-
+          savedProduct = await updateProductFromImport(
+            dependencies,
+            record,
+            categoryId,
+            now,
+            createdBy
+          );
           updatedCount = updatedCount + 1;
-          resultProducts.push(updatedProduct);
         } else {
-          // Create new product
-          const productId = dependencies.idGenerator.nextId();
-          const newProduct = createProductEntity({
-            product_id: productId,
-            category_id: categoryId,
-            product_name: record.product_name,
-            barcode: record.barcode,
-            description: record.description,
-            image_url: record.image_url,
-            base_unit: record.base_unit,
-            current_stock: record.current_stock,
-            cost_price: record.cost_price,
-            selling_price: record.selling_price,
-            reorder_level: record.reorder_level,
-            allow_custom_amount: record.allow_custom_amount,
-            is_active: record.is_active,
-            deleted_at: null,
-            created_at: now,
-            updated_at: now
-          });
-
-          await dependencies.productRepository.save(newProduct);
-
-          // Initial stock transaction
-          if (record.current_stock > 0) {
-            const initialTx = createInventoryTransactionEntity({
-              transaction_id: dependencies.idGenerator.nextId(),
-              product_id: productId,
-              supplier_id: null,
-              option_id: null,
-              transaction_type: INVENTORY_TRANSACTION_TYPES.STOCK_IN,
-              quantity: record.current_stock,
-              unit_cost: record.cost_price,
-              reference_number: "CSV-IMPORT",
-              remarks: "Initial inventory stock from CSV import",
-              created_by: createdBy,
-              created_at: now
-            });
-            await dependencies.inventoryTransactionRepository.save(initialTx);
-          }
-
+          savedProduct = await createProductFromImport(
+            dependencies,
+            record,
+            categoryId,
+            now,
+            createdBy
+          );
           createdCount = createdCount + 1;
-          resultProducts.push(newProduct);
         }
+        resultProducts.push(savedProduct);
 
         const processed = i + 1;
         if (typeof onProgress === "function") {
@@ -768,10 +809,7 @@ export function createImportProductsFromCsvUseCase(dependencies) {
       };
     };
 
-    if (dependencies.unitOfWork) {
-      return dependencies.unitOfWork.run(performImport);
-    }
-    return performImport();
+    return runInUnitOfWork(dependencies.unitOfWork, performImport);
   };
 }
 

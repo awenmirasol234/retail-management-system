@@ -387,7 +387,7 @@ describe("Auth Workflows & Repositories", function () {
 
     // Cashier changes PIN
     await env.useCases.changePin({
-      userId: cashier.user_id,
+      user_id: cashier.user_id,
       current_pin: "5678",
       new_pin: "8765"
     });

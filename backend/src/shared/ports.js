@@ -10,6 +10,13 @@ export function createDefaultIdGenerator() {
   };
 }
 
+export function runInUnitOfWork(unitOfWork, work) {
+  if (unitOfWork) {
+    return unitOfWork.run(work);
+  }
+  return work();
+}
+
 function padTwoDigits(numberValue) {
   return String(numberValue).padStart(2, "0");
 }

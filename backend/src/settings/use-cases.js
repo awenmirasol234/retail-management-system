@@ -53,16 +53,15 @@ export function createUpdateSettingsUseCase(dependencies) {
     const toggleFields = ["sound_enabled", "show_cashier_on_receipt", "cloud_sync_enabled"];
     for (let i = 0; i < toggleFields.length; i = i + 1) {
       const field = toggleFields[i];
-      if (input[field] !== undefined) {
-        if (typeof input[field] === "boolean") {
-          if (input[field]) {
-            updated[field] = 1;
-          } else {
-            updated[field] = 0;
-          }
-        } else {
-          updated[field] = Number(input[field]);
-        }
+      if (input[field] === undefined) {
+        continue;
+      }
+      if (input[field] === true) {
+        updated[field] = 1;
+      } else if (input[field] === false) {
+        updated[field] = 0;
+      } else {
+        updated[field] = input[field];
       }
     }
 
