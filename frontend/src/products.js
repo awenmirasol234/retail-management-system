@@ -181,3 +181,62 @@ export function calculatePosGridColumns(params) {
   }
   return columns;
 }
+
+export function buildRestockListRows(products) {
+  if (!products || !Array.isArray(products)) {
+    return [];
+  }
+
+  const rows = [];
+  for (let index = 0; index < products.length; index++) {
+    const product = products[index];
+    if (!product) {
+      continue;
+    }
+    if (product.is_active === false || product.is_active === 0) {
+      continue;
+    }
+    if (getStockLevel(product) === STOCK_LEVELS.HEALTHY) {
+      continue;
+    }
+
+    let currentStock = Number(product.current_stock);
+    if (!Number.isFinite(currentStock)) {
+      currentStock = 0;
+    }
+    let effectiveStock = currentStock;
+    if (effectiveStock < 0) {
+      effectiveStock = 0;
+    }
+
+    let reorderLevel = Number(product.reorder_level);
+    if (!Number.isFinite(reorderLevel) || reorderLevel < 0) {
+      reorderLevel = 0;
+    }
+
+    let targetStock = 1;
+    if (reorderLevel > 0) {
+      targetStock = reorderLevel * 2;
+    }
+    const suggestedQty = Math.max(1, Math.ceil(targetStock - effectiveStock));
+
+    let unitCost = Number(product.cost_price);
+    if (!Number.isFinite(unitCost) || unitCost < 0) {
+      unitCost = 0;
+    }
+    const estimatedTotal = Math.round(suggestedQty * unitCost * 100) / 100;
+
+    rows.push({
+      product_name: product.product_name || "",
+      barcode: product.barcode || "",
+      base_unit: product.base_unit || "",
+      current_stock: currentStock,
+      reorder_level: reorderLevel,
+      suggested_qty: suggestedQty,
+      unit_cost: unitCost.toFixed(2),
+      estimated_total: estimatedTotal.toFixed(2)
+    });
+  }
+
+  return rows;
+}

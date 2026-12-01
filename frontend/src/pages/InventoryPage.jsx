@@ -26,6 +26,7 @@ import {
   getManilaIsoDateOffset
 } from "../format.js";
 import {
+  buildRestockListRows,
   COMMON_BASE_UNITS,
   filterProducts,
   getStockLevel,
@@ -1664,6 +1665,26 @@ export function InventoryPage(props) {
     exportToCsv("products_inventory_" + today, headers, rows);
   }
 
+  function handleExportRestockCsv() {
+    const rows = buildRestockListRows(products);
+    if (rows.length === 0) {
+      setSuccessBanner("All active products are above their reorder levels.");
+      return;
+    }
+    const headers = [
+      { key: "product_name", label: "Product Name" },
+      { key: "barcode", label: "Barcode" },
+      { key: "base_unit", label: "Base Unit" },
+      { key: "current_stock", label: "Current Stock" },
+      { key: "reorder_level", label: "Reorder Level" },
+      { key: "suggested_qty", label: "Suggested Order Qty" },
+      { key: "unit_cost", label: "Unit Cost (PHP)" },
+      { key: "estimated_total", label: "Estimated Cost (PHP)" }
+    ];
+    const today = getManilaIsoDateOffset(0);
+    exportToCsv("restock_list_" + today, headers, rows);
+  }
+
   async function handleExportXlsx() {
     try {
       const today = getManilaIsoDateOffset(0);
@@ -1942,6 +1963,18 @@ export function InventoryPage(props) {
                 >
                   <Download className="h-3.5 w-3.5 text-[#777777]" />
                   <span>Export to CSV (.csv)</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={function handleExportRestockClick() {
+                    setDataMenuOpen(false);
+                    handleExportRestockCsv();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#EEEEED] transition-colors cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 text-amber-600" />
+                  <span>Restock List (.csv)</span>
                 </button>
               </div>
             )}

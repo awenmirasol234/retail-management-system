@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildRestockListRows,
   calculatePosGridColumns,
   filterProducts,
   getStockLevel,
@@ -155,5 +156,88 @@ describe("calculatePosGridColumns", function () {
     expect(calculatePosGridColumns({ containerWidth: 0, viewportWidth: 800 })).toBe(4);
     expect(calculatePosGridColumns({ containerWidth: 0, viewportWidth: 400 })).toBe(2);
     expect(calculatePosGridColumns(null)).toBe(2);
+  });
+});
+
+describe("buildRestockListRows", function () {
+  it("includes only active low-stock and out-of-stock products with suggested order quantities", function () {
+    const rows = buildRestockListRows([
+      {
+        product_name: "Coke 330ml",
+        barcode: "480001",
+        base_unit: "Can",
+        current_stock: 0,
+        reorder_level: 10,
+        cost_price: 22.5,
+        is_active: true
+      },
+      {
+        product_name: "Tuna Flakes",
+        barcode: "480002",
+        base_unit: "Can",
+        current_stock: 4,
+        reorder_level: 5,
+        cost_price: 28,
+        is_active: 1
+      },
+      {
+        product_name: "Healthy Rice",
+        barcode: "480003",
+        base_unit: "Kilogram (kg)",
+        current_stock: 25,
+        reorder_level: 10,
+        cost_price: 50,
+        is_active: true
+      },
+      {
+        product_name: "Inactive Item",
+        barcode: "480004",
+        base_unit: "Piece (pc)",
+        current_stock: 0,
+        reorder_level: 5,
+        cost_price: 10,
+        is_active: false
+      }
+    ]);
+
+    expect(rows.length).toBe(2);
+    expect(rows[0]).toEqual({
+      product_name: "Coke 330ml",
+      barcode: "480001",
+      base_unit: "Can",
+      current_stock: 0,
+      reorder_level: 10,
+      suggested_qty: 20,
+      unit_cost: "22.50",
+      estimated_total: "450.00"
+    });
+    expect(rows[1]).toEqual({
+      product_name: "Tuna Flakes",
+      barcode: "480002",
+      base_unit: "Can",
+      current_stock: 4,
+      reorder_level: 5,
+      suggested_qty: 6,
+      unit_cost: "28.00",
+      estimated_total: "168.00"
+    });
+  });
+
+  it("handles empty, invalid, and zero-reorder inputs safely", function () {
+    expect(buildRestockListRows(null)).toEqual([]);
+    expect(buildRestockListRows([])).toEqual([]);
+
+    const rows = buildRestockListRows([
+      {
+        product_name: "Loose Candy",
+        current_stock: 0,
+        reorder_level: 0,
+        cost_price: -5
+      }
+    ]);
+    expect(rows.length).toBe(1);
+    expect(rows[0].suggested_qty).toBe(1);
+    expect(rows[0].unit_cost).toBe("0.00");
+    expect(rows[0].estimated_total).toBe("0.00");
   });
 });
