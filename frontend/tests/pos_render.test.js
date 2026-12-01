@@ -180,6 +180,7 @@ describe("PosPage SSR test", function () {
     expect(html).toContain('name="pos-selling-option"');
     expect(html).toContain('value="base"');
     expect(html).toContain('value="opt-1"');
+    expect(html).toContain("grid grid-cols-1 auto-rows-fr gap-2.5");
     expect(html).toContain("1 Can (Default)");
     expect(html).toContain("1 Pack (6 pcs)");
     expect(html).toContain("6 Cans");

@@ -1528,7 +1528,7 @@ export function PosPage(props) {
         {pickerErrorBanner}
         {pickerStockBadge}
         <div className="space-y-3">
-          <div className="space-y-2.5">
+          <div className="grid grid-cols-1 auto-rows-fr gap-2.5">
             <label
               className={baseCardClass}
               onDoubleClick={function directPickBase(event) {
