@@ -172,6 +172,15 @@ describe("Excel (.xlsx) Generator and Parser", function () {
     expect(cellF2.dataValidation).toBeDefined();
     expect(cellF2.dataValidation.type).toBe("list");
     expect(cellF2.dataValidation.formulae[0]).toContain("ReferenceData!$B$2");
+
+    // Check template defaults on blank row 4
+    expect(productsSheet.getCell("D4").value).toBe("");
+    expect(productsSheet.getCell("G4").value).toBe(0);
+    expect(productsSheet.getCell("H4").value.formula).toBe("ROUND(G4*1.3, 2)");
+    expect(productsSheet.getCell("I4").value).toBe(5);
+    expect(productsSheet.getCell("J4").value).toBe(5);
+    expect(productsSheet.getCell("K4").value).toBe("false");
+    expect(productsSheet.getCell("L4").value).toBe("true");
   });
 
   it("parses an Excel (.xlsx) file into normalized headers and row objects", async function () {
@@ -182,11 +191,11 @@ describe("Excel (.xlsx) Generator and Parser", function () {
     expect(parsed.headers).toContain("product_name");
     expect(parsed.headers).toContain("base_unit");
     expect(parsed.headers).toContain("selling_price");
-    expect(parsed.rowCount).toBeGreaterThanOrEqual(2);
+    expect(parsed.rowCount).toBe(2);
 
     expect(parsed.rows[0]["product_name"]).toBe("Century Tuna Flakes in Oil 180g");
     expect(parsed.rows[0]["base_unit"]).toBe("Can");
-    expect(parsed.rows[0]["selling_price"]).toBe("38");
+    expect(parsed.rows[0]["selling_price"]).toBe("37.05");
   });
 });
 
@@ -222,9 +231,12 @@ describe("Inventory XLSX Use Cases Integration", function () {
     expect(tuna).toBeDefined();
     expect(tuna.product_name).toBe("Century Tuna Flakes in Oil 180g");
     expect(tuna.base_unit).toBe("Can");
-    expect(tuna.selling_price).toBe(38);
+    expect(tuna.selling_price).toBe(37.05);
     expect(tuna.cost_price).toBe(28.5);
-    expect(tuna.current_stock).toBe(24);
+    expect(tuna.current_stock).toBe(5);
+    expect(tuna.reorder_level).toBe(5);
+    expect(tuna.allow_custom_amount).toBe(false);
+    expect(tuna.is_active).toBe(true);
 
     // Verify stock transactions recorded
     expect(deps.transactions.length).toBe(2);

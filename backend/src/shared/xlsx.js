@@ -122,7 +122,12 @@ export async function parseXlsx(buffer) {
       rowObj[header.normKey] = cellStr;
     }
 
-    if (hasValue) {
+    const isUntouchedTemplateRow =
+      !rowObj["product_name"] &&
+      !rowObj["barcode"] &&
+      !rowObj["base_unit"];
+
+    if (hasValue && !isUntouchedTemplateRow) {
       rows.push(rowObj);
     }
   }
@@ -219,56 +224,17 @@ export async function generateProductXlsxTemplate(options) {
     refSheet.getCell("B" + String(j + 2)).value = unitNames[j];
   }
 
-  // Attach data validations to column C (Category) and column F (Base Unit)
-  const maxRow = 1000;
-  const catEndRow = Math.max(catNames.length + 1, 2);
-  const unitEndRow = Math.max(unitNames.length + 1, 2);
-
-  for (let r = 2; r <= maxRow; r = r + 1) {
-    if (catNames.length > 0) {
-      productsSheet.getCell("C" + String(r)).dataValidation = {
-        type: "list",
-        allowBlank: true,
-        formulae: ["ReferenceData!$A$2:$A$" + String(catEndRow)],
-        showErrorMessage: true,
-        errorTitle: "Invalid Category",
-        error: "Please select a category from the dropdown or type a category name."
-      };
-    }
-
-    productsSheet.getCell("F" + String(r)).dataValidation = {
-      type: "list",
-      allowBlank: false,
-      formulae: ["ReferenceData!$B$2:$B$" + String(unitEndRow)],
-      showErrorMessage: true,
-      errorTitle: "Invalid Unit",
-      error: "Please select a valid base unit from the dropdown list."
-    };
-
-    productsSheet.getCell("K" + String(r)).dataValidation = {
-      type: "list",
-      allowBlank: true,
-      formulae: ['"true,false"']
-    };
-
-    productsSheet.getCell("L" + String(r)).dataValidation = {
-      type: "list",
-      allowBlank: true,
-      formulae: ['"true,false"']
-    };
-  }
-
-  // Sample Rows
+  // Sample Rows (rows 2 and 3)
   const sample1 = productsSheet.addRow({
     product_name: "Century Tuna Flakes in Oil 180g",
     barcode: "4800016644812",
     category: catNames[0] || "Canned Goods",
-    description: "Flakes in oil",
+    description: "",
     image_url: "https://example.com/images/century-tuna.jpg",
     base_unit: "Can",
     cost_price: 28.5,
-    selling_price: 38.0,
-    current_stock: 24,
+    selling_price: { formula: "ROUND(G2*1.3, 2)", result: 37.05 },
+    current_stock: 5,
     reorder_level: 5,
     allow_custom_amount: "false",
     is_active: "true"
@@ -282,13 +248,13 @@ export async function generateProductXlsxTemplate(options) {
     product_name: "Coca-Cola Regular 330ml",
     barcode: "4800000000012",
     category: catNames[1] || "Beverages",
-    description: "Carbonated soda",
+    description: "",
     image_url: "https://example.com/images/coke-can.png",
     base_unit: "Can",
     cost_price: 22.0,
-    selling_price: 30.0,
-    current_stock: 48,
-    reorder_level: 10,
+    selling_price: { formula: "ROUND(G3*1.3, 2)", result: 28.6 },
+    current_stock: 5,
+    reorder_level: 5,
     allow_custom_amount: "false",
     is_active: "true"
   });
@@ -296,6 +262,68 @@ export async function generateProductXlsxTemplate(options) {
   sample2.getCell("H").numFmt = "#,##0.00";
   sample2.getCell("I").numFmt = "#,##0";
   sample2.getCell("J").numFmt = "#,##0";
+
+  // Attach data validations (rows 2..1000) and default values (rows 4..1000)
+  const maxRow = 1000;
+  const catEndRow = Math.max(catNames.length + 1, 2);
+  const unitEndRow = Math.max(unitNames.length + 1, 2);
+
+  for (let r = 2; r <= maxRow; r = r + 1) {
+    const rowRef = String(r);
+    if (catNames.length > 0) {
+      productsSheet.getCell("C" + rowRef).dataValidation = {
+        type: "list",
+        allowBlank: true,
+        formulae: ["ReferenceData!$A$2:$A$" + String(catEndRow)],
+        showErrorMessage: true,
+        errorTitle: "Invalid Category",
+        error: "Please select a category from the dropdown or type a category name."
+      };
+    }
+
+    productsSheet.getCell("F" + rowRef).dataValidation = {
+      type: "list",
+      allowBlank: false,
+      formulae: ["ReferenceData!$B$2:$B$" + String(unitEndRow)],
+      showErrorMessage: true,
+      errorTitle: "Invalid Unit",
+      error: "Please select a valid base unit from the dropdown list."
+    };
+
+    productsSheet.getCell("K" + rowRef).dataValidation = {
+      type: "list",
+      allowBlank: true,
+      formulae: ['"true,false"']
+    };
+
+    productsSheet.getCell("L" + rowRef).dataValidation = {
+      type: "list",
+      allowBlank: true,
+      formulae: ['"true,false"']
+    };
+
+    if (r >= 4) {
+      productsSheet.getCell("D" + rowRef).value = "";
+      const costCell = productsSheet.getCell("G" + rowRef);
+      costCell.value = 0;
+      costCell.numFmt = "#,##0.00";
+
+      const sellingCell = productsSheet.getCell("H" + rowRef);
+      sellingCell.value = { formula: "ROUND(G" + rowRef + "*1.3, 2)", result: 0 };
+      sellingCell.numFmt = "#,##0.00";
+
+      const stockCell = productsSheet.getCell("I" + rowRef);
+      stockCell.value = 5;
+      stockCell.numFmt = "#,##0";
+
+      const reorderCell = productsSheet.getCell("J" + rowRef);
+      reorderCell.value = 5;
+      reorderCell.numFmt = "#,##0";
+
+      productsSheet.getCell("K" + rowRef).value = "false";
+      productsSheet.getCell("L" + rowRef).value = "true";
+    }
+  }
 
   return workbook.xlsx.writeBuffer();
 }
