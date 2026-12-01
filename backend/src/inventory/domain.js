@@ -396,6 +396,21 @@ export function validateProductCsvHeaders(rawHeaders) {
   return true;
 }
 
+function parseOptionalCsvNumber(row, fieldName, rowNum, errors) {
+  const rawValue = row[fieldName];
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") {
+    return { value: 0, provided: false };
+  }
+  const parsed = Number(String(rawValue).replace(/,/g, "").trim());
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    errors.push(
+      "Row " + rowNum + ': "' + fieldName + '" must be a valid number greater than or equal to zero.'
+    );
+    return { value: 0, provided: true };
+  }
+  return { value: parsed, provided: true };
+}
+
 function parseCsvBoolean(value, defaultValue) {
   if (value === undefined || value === null || String(value).trim() === "") {
     return defaultValue;
@@ -485,36 +500,17 @@ export function validateProductCsvRows(parsedRows, existingProducts, existingOpt
     }
 
     // 4. cost_price (Optional, number >= 0, default 0)
-    const rawCostPrice = row["cost_price"];
-    let costPrice = 0;
-    if (rawCostPrice !== undefined && rawCostPrice !== null && String(rawCostPrice).trim() !== "") {
-      costPrice = Number(String(rawCostPrice).replace(/,/g, "").trim());
-      if (!Number.isFinite(costPrice) || costPrice < 0) {
-        errors.push('Row ' + rowNum + ': "cost_price" must be a valid number greater than or equal to zero.');
-      }
-    }
+    const costResult = parseOptionalCsvNumber(row, "cost_price", rowNum, errors);
+    const costPrice = costResult.value;
 
     // 5. current_stock (Optional, number >= 0, default 0)
-    const rawCurrentStock = row["current_stock"];
-    let currentStock = 0;
-    let stockProvided = false;
-    if (rawCurrentStock !== undefined && rawCurrentStock !== null && String(rawCurrentStock).trim() !== "") {
-      currentStock = Number(String(rawCurrentStock).replace(/,/g, "").trim());
-      stockProvided = true;
-      if (!Number.isFinite(currentStock) || currentStock < 0) {
-        errors.push('Row ' + rowNum + ': "current_stock" must be a valid number greater than or equal to zero.');
-      }
-    }
+    const stockResult = parseOptionalCsvNumber(row, "current_stock", rowNum, errors);
+    const currentStock = stockResult.value;
+    const stockProvided = stockResult.provided;
 
     // 6. reorder_level (Optional, number >= 0, default 0)
-    const rawReorderLevel = row["reorder_level"];
-    let reorderLevel = 0;
-    if (rawReorderLevel !== undefined && rawReorderLevel !== null && String(rawReorderLevel).trim() !== "") {
-      reorderLevel = Number(String(rawReorderLevel).replace(/,/g, "").trim());
-      if (!Number.isFinite(reorderLevel) || reorderLevel < 0) {
-        errors.push('Row ' + rowNum + ': "reorder_level" must be a valid number greater than or equal to zero.');
-      }
-    }
+    const reorderResult = parseOptionalCsvNumber(row, "reorder_level", rowNum, errors);
+    const reorderLevel = reorderResult.value;
 
     // 7. allow_custom_amount (Optional, boolean, default false)
     const allowCustomAmount = parseCsvBoolean(row["allow_custom_amount"], false);

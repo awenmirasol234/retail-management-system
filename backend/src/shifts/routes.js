@@ -90,12 +90,13 @@ export function createShiftsRouter(dependencies) {
         createdBy = body.created_by;
       }
 
+      const shiftId = requireRouteParam(request.params, "shift_id");
       const shift = await useCases.getShift({
-        shift_id: requireRouteParam(request.params, "shift_id")
+        shift_id: shiftId
       });
       ensureShiftAccess(request, shift.shift);
       const result = await useCases.recordCashMovement({
-        shift_id: requireRouteParam(request.params, "shift_id"),
+        shift_id: shiftId,
         type: body.type,
         amount: body.amount,
         remarks: body.remarks,

@@ -123,6 +123,13 @@ export function createCreateProductUseCase(dependencies) {
   };
 }
 
+function preferNonNull(incomingValue, fallbackValue) {
+  if (incomingValue !== null) {
+    return incomingValue;
+  }
+  return fallbackValue;
+}
+
 function pickField(incomingValue, fallbackValue) {
   if (incomingValue !== undefined) {
     return incomingValue;
@@ -139,10 +146,10 @@ export function createUpdateProductUseCase(dependencies) {
       throw new NotFoundError("Product not found: " + productId);
     }
 
-    let nextBarcode = existing.barcode;
-    if (safeInput.barcode !== undefined) {
-      nextBarcode = normalizeOptionalText(safeInput.barcode, "barcode");
-    }
+    const nextBarcode = normalizeOptionalText(
+      pickField(safeInput.barcode, existing.barcode),
+      "barcode"
+    );
     const categoryId = normalizeOptionalText(
       pickField(safeInput.category_id, existing.category_id),
       "category_id"
@@ -638,22 +645,10 @@ export function createImportProductsFromCsvUseCase(dependencies) {
             newStock = record.current_stock;
           }
 
-          let nextCategoryId = existing.category_id;
-          if (categoryId !== null) {
-            nextCategoryId = categoryId;
-          }
-          let nextBarcode = existing.barcode;
-          if (record.barcode !== null) {
-            nextBarcode = record.barcode;
-          }
-          let nextDescription = existing.description;
-          if (record.description !== null) {
-            nextDescription = record.description;
-          }
-          let nextImageUrl = existing.image_url;
-          if (record.image_url !== null) {
-            nextImageUrl = record.image_url;
-          }
+          const nextCategoryId = preferNonNull(categoryId, existing.category_id);
+          const nextBarcode = preferNonNull(record.barcode, existing.barcode);
+          const nextDescription = preferNonNull(record.description, existing.description);
+          const nextImageUrl = preferNonNull(record.image_url, existing.image_url);
 
           const updatedProduct = createProductEntity({
             product_id: existing.product_id,

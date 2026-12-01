@@ -66,45 +66,25 @@ export function validateStoreSettings(input) {
     }
   }
 
-  if (input.sound_enabled !== undefined) {
-    let soundVal = input.sound_enabled;
-    if (typeof soundVal === "boolean") {
-      if (soundVal) {
-        soundVal = 1;
-      } else {
-        soundVal = 0;
+  const toggleFields = [
+    { key: "sound_enabled", label: "Sound enabled" },
+    { key: "show_cashier_on_receipt", label: "Show cashier on receipt" },
+    { key: "cloud_sync_enabled", label: "Cloud sync enabled" }
+  ];
+  for (let index = 0; index < toggleFields.length; index = index + 1) {
+    const entry = toggleFields[index];
+    if (input[entry.key] !== undefined) {
+      let flagVal = input[entry.key];
+      if (typeof flagVal === "boolean") {
+        if (flagVal) {
+          flagVal = 1;
+        } else {
+          flagVal = 0;
+        }
       }
-    }
-    if (soundVal !== 0 && soundVal !== 1) {
-      throw new ValidationError("Sound enabled must be 0 or 1");
-    }
-  }
-
-  if (input.show_cashier_on_receipt !== undefined) {
-    let cashierVal = input.show_cashier_on_receipt;
-    if (typeof cashierVal === "boolean") {
-      if (cashierVal) {
-        cashierVal = 1;
-      } else {
-        cashierVal = 0;
+      if (flagVal !== 0 && flagVal !== 1) {
+        throw new ValidationError(entry.label + " must be 0 or 1");
       }
-    }
-    if (cashierVal !== 0 && cashierVal !== 1) {
-      throw new ValidationError("Show cashier on receipt must be 0 or 1");
-    }
-  }
-
-  if (input.cloud_sync_enabled !== undefined) {
-    let syncVal = input.cloud_sync_enabled;
-    if (typeof syncVal === "boolean") {
-      if (syncVal) {
-        syncVal = 1;
-      } else {
-        syncVal = 0;
-      }
-    }
-    if (syncVal !== 0 && syncVal !== 1) {
-      throw new ValidationError("Cloud sync enabled must be 0 or 1");
     }
   }
 

@@ -16,6 +16,10 @@ function runInUnitOfWork(dependencies, work) {
   return work();
 }
 
+function buildShiftSummary(shift, totals, extraFields) {
+  return Object.assign({}, totals, { opening_cash: shift.opening_cash }, extraFields);
+}
+
 export function createOpenShiftUseCase(dependencies) {
   return async function openShift(input) {
     const safeInput = input || {};
@@ -76,13 +80,8 @@ export function createGetActiveShiftUseCase(dependencies) {
     }
 
     const totals = await dependencies.shiftRepository.getShiftTotals(shift.shift_id);
-    const combinedTotals = Object.assign({}, totals, {
-      opening_cash: shift.opening_cash
-    });
-    const expectedCash = calculateExpectedCash(combinedTotals);
-    const summary = Object.assign({}, combinedTotals, {
-      expected_cash: expectedCash
-    });
+    const summary = buildShiftSummary(shift, totals, {});
+    summary.expected_cash = calculateExpectedCash(summary);
 
     return {
       shift: shift,
@@ -139,11 +138,12 @@ export function createCloseShiftUseCase(dependencies) {
 
       const actualCash = validateActualCash(safeInput.actual_cash);
       const totals = await dependencies.shiftRepository.getShiftTotals(shiftId);
-      const combinedTotals = Object.assign({}, totals, {
-        opening_cash: shift.opening_cash
-      });
-      const expectedCash = calculateExpectedCash(combinedTotals);
+      const summary = buildShiftSummary(shift, totals, {});
+      const expectedCash = calculateExpectedCash(summary);
       const variance = calculateVariance(actualCash, expectedCash);
+      summary.expected_cash = expectedCash;
+      summary.actual_cash = actualCash;
+      summary.variance = variance;
       const now = dependencies.clock.nowIso();
 
       const additionalNotes = normalizeOptionalText(safeInput.notes, "notes");
@@ -167,12 +167,6 @@ export function createCloseShiftUseCase(dependencies) {
 
       await dependencies.shiftRepository.save(updatedShift);
 
-      const summary = Object.assign({}, combinedTotals, {
-        expected_cash: expectedCash,
-        actual_cash: actualCash,
-        variance: variance
-      });
-
       return {
         shift: updatedShift,
         summary: summary
@@ -193,13 +187,11 @@ export function createGetShiftUseCase(dependencies) {
 
     const totals = await dependencies.shiftRepository.getShiftTotals(shiftId);
     const movements = await dependencies.cashMovementRepository.listByShiftId(shiftId);
-    const combinedTotals = Object.assign({}, totals, {
-      opening_cash: shift.opening_cash
-    });
+    const summary = buildShiftSummary(shift, totals, {});
 
     let expectedCash = shift.expected_cash;
     if (expectedCash === null || expectedCash === undefined) {
-      expectedCash = calculateExpectedCash(combinedTotals);
+      expectedCash = calculateExpectedCash(summary);
     }
 
     let variance = shift.variance;
@@ -209,11 +201,9 @@ export function createGetShiftUseCase(dependencies) {
       }
     }
 
-    const summary = Object.assign({}, combinedTotals, {
-      expected_cash: expectedCash,
-      actual_cash: shift.actual_cash,
-      variance: variance
-    });
+    summary.expected_cash = expectedCash;
+    summary.actual_cash = shift.actual_cash;
+    summary.variance = variance;
 
     return {
       shift: shift,

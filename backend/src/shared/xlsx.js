@@ -1,5 +1,4 @@
 import ExcelJS from "exceljs";
-import { PRODUCT_CSV_COLUMNS } from "../inventory/domain.js";
 
 const DEFAULT_UNITS = [
   "Piece (pc)",
@@ -43,6 +42,47 @@ const COLUMN_DEFINITIONS = [
   { key: "allow_custom_amount", header: "allow_custom_amount", width: 20 },
   { key: "is_active", header: "is_active", width: 12 }
 ];
+
+function extractCellText(cell) {
+  if (cell.value === null || cell.value === undefined) {
+    return "";
+  }
+  let cellStr = "";
+  if (typeof cell.value === "object") {
+    if (cell.value.text !== undefined) {
+      cellStr = String(cell.value.text).trim();
+    } else if (cell.value.result !== undefined) {
+      cellStr = String(cell.value.result).trim();
+    } else if (cell.value.richText && Array.isArray(cell.value.richText)) {
+      cellStr = cell.value.richText
+        .map(function readSegment(segment) {
+          return segment.text || "";
+        })
+        .join("")
+        .trim();
+    } else {
+      cellStr = String(cell.value).trim();
+    }
+
+    if (
+      cell.value.hyperlink !== undefined &&
+      !cellStr.startsWith("http://") &&
+      !cellStr.startsWith("https://")
+    ) {
+      const linkStr = String(cell.value.hyperlink).trim();
+      if (linkStr.startsWith("http://") || linkStr.startsWith("https://")) {
+        cellStr = linkStr;
+      }
+    }
+  } else {
+    cellStr = String(cell.value).trim();
+  }
+
+  if (cellStr.startsWith("'")) {
+    cellStr = cellStr.slice(1).trim();
+  }
+  return cellStr;
+}
 
 export async function parseXlsx(buffer) {
   const workbook = new ExcelJS.Workbook();
@@ -88,46 +128,7 @@ export async function parseXlsx(buffer) {
 
     for (let h = 0; h < headers.length; h = h + 1) {
       const header = headers[h];
-      const cell = row.getCell(header.colNumber);
-      let cellStr = "";
-
-      if (cell.value !== null && cell.value !== undefined) {
-        if (typeof cell.value === "object") {
-          if (cell.value.text !== undefined) {
-            cellStr = String(cell.value.text).trim();
-          } else if (cell.value.result !== undefined) {
-            cellStr = String(cell.value.result).trim();
-          } else if (cell.value.richText && Array.isArray(cell.value.richText)) {
-            cellStr = cell.value.richText
-              .map(function (t) {
-                return t.text || "";
-              })
-              .join("")
-              .trim();
-            if (cell.value.hyperlink !== undefined && !String(cellStr).startsWith("http://") && !String(cellStr).startsWith("https://")) {
-            const linkStr = String(cell.value.hyperlink).trim();
-            if (linkStr.startsWith("http://") || linkStr.startsWith("https://")) {
-              cellStr = linkStr;
-            }
-          }
-        } else {
-            cellStr = String(cell.value).trim();
-          }
-          if (cell.value.hyperlink !== undefined && !String(cellStr).startsWith("http://") && !String(cellStr).startsWith("https://")) {
-            const linkStr = String(cell.value.hyperlink).trim();
-            if (linkStr.startsWith("http://") || linkStr.startsWith("https://")) {
-              cellStr = linkStr;
-            }
-          }
-        } else {
-          cellStr = String(cell.value).trim();
-        }
-      }
-
-      if (cellStr.startsWith("'")) {
-        cellStr = cellStr.slice(1).trim();
-      }
-
+      const cellStr = extractCellText(row.getCell(header.colNumber));
       if (cellStr.length > 0) {
         hasValue = true;
       }
@@ -145,7 +146,7 @@ export async function parseXlsx(buffer) {
   }
 
   return {
-    headers: headers.map(function (h) {
+    headers: headers.map(function getHeaderKey(h) {
       return h.originalKey;
     }),
     rows: rows,
@@ -153,7 +154,22 @@ export async function parseXlsx(buffer) {
   };
 }
 
-export async function generateProductXlsxTemplate(options) {
+function extractReferenceNames(items, fieldName) {
+  const names = [];
+  for (let i = 0; i < items.length; i = i + 1) {
+    const item = items[i];
+    let name = item[fieldName];
+    if (typeof item === "string") {
+      name = item;
+    }
+    if (name && name.trim().length > 0) {
+      names.push(name.trim());
+    }
+  }
+  return names;
+}
+
+function createProductsWorkbookBase(options) {
   const categories = (options && options.categories) || [];
   const units = (options && options.units) || DEFAULT_UNITS;
 
@@ -161,12 +177,11 @@ export async function generateProductXlsxTemplate(options) {
   workbook.creator = "StoreFlow";
   workbook.created = new Date();
 
-  // Sheet 1: Products
   const productsSheet = workbook.addWorksheet("Products", {
     views: [{ state: "frozen", ySplit: 1 }]
   });
 
-  productsSheet.columns = COLUMN_DEFINITIONS.map(function (col) {
+  productsSheet.columns = COLUMN_DEFINITIONS.map(function mapColumn(col) {
     return {
       header: col.header,
       key: col.key,
@@ -174,10 +189,9 @@ export async function generateProductXlsxTemplate(options) {
     };
   });
 
-  // Style header row
   const headerRow = productsSheet.getRow(1);
   headerRow.height = 26;
-  headerRow.eachCell(function (cell) {
+  headerRow.eachCell(function styleHeaderCell(cell) {
     cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
     cell.fill = {
       type: "pattern",
@@ -193,193 +207,127 @@ export async function generateProductXlsxTemplate(options) {
     };
   });
 
-  // Sheet 2: ReferenceData (hidden)
   const refSheet = workbook.addWorksheet("ReferenceData");
   refSheet.state = "hidden";
   refSheet.getCell("A1").value = "Categories";
   refSheet.getCell("B1").value = "Units";
 
-  const catNames = [];
-  for (let c = 0; c < categories.length; c = c + 1) {
-    const item = categories[c];
-    let name = item.category_name;
-    if (typeof item === "string") {
-      name = item;
-    }
-    if (name && name.trim().length > 0) {
-      catNames.push(name.trim());
-    }
-  }
-
+  const catNames = extractReferenceNames(categories, "category_name");
   for (let i = 0; i < catNames.length; i = i + 1) {
     refSheet.getCell("A" + String(i + 2)).value = catNames[i];
   }
 
-  const unitNames = [];
-  for (let u = 0; u < units.length; u = u + 1) {
-    const item = units[u];
-    let name = item.unit_name;
-    if (typeof item === "string") {
-      name = item;
-    }
-    if (name && name.trim().length > 0) {
-      unitNames.push(name.trim());
-    }
-  }
+  let unitNames = extractReferenceNames(units, "unit_name");
   if (unitNames.length === 0) {
-    for (let d = 0; d < DEFAULT_UNITS.length; d = d + 1) {
-      unitNames.push(DEFAULT_UNITS[d]);
-    }
+    unitNames = DEFAULT_UNITS.slice();
   }
-
   for (let j = 0; j < unitNames.length; j = j + 1) {
     refSheet.getCell("B" + String(j + 2)).value = unitNames[j];
   }
 
-  // Attach data validations and default values (rows 2..1000)
-  const maxRow = 1000;
-  const catEndRow = Math.max(catNames.length + 1, 2);
-  const unitEndRow = Math.max(unitNames.length + 1, 2);
+  return {
+    workbook: workbook,
+    productsSheet: productsSheet,
+    catNames: catNames,
+    unitNames: unitNames
+  };
+}
+
+function attachProductValidations(productsSheet, catCount, unitCount, maxRow, includeErrorMessages) {
+  const catEndRow = Math.max(catCount + 1, 2);
+  const unitEndRow = Math.max(unitCount + 1, 2);
 
   for (let r = 2; r <= maxRow; r = r + 1) {
     const rowRef = String(r);
-    if (catNames.length > 0) {
-      productsSheet.getCell("C" + rowRef).dataValidation = {
+    if (catCount > 0) {
+      const catValidation = {
         type: "list",
         allowBlank: true,
-        formulae: ["ReferenceData!$A$2:$A$" + String(catEndRow)],
-        showErrorMessage: true,
-        errorTitle: "Invalid Category",
-        error: "Please select a category from the dropdown or type a category name."
+        formulae: ["ReferenceData!$A$2:$A$" + String(catEndRow)]
       };
+      if (includeErrorMessages) {
+        catValidation.showErrorMessage = true;
+        catValidation.errorTitle = "Invalid Category";
+        catValidation.error = "Please select a category from the dropdown or type a category name.";
+      }
+      productsSheet.getCell("C" + rowRef).dataValidation = catValidation;
     }
 
-    productsSheet.getCell("F" + rowRef).dataValidation = {
+    const unitValidation = {
       type: "list",
       allowBlank: false,
-      formulae: ["ReferenceData!$B$2:$B$" + String(unitEndRow)],
-      showErrorMessage: true,
-      errorTitle: "Invalid Unit",
-      error: "Please select a valid base unit from the dropdown list."
+      formulae: ["ReferenceData!$B$2:$B$" + String(unitEndRow)]
     };
+    if (includeErrorMessages) {
+      unitValidation.showErrorMessage = true;
+      unitValidation.errorTitle = "Invalid Unit";
+      unitValidation.error = "Please select a valid base unit from the dropdown list.";
+    }
+    productsSheet.getCell("F" + rowRef).dataValidation = unitValidation;
 
     productsSheet.getCell("K" + rowRef).dataValidation = {
       type: "list",
       allowBlank: true,
       formulae: ['"true,false"']
     };
-
     productsSheet.getCell("L" + rowRef).dataValidation = {
       type: "list",
       allowBlank: true,
       formulae: ['"true,false"']
     };
+  }
+}
 
-    productsSheet.getCell("D" + rowRef).value = "";
-    const costCell = productsSheet.getCell("G" + rowRef);
+export async function generateProductXlsxTemplate(options) {
+  const base = createProductsWorkbookBase(options);
+  const maxRow = 1000;
+
+  attachProductValidations(
+    base.productsSheet,
+    base.catNames.length,
+    base.unitNames.length,
+    maxRow,
+    true
+  );
+
+  for (let r = 2; r <= maxRow; r = r + 1) {
+    const rowRef = String(r);
+    base.productsSheet.getCell("D" + rowRef).value = "";
+
+    const costCell = base.productsSheet.getCell("G" + rowRef);
     costCell.value = 0;
     costCell.numFmt = "#,##0.00";
 
-    const sellingCell = productsSheet.getCell("H" + rowRef);
+    const sellingCell = base.productsSheet.getCell("H" + rowRef);
     sellingCell.value = { formula: "ROUND(G" + rowRef + "*1.3, 2)", result: 0 };
     sellingCell.numFmt = "#,##0.00";
 
-    const stockCell = productsSheet.getCell("I" + rowRef);
+    const stockCell = base.productsSheet.getCell("I" + rowRef);
     stockCell.value = 5;
     stockCell.numFmt = "#,##0";
 
-    const reorderCell = productsSheet.getCell("J" + rowRef);
+    const reorderCell = base.productsSheet.getCell("J" + rowRef);
     reorderCell.value = 5;
     reorderCell.numFmt = "#,##0";
 
-    productsSheet.getCell("K" + rowRef).value = "false";
-    productsSheet.getCell("L" + rowRef).value = "true";
+    base.productsSheet.getCell("K" + rowRef).value = "false";
+    base.productsSheet.getCell("L" + rowRef).value = "true";
   }
 
-  return workbook.xlsx.writeBuffer();
+  return base.workbook.xlsx.writeBuffer();
 }
 
 export async function generateProductsXlsx(options) {
   const products = (options && options.products) || [];
   const categories = (options && options.categories) || [];
-  const units = (options && options.units) || DEFAULT_UNITS;
+  const base = createProductsWorkbookBase(options);
 
   const categoryMap = new Map();
-  const catNames = [];
   for (let c = 0; c < categories.length; c = c + 1) {
     const cat = categories[c];
     categoryMap.set(cat.category_id, cat.category_name);
-    catNames.push(cat.category_name);
   }
 
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = "StoreFlow";
-  workbook.created = new Date();
-
-  // Sheet 1: Products
-  const productsSheet = workbook.addWorksheet("Products", {
-    views: [{ state: "frozen", ySplit: 1 }]
-  });
-
-  productsSheet.columns = COLUMN_DEFINITIONS.map(function (col) {
-    return {
-      header: col.header,
-      key: col.key,
-      width: col.width
-    };
-  });
-
-  // Style header row
-  const headerRow = productsSheet.getRow(1);
-  headerRow.height = 26;
-  headerRow.eachCell(function (cell) {
-    cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: "FF171717" }
-    };
-    cell.alignment = { vertical: "middle", horizontal: "center" };
-    cell.border = {
-      top: { style: "thin", color: { argb: "FF333333" } },
-      left: { style: "thin", color: { argb: "FF333333" } },
-      bottom: { style: "medium", color: { argb: "FF000000" } },
-      right: { style: "thin", color: { argb: "FF333333" } }
-    };
-  });
-
-  // Sheet 2: ReferenceData (hidden)
-  const refSheet = workbook.addWorksheet("ReferenceData");
-  refSheet.state = "hidden";
-  refSheet.getCell("A1").value = "Categories";
-  refSheet.getCell("B1").value = "Units";
-
-  for (let i = 0; i < catNames.length; i = i + 1) {
-    refSheet.getCell("A" + String(i + 2)).value = catNames[i];
-  }
-
-  const unitNames = [];
-  for (let u = 0; u < units.length; u = u + 1) {
-    const item = units[u];
-    let name = item.unit_name;
-    if (typeof item === "string") {
-      name = item;
-    }
-    if (name) {
-      unitNames.push(name.trim());
-    }
-  }
-  if (unitNames.length === 0) {
-    for (let d = 0; d < DEFAULT_UNITS.length; d = d + 1) {
-      unitNames.push(DEFAULT_UNITS[d]);
-    }
-  }
-
-  for (let j = 0; j < unitNames.length; j = j + 1) {
-    refSheet.getCell("B" + String(j + 2)).value = unitNames[j];
-  }
-
-  // Populate product rows
   for (let p = 0; p < products.length; p = p + 1) {
     const prod = products[p];
     let catName = "";
@@ -387,7 +335,7 @@ export async function generateProductsXlsx(options) {
       catName = categoryMap.get(prod.category_id);
     }
 
-    const row = productsSheet.addRow({
+    const row = base.productsSheet.addRow({
       product_name: prod.product_name,
       barcode: prod.barcode || "",
       category: catName,
@@ -408,38 +356,14 @@ export async function generateProductsXlsx(options) {
     row.getCell("J").numFmt = "#,##0";
   }
 
-  // Attach data validations
   const maxRow = Math.max(products.length + 500, 1000);
-  const catEndRow = Math.max(catNames.length + 1, 2);
-  const unitEndRow = Math.max(unitNames.length + 1, 2);
+  attachProductValidations(
+    base.productsSheet,
+    base.catNames.length,
+    base.unitNames.length,
+    maxRow,
+    false
+  );
 
-  for (let r = 2; r <= maxRow; r = r + 1) {
-    if (catNames.length > 0) {
-      productsSheet.getCell("C" + String(r)).dataValidation = {
-        type: "list",
-        allowBlank: true,
-        formulae: ["ReferenceData!$A$2:$A$" + String(catEndRow)]
-      };
-    }
-
-    productsSheet.getCell("F" + String(r)).dataValidation = {
-      type: "list",
-      allowBlank: false,
-      formulae: ["ReferenceData!$B$2:$B$" + String(unitEndRow)]
-    };
-
-    productsSheet.getCell("K" + String(r)).dataValidation = {
-      type: "list",
-      allowBlank: true,
-      formulae: ['"true,false"']
-    };
-
-    productsSheet.getCell("L" + String(r)).dataValidation = {
-      type: "list",
-      allowBlank: true,
-      formulae: ['"true,false"']
-    };
-  }
-
-  return workbook.xlsx.writeBuffer();
+  return base.workbook.xlsx.writeBuffer();
 }

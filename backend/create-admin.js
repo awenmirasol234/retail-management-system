@@ -3,6 +3,7 @@ import readline from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { readHiddenInput } from "./admin-input.js";
 import { openSqliteDatabase } from "./src/db/sqlite.js";
+import { createAuthCrypto } from "./src/auth/crypto.js";
 import { createSqliteUserRepository } from "./src/auth/sqlite-repo.js";
 import { createCreateUserUseCase } from "./src/auth/use-cases.js";
 import { createDefaultIdGenerator, createSystemClock } from "./src/shared/ports.js";
@@ -29,6 +30,7 @@ async function main() {
     database = openSqliteDatabase(databasePath);
     const createUser = createCreateUserUseCase({
       userRepository: createSqliteUserRepository(database),
+      authCrypto: createAuthCrypto(),
       idGenerator: createDefaultIdGenerator(),
       clock: createSystemClock()
     });

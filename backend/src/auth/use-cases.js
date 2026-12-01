@@ -25,6 +25,43 @@ function runInUnitOfWork(dependencies, work) {
   return work();
 }
 
+function buildNewUserRecord(dependencies, fields) {
+  const salt = dependencies.authCrypto.generateSalt();
+  const pinHash = dependencies.authCrypto.hashPin(fields.pin, salt);
+  const nowIso = dependencies.clock.nowIso();
+
+  return {
+    user_id: dependencies.idGenerator.nextId(),
+    username: fields.username,
+    full_name: fields.full_name,
+    role: fields.role,
+    pin_hash: pinHash,
+    pin_salt: salt,
+    is_active: 1,
+    created_at: nowIso,
+    updated_at: nowIso
+  };
+}
+
+async function issueSession(dependencies, user, nowIso) {
+  const token = dependencies.authCrypto.generateSessionToken();
+  const expiresAt = createSessionExpiry(nowIso);
+
+  await dependencies.sessionRepository.createSession({
+    session_id: dependencies.idGenerator.nextId(),
+    user_id: user.user_id,
+    token: token,
+    expires_at: expiresAt,
+    created_at: nowIso
+  });
+
+  return {
+    user: sanitizeUser(user),
+    token: token,
+    expires_at: expiresAt
+  };
+}
+
 export function createGetAuthStatusUseCase(dependencies) {
   const userRepository = dependencies.userRepository;
 
@@ -39,10 +76,6 @@ export function createGetAuthStatusUseCase(dependencies) {
 
 export function createSetupInitialOwnerUseCase(dependencies) {
   const userRepository = dependencies.userRepository;
-  const sessionRepository = dependencies.sessionRepository;
-  const authCrypto = dependencies.authCrypto;
-  const idGenerator = dependencies.idGenerator;
-  const clock = dependencies.clock;
 
   return async function setupInitialOwner(input) {
     const createOwner = async function createOwner() {
@@ -59,44 +92,15 @@ export function createSetupInitialOwnerUseCase(dependencies) {
       const validFullName = validateFullName(input.full_name);
       const validPin = validatePin(input.pin);
 
-      const salt = authCrypto.generateSalt();
-      const pinHash = authCrypto.hashPin(validPin, salt);
-      const userId = idGenerator.nextId();
-      const nowIso = clock.nowIso();
-
-      const user = {
-        user_id: userId,
+      const user = buildNewUserRecord(dependencies, {
         username: validUsername,
         full_name: validFullName,
         role: ROLES.OWNER,
-        pin_hash: pinHash,
-        pin_salt: salt,
-        is_active: 1,
-        created_at: nowIso,
-        updated_at: nowIso
-      };
+        pin: validPin
+      });
 
       await userRepository.createUser(user);
-
-      const token = authCrypto.generateSessionToken();
-      const sessionId = idGenerator.nextId();
-      const expiresAt = createSessionExpiry(nowIso);
-
-      const session = {
-        session_id: sessionId,
-        user_id: userId,
-        token: token,
-        expires_at: expiresAt,
-        created_at: nowIso
-      };
-
-      await sessionRepository.createSession(session);
-
-      return {
-        user: sanitizeUser(user),
-        token: token,
-        expires_at: expiresAt
-      };
+      return issueSession(dependencies, user, user.created_at);
     };
 
     return runInUnitOfWork(dependencies, createOwner);
@@ -105,9 +109,7 @@ export function createSetupInitialOwnerUseCase(dependencies) {
 
 export function createLoginUseCase(dependencies) {
   const userRepository = dependencies.userRepository;
-  const sessionRepository = dependencies.sessionRepository;
   const authCrypto = dependencies.authCrypto;
-  const idGenerator = dependencies.idGenerator;
   const clock = dependencies.clock;
   const rateLimiter = dependencies.rateLimiter;
 
@@ -142,26 +144,7 @@ export function createLoginUseCase(dependencies) {
       rateLimiter.reset(clientKey);
     }
 
-    const token = authCrypto.generateSessionToken();
-    const sessionId = idGenerator.nextId();
-    const nowIso = clock.nowIso();
-    const expiresAt = createSessionExpiry(nowIso);
-
-    const session = {
-      session_id: sessionId,
-      user_id: user.user_id,
-      token: token,
-      expires_at: expiresAt,
-      created_at: nowIso
-    };
-
-    await sessionRepository.createSession(session);
-
-    return {
-      user: sanitizeUser(user),
-      token: token,
-      expires_at: expiresAt
-    };
+    return issueSession(dependencies, user, clock.nowIso());
   };
 }
 
@@ -208,9 +191,6 @@ export function createGetCurrentUserUseCase(dependencies) {
 
 export function createCreateUserUseCase(dependencies) {
   const userRepository = dependencies.userRepository;
-  const authCrypto = dependencies.authCrypto;
-  const idGenerator = dependencies.idGenerator;
-  const clock = dependencies.clock;
 
   return async function createUser(input) {
     if (!input) {
@@ -227,22 +207,12 @@ export function createCreateUserUseCase(dependencies) {
       throw new ConflictError("Username already exists");
     }
 
-    const salt = authCrypto.generateSalt();
-    const pinHash = authCrypto.hashPin(validPin, salt);
-    const userId = idGenerator.nextId();
-    const nowIso = clock.nowIso();
-
-    const user = {
-      user_id: userId,
+    const user = buildNewUserRecord(dependencies, {
       username: validUsername,
       full_name: validFullName,
       role: validRole,
-      pin_hash: pinHash,
-      pin_salt: salt,
-      is_active: 1,
-      created_at: nowIso,
-      updated_at: nowIso
-    };
+      pin: validPin
+    });
 
     await userRepository.createUser(user);
     return sanitizeUser(user);
