@@ -173,17 +173,17 @@ describe("Excel (.xlsx) Generator and Parser", function () {
     expect(cellF2.dataValidation.type).toBe("list");
     expect(cellF2.dataValidation.formulae[0]).toContain("ReferenceData!$B$2");
 
-    // Check template defaults on blank row 4
-    expect(productsSheet.getCell("D4").value).toBe("");
-    expect(productsSheet.getCell("G4").value).toBe(0);
-    expect(productsSheet.getCell("H4").value.formula).toBe("ROUND(G4*1.3, 2)");
-    expect(productsSheet.getCell("I4").value).toBe(5);
-    expect(productsSheet.getCell("J4").value).toBe(5);
-    expect(productsSheet.getCell("K4").value).toBe("false");
-    expect(productsSheet.getCell("L4").value).toBe("true");
+    // Check template defaults on row 2
+    expect(productsSheet.getCell("D2").value).toBe("");
+    expect(productsSheet.getCell("G2").value).toBe(0);
+    expect(productsSheet.getCell("H2").value.formula).toBe("ROUND(G2*1.3, 2)");
+    expect(productsSheet.getCell("I2").value).toBe(5);
+    expect(productsSheet.getCell("J2").value).toBe(5);
+    expect(productsSheet.getCell("K2").value).toBe("false");
+    expect(productsSheet.getCell("L2").value).toBe("true");
   });
 
-  it("parses an Excel (.xlsx) file into normalized headers and row objects", async function () {
+  it("parses an Excel (.xlsx) file and skips untouched template rows", async function () {
     const categories = [{ category_name: "Snacks" }];
     const buffer = await generateProductXlsxTemplate({ categories: categories });
 
@@ -191,11 +191,7 @@ describe("Excel (.xlsx) Generator and Parser", function () {
     expect(parsed.headers).toContain("product_name");
     expect(parsed.headers).toContain("base_unit");
     expect(parsed.headers).toContain("selling_price");
-    expect(parsed.rowCount).toBe(2);
-
-    expect(parsed.rows[0]["product_name"]).toBe("Century Tuna Flakes in Oil 180g");
-    expect(parsed.rows[0]["base_unit"]).toBe("Can");
-    expect(parsed.rows[0]["selling_price"]).toBe("37.05");
+    expect(parsed.rowCount).toBe(0);
   });
 
   it("extracts hyperlink URL from Excel hyperlink cells", async function () {
@@ -223,12 +219,28 @@ describe("Inventory XLSX Use Cases Integration", function () {
     const importUseCase = createImportProductsFromCsvUseCase(deps);
     const exportXlsxUseCase = createExportProductsToXlsxUseCase(deps);
 
-    // 1. Generate template
+    // 1. Generate template and fill 2 rows
     const templateBuffer = await generateTemplateUseCase();
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(templateBuffer);
+    const sheet = workbook.getWorksheet("Products");
+    sheet.getCell("A2").value = "555 Tuna Caldereta 155g";
+    sheet.getCell("B2").value = "4800016644812";
+    sheet.getCell("C2").value = "Canned Goods";
+    sheet.getCell("F2").value = "Can";
+    sheet.getCell("G2").value = 28.5;
+    sheet.getCell("H2").value = { formula: "ROUND(G2*1.3, 2)", result: 37.05 };
+    sheet.getCell("A3").value = "Sprite Mismo 290ml";
+    sheet.getCell("B3").value = "4800000000012";
+    sheet.getCell("C3").value = "Beverages";
+    sheet.getCell("F3").value = "Bottle";
+    sheet.getCell("G3").value = 22.0;
+    sheet.getCell("H3").value = { formula: "ROUND(G3*1.3, 2)", result: 28.6 };
+    const filledBuffer = await workbook.xlsx.writeBuffer();
 
-    // 2. Import generated template directly (contains Century Tuna and Coca-Cola sample rows)
+    // 2. Import filled template
     const result = await importUseCase({
-      fileBuffer: Buffer.from(templateBuffer),
+      fileBuffer: Buffer.from(filledBuffer),
       fileType: "xlsx",
       update_existing: false,
       created_by: "manager"
@@ -246,7 +258,7 @@ describe("Inventory XLSX Use Cases Integration", function () {
       return p.barcode === "4800016644812";
     });
     expect(tuna).toBeDefined();
-    expect(tuna.product_name).toBe("Century Tuna Flakes in Oil 180g");
+    expect(tuna.product_name).toBe("555 Tuna Caldereta 155g");
     expect(tuna.base_unit).toBe("Can");
     expect(tuna.selling_price).toBe(37.05);
     expect(tuna.cost_price).toBe(28.5);

@@ -1718,38 +1718,7 @@ export function InventoryPage(props) {
       { key: "is_active", label: "is_active" }
     ];
 
-    const sampleRows = [
-      {
-        product_name: "Century Tuna Flakes in Oil 180g",
-        barcode: "4800016644812",
-        category: "Canned Goods",
-        description: "",
-        image_url: "",
-        base_unit: "Can",
-        cost_price: "28.50",
-        selling_price: "37.05",
-        current_stock: "5",
-        reorder_level: "5",
-        allow_custom_amount: "false",
-        is_active: "true"
-      },
-      {
-        product_name: "Coca-Cola Regular 330ml",
-        barcode: "4800000000012",
-        category: "Beverages",
-        description: "",
-        image_url: "",
-        base_unit: "Can",
-        cost_price: "22.00",
-        selling_price: "28.60",
-        current_stock: "5",
-        reorder_level: "5",
-        allow_custom_amount: "false",
-        is_active: "true"
-      }
-    ];
-
-    exportToCsv("product_import_template", headers, sampleRows);
+    exportToCsv("product_import_template", headers, []);
   }
 
   async function handleImportSubmit(event) {
