@@ -197,6 +197,23 @@ describe("Excel (.xlsx) Generator and Parser", function () {
     expect(parsed.rows[0]["base_unit"]).toBe("Can");
     expect(parsed.rows[0]["selling_price"]).toBe("37.05");
   });
+
+  it("extracts hyperlink URL from Excel hyperlink cells", async function () {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Products");
+    sheet.addRow(["product_name", "base_unit", "selling_price", "image_url"]);
+    sheet.addRow([
+      "Hyperlink Item",
+      "Can",
+      25,
+      { text: "Product Photo", hyperlink: "https://example.com/photo.jpg" }
+    ]);
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    const parsed = await parseXlsx(buffer);
+    expect(parsed.rowCount).toBe(1);
+    expect(parsed.rows[0]["image_url"]).toBe("https://example.com/photo.jpg");
+  });
 });
 
 describe("Inventory XLSX Use Cases Integration", function () {

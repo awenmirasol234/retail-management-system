@@ -494,5 +494,30 @@ describe("Express REST API routes", function () {
     expect(missingProductImage.status).toBe(404);
     const productFilesAfterFailure = fs.readdirSync(path.join(uploadsDir, "products"));
     expect(productFilesAfterFailure).toEqual(productFilesBeforeFailure);
+
+    const importForm = new FormData();
+    const csvContent = [
+      "product_name,base_unit,selling_price,image_url",
+      "Imported Valid Img,Piece (pc),25,https://example.com/valid-image.png",
+      "Imported Broken Img,Piece (pc),30,https://example.com/fail-404.png"
+    ].join("\n");
+    importForm.append("file", new Blob([csvContent], { type: "text/csv" }), "import.csv");
+
+    const importRes = await fetch(baseUrl + "/api/products/import", {
+      method: "POST",
+      body: importForm
+    });
+    const importPayload = await importRes.json();
+    expect(importRes.status).toBe(201);
+    expect(importPayload.data.imported_count).toBe(2);
+
+    const validImported = importPayload.data.products.find(function (p) {
+      return p.product_name === "Imported Valid Img";
+    });
+    const brokenImported = importPayload.data.products.find(function (p) {
+      return p.product_name === "Imported Broken Img";
+    });
+    expect(validImported.image_url).toMatch(/^\/uploads\/products\/[a-zA-Z0-9_-]+-[0-9a-f-]{36}\.png$/);
+    expect(brokenImported.image_url).toBe("https://example.com/fail-404.png");
   });
 });

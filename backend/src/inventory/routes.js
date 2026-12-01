@@ -186,6 +186,90 @@ function removeFileIfPresent(filePath) {
   }
 }
 
+async function downloadProductImageFromUrl(options) {
+  const productsDir = path.join(options.uploadsDir, "products");
+  fs.mkdirSync(productsDir, { recursive: true });
+  let currentUrl = options.url;
+  let fetchResponse = null;
+  for (let redirectCount = 0; redirectCount <= 3; redirectCount = redirectCount + 1) {
+    await validateExternalImageUrl(currentUrl, options.dnsLookup);
+
+    const fetchImpl = options.fetchImpl || globalThis.fetch;
+    if (typeof fetchImpl !== "function") {
+      throw new ValidationError("Fetch client is not available in the runtime");
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(function onTimeout() {
+      controller.abort();
+    }, 10000);
+
+    try {
+      fetchResponse = await fetchImpl(currentUrl, {
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          Accept: "image/jpeg,image/png,image/webp,image/*",
+          "User-Agent": "DuaneStore-POS/1.0"
+        }
+      });
+    } catch (err) {
+      if (err.name === "AbortError") {
+        throw new ValidationError("Image download timed out. Please check the URL.");
+      }
+      throw new ValidationError("Could not download image from the provided URL: " + err.message);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (fetchResponse.status >= 300 && fetchResponse.status < 400) {
+      const location = fetchResponse.headers.get("location");
+      if (!location) {
+        throw new ValidationError("Image URL redirect did not provide a target");
+      }
+      if (redirectCount === 3) {
+        throw new ValidationError("Too many image URL redirects");
+      }
+      try {
+        currentUrl = new URL(location, currentUrl).toString();
+      } catch (error) {
+        throw new ValidationError("Image URL redirect target is invalid");
+      }
+      continue;
+    }
+    break;
+  }
+
+  if (!fetchResponse.ok) {
+    throw new ValidationError("Failed to download image from URL (HTTP " + fetchResponse.status + ")");
+  }
+
+  let rawContentType = "";
+  if (fetchResponse.headers && typeof fetchResponse.headers.get === "function") {
+    rawContentType = fetchResponse.headers.get("content-type") || "";
+  }
+  const mimeType = rawContentType.split(";")[0].trim().toLowerCase();
+
+  const buffer = await readResponseBody(fetchResponse);
+
+  const detectedMime = detectImageMime(mimeType, buffer, new URL(currentUrl).pathname);
+  if (!detectedMime) {
+    throw new ValidationError("Downloaded file is not a supported image format (JPEG, PNG, WebP)");
+  }
+
+  const safeId = String(options.productId).replace(/[^a-zA-Z0-9_-]/g, "");
+  const ext = extensionForMime(detectedMime);
+  const filename = safeId + "-" + randomUUID() + ext;
+  const filePath = path.join(productsDir, filename);
+
+  fs.writeFileSync(filePath, buffer);
+
+  return {
+    filePath: filePath,
+    imageUrl: "/uploads/products/" + filename
+  };
+}
+
 function createProductImageUpload(uploadsDir) {
   const productsDir = path.join(uploadsDir, "products");
   fs.mkdirSync(productsDir, { recursive: true });
@@ -313,6 +397,33 @@ export function createInventoryRouter(dependencies) {
         });
       }
 
+      if (dependencies.uploadsDir && Array.isArray(result.products)) {
+        for (let i = 0; i < result.products.length; i = i + 1) {
+          const product = result.products[i];
+          if (
+            product.image_url &&
+            (product.image_url.startsWith("http://") || product.image_url.startsWith("https://"))
+          ) {
+            try {
+              const downloaded = await downloadProductImageFromUrl({
+                url: product.image_url,
+                productId: product.product_id,
+                uploadsDir: dependencies.uploadsDir,
+                fetchImpl: dependencies.fetch,
+                dnsLookup: dependencies.dnsLookup
+              });
+              await dependencies.useCases.updateProduct({
+                product_id: product.product_id,
+                image_url: downloaded.imageUrl
+              });
+              product.image_url = downloaded.imageUrl;
+            } catch (error) {
+              // Best-effort image fetch during bulk import; leave product imported if URL fails.
+            }
+          }
+        }
+      }
+
       response.status(201).json({ data: result });
     }
   );
@@ -400,84 +511,15 @@ export function createInventoryRouter(dependencies) {
       const url = requireNonEmptyText(body.url, "url");
       const productId = requireRouteParam(request.params, "productId");
 
-      const productsDir = path.join(dependencies.uploadsDir, "products");
-      fs.mkdirSync(productsDir, { recursive: true });
-      let currentUrl = url;
-      let fetchResponse = null;
-      for (let redirectCount = 0; redirectCount <= 3; redirectCount = redirectCount + 1) {
-        await validateExternalImageUrl(currentUrl, dependencies.dnsLookup);
-
-        const fetchImpl = dependencies.fetch || globalThis.fetch;
-        if (typeof fetchImpl !== "function") {
-          throw new ValidationError("Fetch client is not available in the runtime");
-        }
-
-        const controller = new AbortController();
-        const timeoutId = setTimeout(function onTimeout() {
-          controller.abort();
-        }, 10000);
-
-        try {
-          fetchResponse = await fetchImpl(currentUrl, {
-            redirect: "manual",
-            signal: controller.signal,
-            headers: {
-              Accept: "image/jpeg,image/png,image/webp,image/*",
-              "User-Agent": "DuaneStore-POS/1.0"
-            }
-          });
-        } catch (err) {
-          if (err.name === "AbortError") {
-            throw new ValidationError("Image download timed out. Please check the URL.");
-          }
-          throw new ValidationError("Could not download image from the provided URL: " + err.message);
-        } finally {
-          clearTimeout(timeoutId);
-        }
-
-        if (fetchResponse.status >= 300 && fetchResponse.status < 400) {
-          const location = fetchResponse.headers.get("location");
-          if (!location) {
-            throw new ValidationError("Image URL redirect did not provide a target");
-          }
-          if (redirectCount === 3) {
-            throw new ValidationError("Too many image URL redirects");
-          }
-          try {
-            currentUrl = new URL(location, currentUrl).toString();
-          } catch (error) {
-            throw new ValidationError("Image URL redirect target is invalid");
-          }
-          continue;
-        }
-        break;
-      }
-
-      if (!fetchResponse.ok) {
-        throw new ValidationError("Failed to download image from URL (HTTP " + fetchResponse.status + ")");
-      }
-
-      let rawContentType = "";
-      if (fetchResponse.headers && typeof fetchResponse.headers.get === "function") {
-        rawContentType = fetchResponse.headers.get("content-type") || "";
-      }
-      const mimeType = rawContentType.split(";")[0].trim().toLowerCase();
-
-      const buffer = await readResponseBody(fetchResponse);
-
-      const detectedMime = detectImageMime(mimeType, buffer, new URL(currentUrl).pathname);
-      if (!detectedMime) {
-        throw new ValidationError("Downloaded file is not a supported image format (JPEG, PNG, WebP)");
-      }
-
-      const safeId = String(productId).replace(/[^a-zA-Z0-9_-]/g, "");
-      const ext = extensionForMime(detectedMime);
-      const filename = safeId + "-" + randomUUID() + ext;
-      const filePath = path.join(productsDir, filename);
-
-      fs.writeFileSync(filePath, buffer);
-
-      const imageUrl = "/uploads/products/" + filename;
+      const downloaded = await downloadProductImageFromUrl({
+        url: url,
+        productId: productId,
+        uploadsDir: dependencies.uploadsDir,
+        fetchImpl: dependencies.fetch,
+        dnsLookup: dependencies.dnsLookup
+      });
+      const filePath = downloaded.filePath;
+      const imageUrl = downloaded.imageUrl;
       let updated;
       try {
         updated = await dependencies.useCases.updateProduct({

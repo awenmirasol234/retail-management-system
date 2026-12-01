@@ -104,8 +104,20 @@ export async function parseXlsx(buffer) {
               })
               .join("")
               .trim();
-          } else {
+            if (cell.value.hyperlink !== undefined && !String(cellStr).startsWith("http://") && !String(cellStr).startsWith("https://")) {
+            const linkStr = String(cell.value.hyperlink).trim();
+            if (linkStr.startsWith("http://") || linkStr.startsWith("https://")) {
+              cellStr = linkStr;
+            }
+          }
+        } else {
             cellStr = String(cell.value).trim();
+          }
+          if (cell.value.hyperlink !== undefined && !String(cellStr).startsWith("http://") && !String(cellStr).startsWith("https://")) {
+            const linkStr = String(cell.value.hyperlink).trim();
+            if (linkStr.startsWith("http://") || linkStr.startsWith("https://")) {
+              cellStr = linkStr;
+            }
           }
         } else {
           cellStr = String(cell.value).trim();
