@@ -16,7 +16,8 @@
     "dotenv": "^18.0.10",
     "exceljs": "^4.4.0",
     "express": "^5.1.0",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "vitest": "^3.2.4"

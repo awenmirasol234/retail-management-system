@@ -1,6 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
+import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 
@@ -353,7 +354,9 @@ describe("Express REST API routes", function () {
   });
 
   it("downloads image from URL, validates SSRF and file constraints, and stores locally", async function () {
-    const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+    const sourcePng = await sharp({
+      create: { width: 1200, height: 600, channels: 4, background: "#33775580" }
+    }).png().toBuffer();
     const mockFetch = async function (url) {
       if (url.includes("redirect-private")) {
         return {
@@ -361,6 +364,9 @@ describe("Express REST API routes", function () {
           status: 302,
           headers: new Headers({ location: "http://127.0.0.1/internal.png" })
         };
+      }
+      if (url.includes("oversized")) {
+        return new Response(Buffer.alloc(2 * 1024 * 1024 + 1));
       }
       if (url.includes("wrong-signature")) {
         return {
@@ -390,19 +396,19 @@ describe("Express REST API routes", function () {
         status: 200,
         headers: new Headers({ "content-type": "image/png" }),
         arrayBuffer: async function () {
-          return fakePng;
+          return sourcePng;
         }
       };
     };
 
-     const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "store-mgmt-image-test-"));
-     const baseUrl = await startTestServer({
-       fetch: mockFetch,
-       dnsLookup: async function lookupPublicHost() {
-          return [{ address: "93.184.216.34", family: 4 }];
-        },
-        uploadsDir: uploadsDir
-      });
+    const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "store-mgmt-image-test-"));
+    const baseUrl = await startTestServer({
+      fetch: mockFetch,
+      dnsLookup: async function lookupPublicHost() {
+        return [{ address: "93.184.216.34", family: 4 }];
+      },
+      uploadsDir: uploadsDir
+    });
 
     const createRes = await requestJson(baseUrl, "POST", "/api/products", {
       product_name: "Coffee Drink",
@@ -461,13 +467,25 @@ describe("Express REST API routes", function () {
     });
     expect(successRes.status).toBe(200);
     expect(successRes.body.data.image_url).toMatch(
-      /^\/uploads\/products\/[a-zA-Z0-9_-]+-[0-9a-f-]{36}\.png$/
+      /^\/uploads\/products\/[a-zA-Z0-9_-]+-[0-9a-f-]{36}\.webp$/
     );
+
+    const storedResponse = await fetch(baseUrl + successRes.body.data.image_url);
+    const stored = Buffer.from(await storedResponse.arrayBuffer());
+    expect(await sharp(stored).metadata()).toMatchObject({
+      format: "webp", width: 800, height: 400, hasAlpha: true
+    });
+    expect(stored.length).toBeLessThan(sourcePng.length);
+
+    const oversizedDownload = await requestJson(baseUrl, "POST", "/api/products/" + productId + "/image-url", {
+      url: "https://example.com/oversized.png"
+    });
+    expect(oversizedDownload.status).toBe(400);
 
     const invalidUploadBody = new FormData();
     invalidUploadBody.append(
       "image",
-      new Blob(["not an image"], { type: "image/png" }),
+      new Blob([sourcePng.subarray(0, 20)], { type: "image/png" }),
       "fake.png"
     );
     const invalidUploadResponse = await fetch(
@@ -483,6 +501,30 @@ describe("Express REST API routes", function () {
 
     const productRes = await requestJson(baseUrl, "GET", "/api/products/" + productId);
     expect(productRes.body.data.image_url).toBe(successRes.body.data.image_url);
+
+    const smallJpeg = await sharp({
+      create: { width: 32, height: 16, channels: 3, background: "blue" }
+    }).jpeg().withMetadata({ orientation: 6 }).toBuffer();
+    const inputLimit = 2 * 1024 * 1024;
+    const paddedJpeg = Buffer.alloc(inputLimit);
+    smallJpeg.copy(paddedJpeg);
+    const uploadBody = new FormData();
+    uploadBody.append("image", new Blob([paddedJpeg], { type: "image/jpeg" }), "camera.jpg");
+    const uploadResponse = await fetch(baseUrl + "/api/products/" + productId + "/image", {
+      method: "POST", body: uploadBody
+    });
+    expect(uploadResponse.status).toBe(200);
+    const uploadPayload = await uploadResponse.json();
+    const jpegPath = path.join(uploadsDir, "products", path.basename(uploadPayload.data.image_url));
+    const thumbnail = await sharp(jpegPath).metadata();
+    expect(thumbnail).toMatchObject({ format: "webp", width: 16, height: 32 });
+    expect(thumbnail.exif).toBeUndefined();
+
+    uploadBody.set("image", new Blob([paddedJpeg, "x"], { type: "image/jpeg" }), "oversized.jpg");
+    const oversizedUpload = await fetch(baseUrl + "/api/products/" + productId + "/image", {
+      method: "POST", body: uploadBody
+    });
+    expect(oversizedUpload.status).toBe(400);
 
     const productFilesBeforeFailure = fs.readdirSync(path.join(uploadsDir, "products"));
     const missingProductImage = await requestJson(
@@ -517,7 +559,9 @@ describe("Express REST API routes", function () {
     const brokenImported = importPayload.data.products.find(function (p) {
       return p.product_name === "Imported Broken Img";
     });
-    expect(validImported.image_url).toMatch(/^\/uploads\/products\/[a-zA-Z0-9_-]+-[0-9a-f-]{36}\.png$/);
+    expect(validImported.image_url).toMatch(/^\/uploads\/products\/[a-zA-Z0-9_-]+-[0-9a-f-]{36}\.webp$/);
+    const importedPath = path.join(uploadsDir, "products", path.basename(validImported.image_url));
+    expect(await sharp(importedPath).metadata()).toMatchObject({ format: "webp", width: 800, height: 400 });
     expect(brokenImported.image_url).toBe("https://example.com/fail-404.png");
   });
 

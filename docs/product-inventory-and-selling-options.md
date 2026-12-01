@@ -29,7 +29,7 @@ Stores canonical catalog items and physical inventory.
 - `product_name`: Descriptive item name (required).
 - `barcode`: Barcode string (nullable, unique across products and selling options).
 - `description`: Optional notes.
-- `image_url`: Relative path or URL to product image.
+- `image_url`: Relative path or URL to product image. Uploads and successful URL downloads (including imports) accept JPEG, PNG, or WebP up to 2 MiB. The server stores an oriented, static WebP thumbnail at quality 80, fitted within 800 × 800 pixels without enlargement. SQLite stores the file path.
 - `base_unit`: Canonical unit of measurement (e.g., `Piece (pc)`, `Kilogram (kg)`, `Liter (L)`).
 - `current_stock_int`: Integer scaled stock quantity (`× 10,000`).
 - `cost_price_int`: Current purchase cost per 1 base unit in integer centavos (`× 100`).

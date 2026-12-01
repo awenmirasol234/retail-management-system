@@ -1,10 +1,11 @@
 import dns from "node:dns/promises";
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import express from "express";
 import multer from "multer";
+import sharp from "sharp";
 import { ValidationError } from "../shared/errors.js";
 import { requireFeature } from "../shared/features.js";
 import { requireNonEmptyText, requireObjectBody, requireRouteParam } from "../shared/validation.js";
@@ -105,37 +106,26 @@ async function validateExternalImageUrl(url, dnsLookup) {
   return parsedUrl;
 }
 
-function detectImageMime(mimeType, buffer, urlPath) {
-  if (buffer && buffer.length >= 4) {
-    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-      return "image/jpeg";
-    }
-    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
-      return "image/png";
-    }
-    if (
-      buffer.length >= 12 &&
-      buffer.toString("ascii", 0, 4) === "RIFF" &&
-      buffer.toString("ascii", 8, 12) === "WEBP"
-    ) {
-      return "image/webp";
-    }
-    return null;
+function hasSupportedImageSignature(buffer) {
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isPng = buffer.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"));
+  const isWebp = buffer.toString("latin1", 0, 4) === "RIFF" && buffer.toString("latin1", 8, 12) === "WEBP";
+  return isJpeg || isPng || isWebp;
+}
+
+async function compressProductImage(buffer) {
+  const imageError = "File is not a supported image format. Use a valid JPEG, PNG, or WebP.";
+  if (!hasSupportedImageSignature(buffer)) {
+    throw new ValidationError(imageError);
   }
-  if (mimeType && ALLOWED_IMAGE_MIMES.has(mimeType)) {
-    return mimeType;
+  try {
+    return await sharp(buffer).autoOrient()
+      .resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+  } catch {
+    throw new ValidationError(imageError);
   }
-  const lowerPath = urlPath.toLowerCase();
-  if (lowerPath.endsWith(".png")) {
-    return "image/png";
-  }
-  if (lowerPath.endsWith(".webp")) {
-    return "image/webp";
-  }
-  if (lowerPath.endsWith(".jpg") || lowerPath.endsWith(".jpeg")) {
-    return "image/jpeg";
-  }
-  return null;
 }
 
 async function readResponseBody(response) {
@@ -168,27 +158,7 @@ async function readResponseBody(response) {
   return buffer;
 }
 
-function extensionForMime(mimeType) {
-  if (mimeType === "image/png") {
-    return ".png";
-  }
-  if (mimeType === "image/webp") {
-    return ".webp";
-  }
-  return ".jpg";
-}
-
-function removeFileIfPresent(filePath) {
-  try {
-    fs.rmSync(filePath, { force: true });
-  } catch (error) {
-    // Keep the original request error when cleanup cannot remove a temporary upload.
-  }
-}
-
 async function downloadProductImageFromUrl(options) {
-  const productsDir = path.join(options.uploadsDir, "products");
-  fs.mkdirSync(productsDir, { recursive: true });
   let currentUrl = options.url;
   let fetchResponse = null;
   for (let redirectCount = 0; redirectCount <= 3; redirectCount = redirectCount + 1) {
@@ -244,49 +214,12 @@ async function downloadProductImageFromUrl(options) {
     throw new ValidationError("Failed to download image from URL (HTTP " + fetchResponse.status + ")");
   }
 
-  let rawContentType = "";
-  if (fetchResponse.headers && typeof fetchResponse.headers.get === "function") {
-    rawContentType = fetchResponse.headers.get("content-type") || "";
-  }
-  const mimeType = rawContentType.split(";")[0].trim().toLowerCase();
-
-  const buffer = await readResponseBody(fetchResponse);
-
-  const detectedMime = detectImageMime(mimeType, buffer, new URL(currentUrl).pathname);
-  if (!detectedMime) {
-    throw new ValidationError("Downloaded file is not a supported image format (JPEG, PNG, WebP)");
-  }
-
-  const safeId = String(options.productId).replace(/[^a-zA-Z0-9_-]/g, "");
-  const ext = extensionForMime(detectedMime);
-  const filename = safeId + "-" + randomUUID() + ext;
-  const filePath = path.join(productsDir, filename);
-
-  fs.writeFileSync(filePath, buffer);
-
-  return {
-    filePath: filePath,
-    imageUrl: "/uploads/products/" + filename
-  };
+  return readResponseBody(fetchResponse);
 }
 
-function createProductImageUpload(uploadsDir) {
-  const productsDir = path.join(uploadsDir, "products");
-  fs.mkdirSync(productsDir, { recursive: true });
-
-  const storage = multer.diskStorage({
-    destination(request, file, callback) {
-      callback(null, productsDir);
-    },
-    filename(request, file, callback) {
-      const safeId = String(request.params.productId).replace(/[^a-zA-Z0-9_-]/g, "");
-      const ext = extensionForMime(file.mimetype);
-      callback(null, safeId + "-" + randomUUID() + ext);
-    }
-  });
-
+function createProductImageUpload() {
   return multer({
-    storage: storage,
+    storage: multer.memoryStorage(),
     limits: { fileSize: MAX_IMAGE_SIZE_BYTES },
     fileFilter(request, file, callback) {
       if (!ALLOWED_IMAGE_MIMES.has(file.mimetype)) {
@@ -300,7 +233,36 @@ function createProductImageUpload(uploadsDir) {
 
 export function createInventoryRouter(dependencies) {
   const router = express.Router();
-  const upload = createProductImageUpload(dependencies.uploadsDir);
+  const upload = createProductImageUpload();
+
+  async function saveProductImage(productId, buffer) {
+    const compressed = await compressProductImage(buffer);
+    const productsDir = path.join(dependencies.uploadsDir, "products");
+    await fs.mkdir(productsDir, { recursive: true });
+    const safeId = productId.replace(/[^a-zA-Z0-9_-]/g, "");
+    const filename = safeId + "-" + randomUUID() + ".webp";
+    const filePath = path.join(productsDir, filename);
+    try {
+      await fs.writeFile(filePath, compressed);
+      return await dependencies.useCases.updateProduct({
+        product_id: productId,
+        image_url: "/uploads/products/" + filename
+      });
+    } catch (error) {
+      await fs.rm(filePath, { force: true });
+      throw error;
+    }
+  }
+
+  async function saveRemoteProductImage(productId, url) {
+    const buffer = await downloadProductImageFromUrl({
+      url: url,
+      fetchImpl: dependencies.fetch,
+      dnsLookup: dependencies.dnsLookup
+    });
+    return saveProductImage(productId, buffer);
+  }
+
   const features = dependencies.features;
   function featureMiddleware(featureName) {
     if (!features) {
@@ -433,18 +395,8 @@ export function createInventoryRouter(dependencies) {
           for (let i = 0; i < imageProducts.length; i = i + 1) {
             const product = imageProducts[i];
             try {
-              const downloaded = await downloadProductImageFromUrl({
-                url: product.image_url,
-                productId: product.product_id,
-                uploadsDir: dependencies.uploadsDir,
-                fetchImpl: dependencies.fetch,
-                dnsLookup: dependencies.dnsLookup
-              });
-              await dependencies.useCases.updateProduct({
-                product_id: product.product_id,
-                image_url: downloaded.imageUrl
-              });
-              product.image_url = downloaded.imageUrl;
+              const updated = await saveRemoteProductImage(product.product_id, product.image_url);
+              product.image_url = updated.image_url;
             } catch (error) {
               // Best-effort image fetch during bulk import; leave product imported if URL fails.
             }
@@ -547,23 +499,8 @@ export function createInventoryRouter(dependencies) {
       if (!request.file) {
         throw new ValidationError("Image file is required under field name 'image'");
       }
-      const uploadedBuffer = fs.readFileSync(request.file.path);
-      const detectedMime = detectImageMime("", uploadedBuffer, request.file.originalname);
-      if (!detectedMime) {
-        removeFileIfPresent(request.file.path);
-        throw new ValidationError("Uploaded file is not a supported image format");
-      }
-      const imageUrl = "/uploads/products/" + request.file.filename;
-      let updated;
-      try {
-        updated = await dependencies.useCases.updateProduct({
-          product_id: requireRouteParam(request.params, "productId"),
-          image_url: imageUrl
-        });
-      } catch (error) {
-        removeFileIfPresent(request.file.path);
-        throw error;
-      }
+      const productId = requireRouteParam(request.params, "productId");
+      const updated = await saveProductImage(productId, request.file.buffer);
       response.json({ data: updated });
     }
   );
@@ -576,25 +513,7 @@ export function createInventoryRouter(dependencies) {
       const url = requireNonEmptyText(body.url, "url");
       const productId = requireRouteParam(request.params, "productId");
 
-      const downloaded = await downloadProductImageFromUrl({
-        url: url,
-        productId: productId,
-        uploadsDir: dependencies.uploadsDir,
-        fetchImpl: dependencies.fetch,
-        dnsLookup: dependencies.dnsLookup
-      });
-      const filePath = downloaded.filePath;
-      const imageUrl = downloaded.imageUrl;
-      let updated;
-      try {
-        updated = await dependencies.useCases.updateProduct({
-          product_id: productId,
-          image_url: imageUrl
-        });
-      } catch (error) {
-        removeFileIfPresent(filePath);
-        throw error;
-      }
+      const updated = await saveRemoteProductImage(productId, url);
       response.json({ data: updated });
     }
   );
