@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { Globe, MoreVertical } from "lucide-react";
-import { InventoryPage, validateProductImageFile } from "../src/pages/InventoryPage.jsx";
+import {
+  getImportFileTypeLabel,
+  getImportStageLabel,
+  InventoryPage,
+  validateProductImageFile
+} from "../src/pages/InventoryPage.jsx";
 import { Badge } from "../src/components/Badge.jsx";
 import { Button } from "../src/components/Button.jsx";
 
@@ -101,5 +106,17 @@ describe("InventoryPage SSR test", function () {
     expect(validateProductImageFile({ type: "image/png", size: 1024 })).toBe("");
     expect(validateProductImageFile({ type: "image/gif", size: 1024 })).toContain("JPEG");
     expect(validateProductImageFile({ type: "image/png", size: 2 * 1024 * 1024 + 1 })).toContain("2 MB");
+  });
+
+  it("formats import stage labels and file type badges", function () {
+    expect(getImportStageLabel("reading")).toBe("Reading file");
+    expect(getImportStageLabel("validating")).toBe("Validating data");
+    expect(getImportStageLabel("importing")).toBe("Importing products");
+    expect(getImportStageLabel("completed")).toBe("Import completed");
+    expect(getImportStageLabel("unknown")).toBe("Reading file");
+
+    expect(getImportFileTypeLabel("products.xlsx")).toBe("XLSX");
+    expect(getImportFileTypeLabel("products.CSV")).toBe("CSV");
+    expect(getImportFileTypeLabel("other.txt")).toBe("FILE");
   });
 });

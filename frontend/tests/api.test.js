@@ -258,4 +258,80 @@ describe("api client", function () {
     await expect(api.changePin({})).rejects.toThrow("Current PIN is incorrect");
     expect(getAuthToken()).toBe("valid-token");
   });
+
+  it("streams NDJSON progress and complete events in importProductsFile", async function () {
+    const encoder = new TextEncoder();
+    const lines = [
+      JSON.stringify({ type: "progress", stage: "reading", percent: 5, processed: 0, total: 0 }),
+      JSON.stringify({ type: "progress", stage: "importing", percent: 65, processed: 1, total: 2 }),
+      JSON.stringify({
+        type: "complete",
+        stage: "completed",
+        percent: 100,
+        processed: 2,
+        total: 2,
+        data: { imported_count: 2, created_count: 2, updated_count: 0 }
+      })
+    ].join("\n") + "\n";
+
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(lines.slice(0, 40)));
+        controller.enqueue(encoder.encode(lines.slice(40)));
+        controller.close();
+      }
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async function () {
+        return new Response(stream, {
+          status: 200,
+          headers: { "Content-Type": "application/x-ndjson; charset=utf-8" }
+        });
+      })
+    );
+
+    const updates = [];
+    const result = await api.importProductsFile(
+      new Blob(["csv"], { type: "text/csv" }),
+      false,
+      function (progress) {
+        updates.push(progress);
+      }
+    );
+
+    expect(result).toEqual({ imported_count: 2, created_count: 2, updated_count: 0 });
+    expect(updates).toEqual([
+      { type: "progress", stage: "reading", percent: 5, processed: 0, total: 0 },
+      { type: "progress", stage: "importing", percent: 65, processed: 1, total: 2 },
+      { stage: "completed", percent: 100, processed: 2, total: 2 }
+    ]);
+  });
+
+  it("throws streamed error messages from importProductsFile", async function () {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(JSON.stringify({ type: "error", message: "Missing required column" }) + "\n")
+        );
+        controller.close();
+      }
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async function () {
+        return new Response(stream, {
+          status: 200,
+          headers: { "Content-Type": "application/x-ndjson; charset=utf-8" }
+        });
+      })
+    );
+
+    await expect(
+      api.importProductsFile(new Blob(["bad"], { type: "text/csv" }), false, function () {})
+    ).rejects.toThrow("Missing required column");
+  });
 });

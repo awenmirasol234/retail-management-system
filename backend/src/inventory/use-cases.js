@@ -522,9 +522,22 @@ function parseProductImport(input) {
   return PRODUCT_IMPORT_STRATEGIES[strategyName].parse(input);
 }
 
+function emitImportProgress(onProgress, stage, percent, processed, total) {
+  if (typeof onProgress !== "function") {
+    return;
+  }
+  onProgress({
+    stage: stage,
+    percent: percent,
+    processed: processed,
+    total: total
+  });
+}
+
 export function createImportProductsFromCsvUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
+    const onProgress = safeInput.onProgress;
     const updateExisting = normalizeBoolean(
       safeInput.update_existing,
       false,
@@ -533,6 +546,7 @@ export function createImportProductsFromCsvUseCase(dependencies) {
     const createdBy = safeInput.created_by || "system";
     const now = dependencies.clock.nowIso();
 
+    emitImportProgress(onProgress, "reading", 5, 0, 0);
     const parsed = await parseProductImport(safeInput);
 
     if (parsed.headers.length === 0) {
@@ -544,8 +558,10 @@ export function createImportProductsFromCsvUseCase(dependencies) {
 
     // 2. Validate Headers
     validateProductCsvHeaders(parsed.headers);
+    emitImportProgress(onProgress, "reading", 15, 0, parsed.rowCount);
 
     // 3. Fetch existing data for duplicate checks and category resolution
+    emitImportProgress(onProgress, "validating", 20, 0, parsed.rowCount);
     const [existingProducts, existingCategories] = await Promise.all([
       dependencies.productRepository.listAll(),
       dependencies.categoryRepository.listAll()
@@ -570,6 +586,7 @@ export function createImportProductsFromCsvUseCase(dependencies) {
       allSellingOptions,
       updateExisting
     );
+    emitImportProgress(onProgress, "validating", 35, parsed.rowCount, parsed.rowCount);
 
     // 5. Category lookup map (case-insensitive name -> category_id)
     const categoryMap = new Map();
@@ -583,8 +600,12 @@ export function createImportProductsFromCsvUseCase(dependencies) {
       let createdCount = 0;
       let updatedCount = 0;
       const resultProducts = [];
+      const totalRecords = validatedRecords.length;
+      const progressStep = Math.max(1, Math.floor(totalRecords / 30));
 
-      for (let i = 0; i < validatedRecords.length; i = i + 1) {
+      emitImportProgress(onProgress, "importing", 35, 0, totalRecords);
+
+      for (let i = 0; i < totalRecords; i = i + 1) {
         const record = validatedRecords[i];
 
         // Resolve or create category
@@ -728,6 +749,19 @@ export function createImportProductsFromCsvUseCase(dependencies) {
 
           createdCount = createdCount + 1;
           resultProducts.push(newProduct);
+        }
+
+        const processed = i + 1;
+        if (typeof onProgress === "function") {
+          if (processed % progressStep === 0 || processed === totalRecords) {
+            const percent = 35 + Math.round((processed / totalRecords) * 60);
+            emitImportProgress(onProgress, "importing", percent, processed, totalRecords);
+          }
+          if (processed < totalRecords && processed % 50 === 0) {
+            await new Promise(function yieldToLoop(resolve) {
+              setImmediate(resolve);
+            });
+          }
         }
       }
 

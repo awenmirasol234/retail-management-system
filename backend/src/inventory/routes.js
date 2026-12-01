@@ -379,31 +379,59 @@ export function createInventoryRouter(dependencies) {
           request.body.update_existing === true ||
           request.body.update_existing === "1");
 
-      let result;
-      if (isXlsx) {
-        result = await dependencies.useCases.importProductsFromCsv({
-          fileBuffer: request.file.buffer,
-          fileType: "xlsx",
-          update_existing: updateExisting,
-          created_by: createdBy
-        });
-      } else {
-        const csvText = request.file.buffer.toString("utf-8");
-        result = await dependencies.useCases.importProductsFromCsv({
-          csvText: csvText,
-          fileType: "csv",
-          update_existing: updateExisting,
-          created_by: createdBy
-        });
+      const acceptHeader = request.headers.accept || "";
+      const wantsStream = acceptHeader.includes("application/x-ndjson");
+
+      function writeStreamEvent(payload) {
+        if (!wantsStream) {
+          return;
+        }
+        response.write(JSON.stringify(payload) + "\n");
       }
 
-      if (dependencies.uploadsDir && Array.isArray(result.products)) {
-        for (let i = 0; i < result.products.length; i = i + 1) {
-          const product = result.products[i];
-          if (
-            product.image_url &&
-            (product.image_url.startsWith("http://") || product.image_url.startsWith("https://"))
-          ) {
+      let onProgress = null;
+      if (wantsStream) {
+        response.status(200);
+        response.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+        response.setHeader("Cache-Control", "no-cache");
+        if (typeof response.flushHeaders === "function") {
+          response.flushHeaders();
+        }
+        onProgress = function handleImportProgress(progress) {
+          writeStreamEvent(Object.assign({ type: "progress" }, progress));
+        };
+      }
+
+      try {
+        let result;
+        if (isXlsx) {
+          result = await dependencies.useCases.importProductsFromCsv({
+            fileBuffer: request.file.buffer,
+            fileType: "xlsx",
+            update_existing: updateExisting,
+            created_by: createdBy,
+            onProgress: onProgress
+          });
+        } else {
+          const csvText = request.file.buffer.toString("utf-8");
+          result = await dependencies.useCases.importProductsFromCsv({
+            csvText: csvText,
+            fileType: "csv",
+            update_existing: updateExisting,
+            created_by: createdBy,
+            onProgress: onProgress
+          });
+        }
+
+        if (dependencies.uploadsDir && Array.isArray(result.products)) {
+          const imageProducts = result.products.filter(function hasRemoteImage(product) {
+            return (
+              product.image_url &&
+              (product.image_url.startsWith("http://") || product.image_url.startsWith("https://"))
+            );
+          });
+          for (let i = 0; i < imageProducts.length; i = i + 1) {
+            const product = imageProducts[i];
             try {
               const downloaded = await downloadProductImageFromUrl({
                 url: product.image_url,
@@ -420,11 +448,48 @@ export function createInventoryRouter(dependencies) {
             } catch (error) {
               // Best-effort image fetch during bulk import; leave product imported if URL fails.
             }
+            if (wantsStream && imageProducts.length > 0) {
+              const imgPercent = 95 + Math.round(((i + 1) / imageProducts.length) * 4);
+              writeStreamEvent({
+                type: "progress",
+                stage: "importing",
+                percent: imgPercent,
+                processed: result.imported_count,
+                total: result.imported_count
+              });
+            }
           }
         }
-      }
 
-      response.status(201).json({ data: result });
+        if (wantsStream) {
+          writeStreamEvent({
+            type: "complete",
+            stage: "completed",
+            percent: 100,
+            processed: result.imported_count,
+            total: result.imported_count,
+            data: result
+          });
+          response.end();
+          return;
+        }
+
+        response.status(201).json({ data: result });
+      } catch (error) {
+        if (wantsStream) {
+          let message = "Import failed";
+          if (error && error.message) {
+            message = error.message;
+          }
+          writeStreamEvent({
+            type: "error",
+            message: message
+          });
+          response.end();
+          return;
+        }
+        throw error;
+      }
     }
   );
 

@@ -520,4 +520,77 @@ describe("Express REST API routes", function () {
     expect(validImported.image_url).toMatch(/^\/uploads\/products\/[a-zA-Z0-9_-]+-[0-9a-f-]{36}\.png$/);
     expect(brokenImported.image_url).toBe("https://example.com/fail-404.png");
   });
+
+  it("streams NDJSON progress and completion events when Accept is application/x-ndjson", async function () {
+    const baseUrl = await startTestServer();
+    const importForm = new FormData();
+    const csvContent = [
+      "product_name,base_unit,selling_price",
+      "Streamed Item 1,Piece (pc),15",
+      "Streamed Item 2,Piece (pc),25"
+    ].join("\n");
+    importForm.append("file", new Blob([csvContent], { type: "text/csv" }), "stream.csv");
+
+    const response = await fetch(baseUrl + "/api/products/import", {
+      method: "POST",
+      headers: {
+        Accept: "application/x-ndjson"
+      },
+      body: importForm
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/x-ndjson");
+
+    const text = await response.text();
+    const events = text
+      .trim()
+      .split("\n")
+      .map(function (line) {
+        return JSON.parse(line);
+      });
+
+    const stages = events
+      .filter(function (e) {
+        return e.type === "progress";
+      })
+      .map(function (e) {
+        return e.stage;
+      });
+    expect(stages).toContain("reading");
+    expect(stages).toContain("validating");
+    expect(stages).toContain("importing");
+
+    const completeEvent = events[events.length - 1];
+    expect(completeEvent.type).toBe("complete");
+    expect(completeEvent.stage).toBe("completed");
+    expect(completeEvent.percent).toBe(100);
+    expect(completeEvent.processed).toBe(2);
+    expect(completeEvent.total).toBe(2);
+    expect(completeEvent.data.imported_count).toBe(2);
+  });
+
+  it("streams an NDJSON error event when CSV validation fails", async function () {
+    const baseUrl = await startTestServer();
+    const badForm = new FormData();
+    badForm.append("file", new Blob(["wrong_col\nvalue"], { type: "text/csv" }), "bad.csv");
+
+    const response = await fetch(baseUrl + "/api/products/import", {
+      method: "POST",
+      headers: {
+        Accept: "application/x-ndjson"
+      },
+      body: badForm
+    });
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    const events = text
+      .trim()
+      .split("\n")
+      .map(function (line) {
+        return JSON.parse(line);
+      });
+    const lastEvent = events[events.length - 1];
+    expect(lastEvent.type).toBe("error");
+    expect(lastEvent.message).toContain("Missing required CSV column");
+  });
 });

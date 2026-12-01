@@ -186,13 +186,104 @@ export const api = {
     }
     return true;
   },
-  importProductsFile(file, updateExisting) {
+  async importProductsFile(file, updateExisting, onProgress) {
     const formData = new FormData();
     formData.append("file", file);
     if (updateExisting) {
       formData.append("update_existing", "true");
     }
-    return request("POST", "/api/products/import-csv", formData);
+    if (typeof onProgress !== "function") {
+      return request("POST", "/api/products/import-csv", formData);
+    }
+
+    const headers = {
+      Accept: "application/x-ndjson"
+    };
+    const token = getAuthToken();
+    if (token) {
+      headers["Authorization"] = "Bearer " + token;
+    }
+
+    const response = await fetch(API_BASE + "/api/products/import-csv", {
+      method: "POST",
+      headers: headers,
+      body: formData
+    });
+
+    if (!response.ok) {
+      let message = "Request failed";
+      try {
+        const payload = await response.json();
+        if (payload && payload.error && payload.error.message) {
+          message = payload.error.message;
+        }
+      } catch {
+        // The proxy may return a non-JSON error.
+      }
+      expireSession(response, token);
+      throw new Error(message);
+    }
+
+    let contentType = "";
+    if (response.headers && typeof response.headers.get === "function") {
+      contentType = response.headers.get("content-type") || "";
+    }
+    if (
+      !contentType.includes("application/x-ndjson") ||
+      !response.body ||
+      typeof response.body.getReader !== "function"
+    ) {
+      const payload = await response.json();
+      return payload.data;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalData = null;
+
+    function handleLine(line) {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        return;
+      }
+      const event = JSON.parse(trimmed);
+      if (event.type === "progress") {
+        onProgress(event);
+      } else if (event.type === "error") {
+        throw new Error(event.message || "Import failed");
+      } else if (event.type === "complete") {
+        onProgress({
+          stage: "completed",
+          percent: 100,
+          processed: event.processed,
+          total: event.total
+        });
+        finalData = event.data;
+      }
+    }
+
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) {
+        buffer = buffer + decoder.decode();
+        if (buffer.trim()) {
+          handleLine(buffer);
+        }
+        break;
+      }
+      buffer = buffer + decoder.decode(chunk.value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (let i = 0; i < lines.length; i = i + 1) {
+        handleLine(lines[i]);
+      }
+    }
+
+    if (finalData === null) {
+      throw new Error("Import ended unexpectedly without a result.");
+    }
+    return finalData;
   },
   importProductsCsv(file, updateExisting) {
     return this.importProductsFile(file, updateExisting);
