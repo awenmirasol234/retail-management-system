@@ -64,7 +64,7 @@ describe("POS product catalog loading", function () {
       vi.advanceTimersByTime(150);
     });
     expect(container.querySelector('[aria-label="Loading products"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Loading products"]').children.length).toBe(6);
+    expect(container.querySelector(".pos-product-grid").children.length).toBe(6);
 
     await act(async function () {
       resolveProducts([
@@ -80,7 +80,7 @@ describe("POS product catalog loading", function () {
       await productsRequest;
     });
     expect(container.querySelector('[aria-label="Loading products"]')).toBeNull();
-    expect(container.textContent).toContain("Canned Sardines");
+    expect(container.querySelector(".pos-product-grid").textContent).toContain("Canned Sardines");
   });
 
   it("does not flash skeleton cards for a fast response", async function () {

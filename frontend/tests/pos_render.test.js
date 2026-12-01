@@ -218,7 +218,7 @@ describe("PosPage SSR test", function () {
     expect(html).toContain("border-[#171717] bg-[#EEEEED]/40");
   });
 
-  it("renders product catalog grid with 3 columns on md breakpoint", function () {
+  it("renders product cards in the responsive catalog grid", function () {
     const dummyProduct = {
       product_id: "prod-1",
       product_name: "Century Tuna 180g",
@@ -231,10 +231,8 @@ describe("PosPage SSR test", function () {
         initialProducts: [dummyProduct]
       })
     );
-    expect(html).toContain("md:grid-cols-3");
-    expect(html).not.toContain("md:grid-cols-4");
-    expect(html).toContain("xl:grid-cols-5");
-    expect(html).not.toContain("xl:grid-cols-4");
+    expect(html).toContain('class="pos-product-grid"');
+    expect(html).not.toContain("grid-template-columns:");
     expect(html).toContain("h-30 w-full");
     expect(html).not.toContain("aspect-[4/3]");
     expect(html).toContain("p-2 sm:p-2.5");

@@ -21,7 +21,7 @@ import {
   computeLocalCartTotals
 } from "../cart.js";
 import { formatPeso, formatCompactPeso, formatQuantity, formatQuantityWithUnit } from "../format.js";
-import { getStockLevel, filterProducts, STOCK_LEVELS, calculatePosGridColumns } from "../products.js";
+import { getStockLevel, filterProducts, STOCK_LEVELS } from "../products.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
 import { CategoryFilterChips } from "../components/CategoryFilterChips.jsx";
@@ -160,8 +160,6 @@ export function PosPage(props) {
     defaultCollapsed = true;
   }
   const [cartCollapsed, setCartCollapsed] = useState(defaultCollapsed);
-  const [gridColumns, setGridColumns] = useState(null);
-  const catalogContainerRef = useRef(null);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [amountPaidInput, setAmountPaidInput] = useState("");
   const [customerIdInput, setCustomerIdInput] = useState("");
@@ -389,50 +387,6 @@ export function PosPage(props) {
       });
     },
     [animationQueue, cartCollapsed]
-  );
-
-  useEffect(
-    function observeCatalogWidth() {
-      const element = catalogContainerRef.current;
-      if (!element) {
-        return;
-      }
-
-      function updateColumns() {
-        const width = element.clientWidth;
-        let viewportWidth = width;
-        if (typeof window !== "undefined" && typeof window.innerWidth === "number") {
-          viewportWidth = window.innerWidth;
-        }
-        const nextCols = calculatePosGridColumns({
-          containerWidth: width,
-          viewportWidth: viewportWidth
-        });
-        setGridColumns(nextCols);
-      }
-
-      updateColumns();
-
-      let resizeObserver = null;
-      if (typeof ResizeObserver !== "undefined") {
-        resizeObserver = new ResizeObserver(updateColumns);
-        resizeObserver.observe(element);
-      }
-
-      if (typeof window !== "undefined") {
-        window.addEventListener("resize", updateColumns);
-      }
-
-      return function cleanup() {
-        if (resizeObserver) {
-          resizeObserver.disconnect();
-        }
-        if (typeof window !== "undefined") {
-          window.removeEventListener("resize", updateColumns);
-        }
-      };
-    },
-    [cartCollapsed]
   );
 
   const handleFlyerComplete = useCallback(function handleFlyerComplete(flyerId) {
@@ -1081,12 +1035,6 @@ export function PosPage(props) {
       </div>
     );
   } else if (!hasLoadedProducts && showProductSkeleton) {
-    let skeletonGridStyle = undefined;
-    if (gridColumns !== null) {
-      skeletonGridStyle = {
-        gridTemplateColumns: "repeat(" + String(gridColumns) + ", minmax(0, 1fr))"
-      };
-    }
     const skeletonCards = [];
     for (let index = 0; index < 6; index++) {
       skeletonCards.push(
@@ -1115,8 +1063,7 @@ export function PosPage(props) {
       <div
         role="status"
         aria-label="Loading products"
-        className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
-        style={skeletonGridStyle}
+        className="pos-product-grid"
       >
         {skeletonCards}
       </div>
@@ -1169,18 +1116,8 @@ export function PosPage(props) {
       </div>
     );
   } else {
-    let gridStyle = undefined;
-    if (gridColumns !== null) {
-      gridStyle = {
-        gridTemplateColumns: "repeat(" + String(gridColumns) + ", minmax(0, 1fr))"
-      };
-    }
-
     productGridContent = (
-      <div
-        className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
-        style={gridStyle}
-      >
+      <div className="pos-product-grid">
         {filteredProducts.map(function renderCard(product) {
           let categoryName = product.base_unit;
           if (product.category_name) {
@@ -2041,7 +1978,7 @@ export function PosPage(props) {
         />
 
         {/* Product Grid */}
-        <div ref={catalogContainerRef} className="flex-1 overflow-y-auto pr-1">
+        <div className="@container flex-1 overflow-y-auto pr-1">
           {productGridContent}
         </div>
       </div>

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRestockListRows,
-  calculatePosGridColumns,
   filterProducts,
   getStockLevel,
   PRODUCT_CATEGORIES,
@@ -107,55 +106,6 @@ describe("validateImageUrl", function () {
   it("rejects malformed URLs without domains", function () {
     expect(validateImageUrl("https://")).toBe("Please enter a valid web URL");
     expect(validateImageUrl("not-a-valid-url")).toBe("URL must start with http:// or https://");
-  });
-});
-
-describe("calculatePosGridColumns", function () {
-  it("enforces compact 150px card width on desktop and tablet viewports (>= 768px)", function () {
-    // When available width is 300px: 1 column fits at >= 150px
-    expect(calculatePosGridColumns({ containerWidth: 300, viewportWidth: 1024 })).toBe(1);
-    // At 312px: 2 columns of 150px each with 12px gap
-    expect(calculatePosGridColumns({ containerWidth: 312, viewportWidth: 1024 })).toBe(2);
-    // At 470px: drops to 2 columns rather than forcing 3 narrow cards (3 requires 474px)
-    expect(calculatePosGridColumns({ containerWidth: 470, viewportWidth: 1024 })).toBe(2);
-    // At 474px: exactly 3 columns of 150px
-    expect(calculatePosGridColumns({ containerWidth: 474, viewportWidth: 1024 })).toBe(3);
-    // At 636px: 4 columns
-    expect(calculatePosGridColumns({ containerWidth: 636, viewportWidth: 1024 })).toBe(4);
-    // At 798px: 5 columns
-    expect(calculatePosGridColumns({ containerWidth: 798, viewportWidth: 1024 })).toBe(5);
-    // At 960px: 6 columns
-    expect(calculatePosGridColumns({ containerWidth: 960, viewportWidth: 1280 })).toBe(6);
-    // At 1122px: 7 columns
-    expect(calculatePosGridColumns({ containerWidth: 1122, viewportWidth: 1440 })).toBe(7);
-    // Caps at 8 columns on large containers
-    expect(calculatePosGridColumns({ containerWidth: 1600, viewportWidth: 1920 })).toBe(8);
-  });
-
-  it("calculates columns consistently for tablet viewports (768px to 1023px)", function () {
-    // At 312px: 2 columns of 150px each with 12px gap
-    expect(calculatePosGridColumns({ containerWidth: 312, viewportWidth: 800 })).toBe(2);
-    // At 470px: drops to 2 columns
-    expect(calculatePosGridColumns({ containerWidth: 470, viewportWidth: 800 })).toBe(2);
-    // At 474px: exactly 3 columns
-    expect(calculatePosGridColumns({ containerWidth: 474, viewportWidth: 800 })).toBe(3);
-    // At 636px: 4 columns
-    expect(calculatePosGridColumns({ containerWidth: 636, viewportWidth: 900 })).toBe(4);
-  });
-
-  it("preserves 2-column layout on mobile viewports (< 768px)", function () {
-    expect(calculatePosGridColumns({ containerWidth: 360, viewportWidth: 390 })).toBe(2);
-    expect(calculatePosGridColumns({ containerWidth: 400, viewportWidth: 420 })).toBe(2);
-    expect(calculatePosGridColumns({ containerWidth: 200, viewportWidth: 320 })).toBe(1);
-  });
-
-  it("provides sensible responsive fallback when containerWidth is 0 or unmeasured", function () {
-    expect(calculatePosGridColumns({ containerWidth: 0, viewportWidth: 1920 })).toBe(8);
-    expect(calculatePosGridColumns({ containerWidth: 0, viewportWidth: 1300 })).toBe(6);
-    expect(calculatePosGridColumns({ containerWidth: 0, viewportWidth: 1024 })).toBe(5);
-    expect(calculatePosGridColumns({ containerWidth: 0, viewportWidth: 800 })).toBe(4);
-    expect(calculatePosGridColumns({ containerWidth: 0, viewportWidth: 400 })).toBe(2);
-    expect(calculatePosGridColumns(null)).toBe(2);
   });
 });
 

@@ -131,57 +131,6 @@ export function validateImageUrl(url) {
   return "";
 }
 
-export function calculatePosGridColumns(params) {
-  let containerWidth = 0;
-  if (params) {
-    containerWidth = params.containerWidth;
-  }
-  let viewportWidth = containerWidth;
-  if (params && typeof params.viewportWidth === "number") {
-    viewportWidth = params.viewportWidth;
-  } else if (typeof window !== "undefined" && typeof window.innerWidth === "number") {
-    viewportWidth = window.innerWidth;
-  }
-
-  // Fallback for SSR or unmeasured container
-  if (!containerWidth || containerWidth <= 0) {
-    if (viewportWidth >= 1536) {
-      return 8;
-    }
-    if (viewportWidth >= 1280) {
-      return 6;
-    }
-    if (viewportWidth >= 1024) {
-      return 5;
-    }
-    if (viewportWidth >= 640) {
-      return 4;
-    }
-    return 2;
-  }
-
-  // 1. Mobile viewports (< 768px): preserve 2-column layout (1 column only if extremely narrow < 240px)
-  if (viewportWidth < 768) {
-    if (containerWidth < 240) {
-      return 1;
-    }
-    return 2;
-  }
-
-  // 2. Tablet & Desktop viewports (>= 768px): compact 150px card width, gap 12px
-  const cardWidth = 150;
-  const gap = 12;
-  const fitColumns = Math.floor((containerWidth + gap) / (cardWidth + gap));
-  let columns = fitColumns;
-  if (columns < 1) {
-    columns = 1;
-  }
-  if (columns > 8) {
-    columns = 8;
-  }
-  return columns;
-}
-
 export function buildRestockListRows(products) {
   if (!products || !Array.isArray(products)) {
     return [];

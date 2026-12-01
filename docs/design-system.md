@@ -103,9 +103,8 @@ Centralized danger and alert color tokens are declared in `frontend/src/index.cs
 - Action: Full-width button `min-h-[40px] py-2.5 rounded-lg border border-[#E9E9E9] text-xs font-semibold`.
 - Cart Thumbnails: `h-14 w-14 shrink-0 rounded-xl bg-white` with `object-cover` image or centered initials fallback (container outline removed).
 - **Dynamic Grid Columns & Compact Fixed Card Width**:
-  - Tablet & Desktop ($\ge$ 768px): compact fixed card width of **150px** with 12px gap, capping at 8 columns.
-  - Mobile (< 768px): preserves standard 2-column layout (`gap-2.5`, 10px gap).
-  - Columns are calculated from actual available container width using `calculatePosGridColumns`, dropping column count when the Sidebar Navigation or Current Sale Panel opens rather than compressing cards below minimum width.
+  - At viewport widths of 768px and above, use CSS Grid to fit up to eight columns in the catalog, allowing 150px per card and 12px per gap.
+  - Below 768px, use two columns, dropping to one when the catalog is narrower than 240px. Use a 10px gap below 640px and 12px above that breakpoint.
   - Instantaneous column reflow: grid columns update immediately upon container resize without layout transitions or position transforms.
 
 ### 4.3 Category & Status Filter Pills (`frontend/src/components/CategoryFilterChips.jsx`, `frontend/src/components/FilterPill.jsx`)

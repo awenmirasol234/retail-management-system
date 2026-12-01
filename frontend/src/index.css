@@ -89,6 +89,32 @@
   }
 }
 
+.pos-product-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (width < 240px) {
+  .pos-product-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 640px) {
+  .pos-product-grid {
+    gap: 12px;
+  }
+}
+
+@media (min-width: 768px) {
+  .pos-product-grid {
+    /* Eight columns share the available width after seven 12px gaps. */
+    --card-width: max(150px, calc((100% - 84px) / 8));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-width)), 1fr));
+  }
+}
+
 /* Hide scrollbars while preserving scroll functionality */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
