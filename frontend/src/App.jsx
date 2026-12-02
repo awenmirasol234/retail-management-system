@@ -38,12 +38,6 @@ const SettingsPage = lazy(function loadSettingsPage() {
     return { default: module.SettingsPage };
   });
 });
-const ScannerPage = lazy(function loadScannerPage() {
-  return import("./pages/ScannerPage.jsx").then(function (module) {
-    return { default: module.ScannerPage };
-  });
-});
-
 function reportStorageError(error) {
   if (import.meta.env.DEV && typeof console !== "undefined" && console.warn) {
     console.warn("Duane Store local storage is unavailable.", error);
@@ -586,22 +580,5 @@ function AuthenticatedApp(props) {
 }
 
 export function App(props) {
-  if (
-    typeof window !== "undefined" &&
-    window.location &&
-    window.location.pathname.replace(/\/+$/, "") === "/scanner"
-  ) {
-    return (
-      <Suspense
-        fallback={
-          <div className="flex min-h-screen items-center justify-center bg-[#F5F5F4] text-sm text-[#777777]">
-            Loading scanner...
-          </div>
-        }
-      >
-        <ScannerPage />
-      </Suspense>
-    );
-  }
   return createElement(AuthenticatedApp, props);
 }

@@ -121,8 +121,6 @@ import {
   createHttpCloudSyncUploader
 } from "./settings/cloud-sync.js";
 import { createSettingsRouter } from "./settings/routes.js";
-import { createScannerRelay } from "./scanner/relay.js";
-import { createScannerRouter } from "./scanner/routes.js";
 
 function createErrorHandler() {
   return function handleError(error, request, response, next) {
@@ -329,7 +327,6 @@ export function createApp(options) {
   }
 
   const authMiddleware = createAuthMiddleware(authUseCases);
-  const scannerRelay = createScannerRelay();
   let enforceAuth = process.env.ENFORCE_AUTH === "true";
   if (config.enforceAuth !== undefined) {
     enforceAuth = Boolean(config.enforceAuth);
@@ -359,7 +356,6 @@ export function createApp(options) {
   });
 
   app.use("/api/auth", createAuthRouter(authUseCases));
-  app.use("/api/scanner", createScannerRouter(scannerRelay));
   app.use(
     "/api/users",
     requireFeature(features, "staffManagement"),
@@ -481,7 +477,6 @@ export function createApp(options) {
       auth: authUseCases,
       shifts: shiftsUseCases,
       settings: settingsUseCases,
-      scanner: scannerRelay,
       features: features,
       cloudSyncScheduler: cloudSyncScheduler
     }

@@ -17,12 +17,6 @@ describe("PosPage SSR test", function () {
     expect(html).toContain("Point of Sale");
   });
 
-  it("renders the phone scanner connection action", function () {
-    const html = renderToString(React.createElement(PosPage));
-    expect(html).toContain("Connect phone");
-    expect(html).toContain("Connect phone scanner");
-  });
-
   it("imports ShoppingBag icon without reference error", function () {
     expect(ShoppingBag).toBeDefined();
     expect(typeof ShoppingBag).toBe("object");

@@ -124,48 +124,6 @@ export const api = {
   lookupBarcode(barcode) {
     return request("GET", "/api/products/barcode/" + encodeURIComponent(barcode));
   },
-  createScannerSession() {
-    return request("POST", "/api/scanner/sessions", {});
-  },
-  pairScanner(pairingCode) {
-    return request("POST", "/api/scanner/pair", { pairing_code: pairingCode }, null, true);
-  },
-  getScannerStatus(sessionId) {
-    return request("GET", "/api/scanner/sessions/" + encodeURIComponent(sessionId));
-  },
-  takeScannerScans(sessionId) {
-    return request(
-      "GET",
-      "/api/scanner/sessions/" + encodeURIComponent(sessionId) + "/scans"
-    );
-  },
-  disconnectScannerSession(sessionId) {
-    return request("DELETE", "/api/scanner/sessions/" + encodeURIComponent(sessionId));
-  },
-  scannerHeartbeat(sessionId, scannerToken) {
-    return request(
-      "POST",
-      "/api/scanner/sessions/" + encodeURIComponent(sessionId) + "/heartbeat",
-      {},
-      "Scanner " + scannerToken
-    );
-  },
-  disconnectPhoneScanner(sessionId, scannerToken) {
-    return request(
-      "DELETE",
-      "/api/scanner/sessions/" + encodeURIComponent(sessionId) + "/connection",
-      undefined,
-      "Scanner " + scannerToken
-    );
-  },
-  submitScannerBarcode(sessionId, scannerToken, barcode) {
-    return request(
-      "POST",
-      "/api/scanner/sessions/" + encodeURIComponent(sessionId) + "/scans",
-      { barcode: barcode },
-      "Scanner " + scannerToken
-    );
-  },
   createProduct(data) {
     return request("POST", "/api/products", data);
   },
