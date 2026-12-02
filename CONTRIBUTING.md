@@ -38,7 +38,7 @@ Follow these rules during development:
 
 ## 3. Verification Commands
 
-Run the applicable checks after every code or documentation change:
+Run the checks that match the change:
 
 ### Backend Validation
 
@@ -61,7 +61,9 @@ npm run build
 git diff --check
 ```
 
-*Note: All checks must run and pass. If any check cannot run, state it explicitly in your summary.*
+For documentation-only changes, `git diff --check` is required; the backend
+tests, frontend tests, and frontend build are recommended when the changed
+documentation describes affected behavior. Report any check that was not run.
 
 ---
 
@@ -75,6 +77,7 @@ Verify each item before committing or submitting changes:
 - [ ] Error messages are explicit, user-safe, and do not expose internal paths or credentials.
 - [ ] Related documentation in `docs/` is updated if behavior changed.
 - [ ] `git status` confirms no untracked databases, logs, or build artifacts.
+- [ ] Documentation-only changes do not expose local paths, secrets, tokens, or private configuration.
 
 ---
 

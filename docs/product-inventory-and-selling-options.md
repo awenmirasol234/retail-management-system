@@ -58,15 +58,15 @@ Maintains the audit ledger of all physical stock movements.
 - `supplier_id`: Foreign key referencing `suppliers` (nullable, used for `STOCK_IN`).
 - `option_id`: Foreign key referencing `product_selling_options` (nullable reference if restocked by pack/box).
 - `transaction_type`: `STOCK_IN`, `SALE`, `RETURN`, `ADJUSTMENT`, `DAMAGED`, `EXPIRED`.
-- `quantity_int`: Signed quantity in `base_unit` (`× 10,000`). Positive for additions, negative for deductions.
+- `quantity_int`: Signed quantity in `base_unit` (`× 10,000`). `STOCK_IN` and `RETURN` are positive, `SALE`, `DAMAGED`, and `EXPIRED` are negative, and `ADJUSTMENT` may be positive or negative but cannot be zero.
 - `unit_cost_int`: Purchase cost per base unit at the time of transaction (`× 100`).
 - `reference_number`: Optional document or receipt reference.
 - `remarks`: Human-readable reason.
 - `created_by`: User or system ID.
 - `created_at`: ISO timestamp.
 - Creating a product with positive initial stock records a `STOCK_IN` ledger
-  entry in the same transaction as the product row. Its default reference is
-  `INITIAL-STOCK`.
+  entry in the same transaction as the product row. Product creation uses
+  the `INITIAL-STOCK` reference; the demo seed command uses `INIT-STOCK`.
 
 ### 2.4 SalesTransaction & SalesItem
 Stores completed checkout transactions and line-item snapshots.

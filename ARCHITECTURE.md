@@ -31,7 +31,7 @@ Dependencies must strictly point inward:
 3. **Infrastructure Layer**:
    - Resides in `<module>/sqlite-repo.js`, `db/sqlite.js`, and adapters such as `auth/crypto.js` and `settings/sqlite-backup.js`.
    - Implements domain repository ports using plain SQL with `node:sqlite`.
-   - Manages DDL, pragmas (`PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`), and parameter binding.
+   - Manages DDL, pragmas (`PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL` for disk databases), and parameter binding.
    - Exposes all repository and unit-of-work methods as asynchronous (`async`).
 4. **Presentation Layer**:
    - Backend routes (`<module>/routes.js`) translate HTTP requests, parse query/body inputs, and delegate to application use cases.
@@ -76,6 +76,11 @@ frontend/src/
 └── main.jsx                 # Vite application mount
 ```
 
+The frontend uses React state and a small pathname-based navigator in
+`App.jsx`; it does not use React Router or an external state-management library.
+The POS cart and order discount are persisted in browser local storage so an
+unfinished sale can survive a page refresh or session expiry.
+
 ---
 
 ## 3. Data Scaling & Persistence Rules
@@ -93,6 +98,7 @@ All financial and inventory metrics are stored in SQLite as scaled integers to a
 2. **Snapshot Invariants**: Every `sales_items` row snapshots `unit_price_int`, `unit_cost_int`, `base_quantity_int`, and `option_name_snapshot` at the time of sale. Historical profit calculations remain immutable.
 3. **Atomic Unit of Work**: Sales, inventory deductions, return adjustments, and shift cash transactions must execute inside a `unitOfWork.run()` transaction block.
 4. **Soft Deletions**: Products are deactivated via `deleted_at`. Deleted products are excluded from POS catalog queries and inventory calculations while preserving historical relational integrity.
+5. **Single-process SQLite writes**: `createSqliteUnitOfWork` serializes writes in one Node.js process and uses SQLite transactions/savepoints. Running multiple backend instances against the same SQLite file requires an external locking or single-writer strategy.
 
 ---
 
@@ -124,3 +130,18 @@ All financial and inventory metrics are stored in SQLite as scaled integers to a
 4. Session bearer tokens are hashed before storage in `user_sessions`; raw tokens are returned only in login or setup responses.
 5. At least one active `OWNER` account must remain. Internal stack traces, SQL syntax errors, database file paths, and PIN hashes must never leak in API response payloads.
 6. JSON request bodies are limited to 1 MB, and list/report pagination inputs are bounded at the validation boundary.
+7. The current API allows `Access-Control-Allow-Origin: *`; production Compose keeps the backend private behind the frontend Nginx proxy. Restrict CORS before exposing the Express port directly.
+
+### Health and Capability Endpoints
+
+- `GET /api/health` returns `{ "data": { "status": "ok" } }`.
+- `GET /api/capabilities` returns the active operation mode and feature flags.
+- Disabled feature routes return a `FEATURE_DISABLED` error rather than disappearing from the backend.
+
+### Backup and Cloud Sync
+
+The settings module can create a disk-based SQLite backup and optionally upload
+that snapshot to an HTTP endpoint. Cloud sync is disabled by default, supports
+`OFF`, `HOURLY`, and `DAILY` intervals, and is polled by the backend scheduler
+when a file-backed database is in use. In-memory databases cannot create
+downloadable backups.

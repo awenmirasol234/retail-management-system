@@ -1,6 +1,7 @@
 # Store Management System
 
-Local-first point-of-sale (POS) and inventory management system for Philippine retail stores.
+Duane Store is a local-first point-of-sale (POS) and inventory management system
+for Philippine retail stores such as sari-sari stores and mini-groceries.
 
 Use this README for prerequisites, local setup, seeding, deployment entry points, and verification commands. Detailed rules belong in the linked architecture and domain documents.
 
@@ -8,7 +9,7 @@ Use this README for prerequisites, local setup, seeding, deployment entry points
 - **Timezone**: `Asia/Manila` (`UTC+8`) for business-day calculations and receipt sequencing.
 - **Backend**: Node.js 24, Express, plain SQL via `node:sqlite`, Vitest.
 - **Frontend**: React 19, Vite, Tailwind CSS v4, Vitest.
-- **Deployment**: Docker Compose with Nginx reverse proxy and persistent SQLite volume.
+- **Deployment**: Docker Compose with Nginx reverse proxy and a persistent SQLite volume.
 
 ---
 
@@ -61,7 +62,11 @@ npm run dev
 
 Open `http://localhost:5173`. Vite proxies `/api` and `/uploads` requests to `http://localhost:3001`.
 
-To test a production frontend build locally or over LAN in one command, run `python prod.py` from the repository root (builds the frontend and starts the backend on port `3001` and Vite preview on port `4173`).
+For a development start of both services, run `python dev.py` from the repository root.
+
+To test a production frontend build locally or over a LAN, run `python prod.py`
+from the repository root. It builds the frontend, starts the backend on port
+`3001`, and serves the Vite preview on port `4173`.
 
 ### Step 4: First-Time Setup & Authentication
 
@@ -127,6 +132,11 @@ Use `docker compose exec backend node src/db/seed.js --demo` when a demo catalog
 
 Open `http://localhost:8080`.
 
+The GitHub Actions workflow at `.github/workflows/ci.yml` runs backend and
+frontend tests on pushes to `main` and manual runs. After tests pass, it builds
+and publishes the backend and frontend images to GitHub Container Registry.
+Server deployment is not performed by this repository's workflow.
+
 ### Operational Commands
 
 - **Check service status**: `docker compose ps`
@@ -174,3 +184,4 @@ Run test suites before every commit:
 - [docs/design-system.md](docs/design-system.md): Tailwind v4 design tokens, POS cockpit layout, and UI component specifications.
 - [docs/docker-deployment.md](docs/docker-deployment.md): Container architecture, image publishing, and volume maintenance.
 - [docs/feature-configuration.md](docs/feature-configuration.md): Beginner guide to optional feature flags and store modes.
+- [.github/workflows/ci.yml](.github/workflows/ci.yml): Continuous integration, tests, and container image publishing.

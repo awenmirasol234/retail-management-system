@@ -1,7 +1,8 @@
 # Feature Configuration
 
 Duane Store starts in **single-user mode**. The owner can use POS, inventory,
-sales, transactions, reports, and the dashboard. Owner login remains required.
+sales, transactions, reports, settings, and the dashboard. Authentication is
+still required by default.
 
 ## Optional features
 
@@ -19,10 +20,15 @@ ENABLE_PRODUCT_IMAGES=true
 ENABLE_DATABASE_BACKUP=true
 ```
 
+The application also requires `PORT`, `DATABASE_PATH`, and `UPLOADS_DIR` when
+started through `backend/src/server.js`. See the root README for local and
+Docker examples.
+
 `ENFORCE_AUTH` is separate from the store operation mode. It defaults to
 `true`; set it to `false` only for intentional local development access.
 
-Use `STORE_OPERATION_MODE=multi_user` to enable staff management and roles.
+Use `STORE_OPERATION_MODE=multi_user` to enable staff management and the
+`OWNER` and `CASHIER` roles.
 Cash drawer management is independent and must also be enabled:
 
 ```text
@@ -30,8 +36,21 @@ STORE_OPERATION_MODE=multi_user
 ENABLE_CASH_DRAWER=true
 ```
 
-Disabled features stay in the code and database for future use. Their routes
-return a `FEATURE_DISABLED` error, and the frontend hides related actions.
+Disabled features stay in the code and database. Their routes return a
+`FEATURE_DISABLED` error, and the frontend hides related actions.
+
+The current defaults are:
+
+| Capability | Default |
+| --- | --- |
+| Customer credit | Enabled |
+| Selling options | Enabled |
+| Custom amount (“tingi”) sales | Enabled |
+| Catalog extras | Enabled |
+| Product images | Enabled |
+| Database backup | Enabled |
+| Cash drawer | Disabled |
+| Staff management and roles | Disabled in `single_user` mode |
 
 To see the active configuration, request:
 

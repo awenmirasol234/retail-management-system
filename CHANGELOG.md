@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Documentation
+
+- Refreshed project, architecture, deployment, feature configuration, domain,
+  design system, contribution, and migration documentation to match the
+  current implementation.
+
 ## 1.0.0 - 2026-11-26
 
 ### Added

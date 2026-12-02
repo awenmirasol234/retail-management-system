@@ -35,8 +35,12 @@ Design tokens are declared in `frontend/src/index.css` inside the `@theme` block
 | `--color-text-secondary`| `#777777` | `text-[#777777]` | Subtitles, base unit descriptions, category counts |
 | `--color-border` | `#E9E9E9` | `border-[#E9E9E9]` | 1px hairline borders, card outlines, table dividers |
 | `--color-on-primary` | `#171717` | `text-[#171717]` | Text and icons placed on top of primary lime-green elements |
+| `--color-on-sidebar` | `#FFFFFF` | `text-white` | Text and icons on the sidebar and bottom navigation |
+| `--color-sidebar-muted` | `#A3A3A3` | `text-[#A3A3A3]` | Secondary navigation text |
 | `--color-danger-50` | `#FFF1F2` | `bg-rose-50` | Soft danger background, error banners, hover triggers |
+| `--color-danger-100` | `#FFE4E6` | `bg-rose-100` | Danger hover background |
 | `--color-danger-200` | `#FECDD3` | `border-rose-200` | Soft danger hairline borders |
+| `--color-danger-500` | `#F43F5E` | `bg-rose-500`, `text-rose-500` | Intermediate danger accent |
 | `--color-danger-600` | `#E11D48` | `bg-rose-600`, `text-rose-600` | Critical solid badges (out-of-stock, bell dot), overdue balances |
 | `--color-danger-700` | `#BE123C` | `text-rose-700` | Error banner typography, high-contrast danger text |
 | *Hardware Print* | `#000000` | `@media print` | Preserved exclusively for physical thermal receipt printers |
@@ -103,9 +107,9 @@ Centralized danger and alert color tokens are declared in `frontend/src/index.cs
 - Action: Full-width button `min-h-[40px] py-2.5 rounded-lg border border-[#E9E9E9] text-xs font-semibold`.
 - Cart Thumbnails: `h-14 w-14 shrink-0 rounded-xl bg-white` with `object-cover` image or centered initials fallback (container outline removed).
 - **Dynamic Grid Columns & Compact Fixed Card Width**:
-  - At viewport widths of 768px and above, use CSS Grid to fit up to eight columns in the catalog, allowing 150px per card and 12px per gap.
-  - Below 768px, use two columns, dropping to one when the catalog is narrower than 240px. Use a 10px gap below 640px and 12px above that breakpoint.
-  - Instantaneous column reflow: grid columns update immediately upon container resize without layout transitions or position transforms.
+  - The `.pos-product-grid` class uses two columns below 768px, dropping to one when its container is narrower than 240px. It uses a 10px gap below 640px and a 12px gap above that breakpoint.
+  - At viewport widths of 768px and above, CSS Grid fits cards at a minimum width of 150px and can fill up to eight columns depending on available space.
+  - Column reflow is immediate; catalog positioning does not animate during resize.
 
 ### 4.3 Category & Status Filter Pills (`frontend/src/components/CategoryFilterChips.jsx`, `frontend/src/components/FilterPill.jsx`)
 - Pill Shape: `rounded-full` with `aria-pressed` state on toggle pills.
@@ -148,6 +152,15 @@ All application pages share a uniform spacing scale:
 - Put `role="status"` and an accessible loading label on the loading region; keep decorative skeleton shapes hidden from assistive technology.
 - Do not replace already-loaded content with skeletons during background refreshes or action-level requests.
 - Respect reduced-motion preferences with `motion-reduce:animate-none`.
+
+### 4.8 CSS Tokens and Thermal Printing
+
+- Shared colors, radii, typography, and small text sizes are declared in the
+  `@theme` block in `frontend/src/index.css`.
+- The application uses Inter for both proportional and tabular numeric text.
+- Browser receipt printing targets the `#thermal-receipt` element, uses a
+  72mm layout width with 4mm padding, and keeps pure black only inside the
+  print stylesheet for thermal contrast.
 
 ---
 

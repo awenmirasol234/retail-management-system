@@ -1,6 +1,6 @@
-# Store Management System — Architecture & Plan
+# Store Management System — Architecture & Implementation Status
 
-Authoritative status, architectural contracts, implemented capabilities, and verification roadmap.
+Authoritative status, architectural contracts, implemented capabilities, and remaining deployment notes.
 
 Use this document to understand project scope, reported implementation status, and deferred work. It is a planning reference; use [ARCHITECTURE.md](../ARCHITECTURE.md) for detailed layer contracts and the domain specifications for business rules.
 
@@ -68,11 +68,12 @@ Duane Store is a local-first retail point-of-sale (POS) and inventory management
 ### 3.6 Store Settings, Backups & Cloud Sync (`backend/src/settings/`)
 - Store profile and receipt header/footer customization.
 - Downloadable SQLite backup snapshots (`/api/settings/backup`).
-- Manual and scheduled HTTP cloud backup sync (`cloud-sync.js`).
+- Manual and scheduled HTTP cloud backup sync (`cloud-sync.js`) using `OFF`, `HOURLY`, or `DAILY` intervals.
+- Sound, receipt cashier display, and low-stock threshold settings.
 
 ---
 
-## 4. Verification & Testing Requirements
+## 4. Verification & Testing
 
 Execute tests before every commit:
 
@@ -94,9 +95,24 @@ Execute tests before every commit:
    git diff --check
    ```
 
+4. **Continuous Integration**:
+   `.github/workflows/ci.yml` runs backend and frontend tests on pushes to
+   `main` and manual dispatches. Successful runs build and publish the two
+   Docker images to GHCR. The workflow does not deploy to a server.
+
 ---
 
-## 5. Phase 5 Capabilities (Implemented)
+## 5. Implemented Capabilities
 
 - **Direct Hardware ESC/POS Printer Adapter**: Implemented in `frontend/src/escpos.js` and `frontend/src/printer.js` using Web Serial and WebUSB for 58mm/80mm thermal printers, alongside `@media print` browser printing.
 - **Automated Cloud Sync**: Implemented in `backend/src/settings/cloud-sync.js` and `backend/src/settings/sqlite-backup.js` with configurable HTTP snapshot uploads (`HOURLY` / `DAILY`) and manual sync triggers.
+
+## 6. Operational Constraints
+
+- SQLite writes are serialized within one backend process. Do not run multiple
+  API instances against the same database file without an external locking
+  strategy.
+- Docker persists both the SQLite database and uploaded product images in the
+  `store_data` volume.
+- The backend must remain private behind the frontend proxy unless CORS and
+  network exposure are explicitly reviewed.

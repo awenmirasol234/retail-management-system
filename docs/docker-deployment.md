@@ -13,14 +13,14 @@ Docker Compose orchestrates two container services and one persistent volume:
 ```
 [ Host: Port 8080 ]
         ↓
-  [ nginx (Frontend Static Assets & Reverse Proxy) ]
+  [ frontend container (Nginx static assets & reverse proxy) ]
         ↓ (Private Compose Network: backend:3001)
   [ backend (Node.js Express API) ]
         ↓
   [ store_data Volume: /data/store.db & /data/uploads ]
 ```
 
-- **`nginx`**: Serves the Vite production build and proxies `/api` and `/uploads` to `backend:3001`. Publicly exposed on host port `8080`.
+- **`frontend`**: Runs Nginx, serves the Vite production build, and proxies `/api` and `/uploads` to `backend:3001`. Publicly exposed on host port `8080`.
 - **`backend`**: Node.js Express API listening on private port `3001`. Does not expose ports directly to the host.
 - **`store_data`**: Named volume mounted to `/data` across containers, storing `store.db` and uploaded images in `/data/uploads`.
 
@@ -73,30 +73,16 @@ The script creates an `OWNER` account in the configured database. The new owner 
 
 ---
 
-## 4. Production Deployment with Published Images
+## 4. Published Images and CI
 
-CI publishes container images to GitHub Container Registry (GHCR):
+The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to
+`main` and manual dispatches. It runs both test suites, then publishes
+successful Docker builds to GitHub Container Registry (GHCR):
 - `ghcr.io/awenmirasol234/store-management-system-backend`
 - `ghcr.io/awenmirasol234/store-management-system-frontend`
 
-### Automatic Deployment
-
-When push-triggered CI is enabled and succeeds for `main`, the CD workflow
-deploys the images on a self-hosted GitHub Actions runner. CI is currently
-manual-only, so this deployment is paused as well.
-
-1. Install Docker Engine and the Docker Compose plugin on the runner.
-2. Keep the deployment checkout containing `compose.yaml` at
-   `/opt/projects/store-management-system` on the runner.
-3. Ensure the runner can access the Docker daemon.
-
-The deployment path is defined directly in the workflow. Do not add it to `.env`
-files. The workflow runs:
-
-```bash
-docker compose pull
-docker compose up -d --remove-orphans
-```
+This repository does not contain an automatic server deployment workflow. A
+server operator must pull and start the published images.
 
 ### Deploying a Specific Release / Tag
 
@@ -128,7 +114,7 @@ Nginx resolves `backend:3001` at container startup. When recreating only the bac
 
 ```bash
 docker compose up -d --force-recreate backend
-docker compose restart nginx
+docker compose restart frontend
 ```
 
 ---
@@ -141,7 +127,7 @@ docker compose restart nginx
   ```
 - **Stream Nginx Proxy Logs**:
   ```bash
-  docker compose logs -f nginx
+  docker compose logs -f frontend
   ```
 - **Stop Services (Preserve Data)**:
   ```bash
