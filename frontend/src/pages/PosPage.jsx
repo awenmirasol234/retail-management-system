@@ -90,9 +90,11 @@ export function PosPage(props) {
   const [selectedCategoryId, setSelectedCategoryId] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [scannerSession, setScannerSession] = useState(readPosScannerSession);
-  const [scannerStatus, setScannerStatus] = useState(
-    scannerSession ? "waiting" : "disconnected"
-  );
+  let initialScannerStatus = "disconnected";
+  if (scannerSession) {
+    initialScannerStatus = "waiting";
+  }
+  const [scannerStatus, setScannerStatus] = useState(initialScannerStatus);
   const [scannerMessage, setScannerMessage] = useState("");
   let initialError = "";
   if (props && props.initialErrorBanner) {
@@ -1129,6 +1131,18 @@ export function PosPage(props) {
     if (typeof window !== "undefined" && window.location) {
       scannerAddress = window.location.origin + "/scanner";
     }
+    let scannerAction = (
+      <Button size="sm" variant="ghost" onClick={handleDisconnectScanner}>
+        Disconnect
+      </Button>
+    );
+    if (scannerStatus === "expired") {
+      scannerAction = (
+        <Button size="sm" variant="secondary" onClick={handleCreateScannerSession}>
+          New pairing code
+        </Button>
+      );
+    }
     scannerPanel = (
       <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E9E9E9] bg-white px-4 py-3">
         <div className="min-w-0">
@@ -1152,15 +1166,7 @@ export function PosPage(props) {
             </p>
           )}
         </div>
-        {scannerStatus === "expired" ? (
-          <Button size="sm" variant="secondary" onClick={handleCreateScannerSession}>
-            New pairing code
-          </Button>
-        ) : (
-          <Button size="sm" variant="ghost" onClick={handleDisconnectScanner}>
-            Disconnect
-          </Button>
-        )}
+        {scannerAction}
       </section>
     );
   }

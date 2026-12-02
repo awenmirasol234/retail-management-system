@@ -2625,7 +2625,7 @@ export function InventoryPage(props) {
         title="Import Products"
         size="md"
       >
-        {importResult ? (
+        {importResult && (
           <div className="space-y-4">
             <div className="flex flex-col items-center text-center rounded-2xl border border-emerald-200 bg-emerald-50/40 px-5 py-6">
               <div className="relative flex h-14 w-14 items-center justify-center">
@@ -2686,7 +2686,8 @@ export function InventoryPage(props) {
               </Button>
             </div>
           </div>
-        ) : (
+        )}
+        {!importResult && (
           <form onSubmit={handleImportSubmit} className="space-y-4">
             {importError && (
               <div className="whitespace-pre-line">

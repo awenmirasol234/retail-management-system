@@ -767,11 +767,12 @@ export function PosCheckoutModal(props) {
               aria-label="Customers"
               className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-52 overflow-y-auto rounded-xl border border-[#E9E9E9] bg-white p-1.5 shadow-xl"
             >
-              {filteredCustomers.length === 0 ? (
+              {filteredCustomers.length === 0 && (
                 <div className="px-3 py-2 text-xs text-[#777777]">
                   No matching customers found.
                 </div>
-              ) : (
+              )}
+              {filteredCustomers.length > 0 &&
                 filteredCustomers.map(function renderCustomerOption(customer, index) {
                   const isHighlighted = index === highlightedIndex;
                   const isSelected = customer.customer_id === props.customerId;
@@ -804,8 +805,7 @@ export function PosCheckoutModal(props) {
                       </span>
                     </button>
                   );
-                })
-              )}
+                })}
 
               <button
                 id={comboboxId + "-opt-new"}

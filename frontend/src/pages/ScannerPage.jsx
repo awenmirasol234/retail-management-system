@@ -212,6 +212,19 @@ export function ScannerPage() {
     statusClass = "bg-amber-100 text-amber-800";
   }
 
+  let cameraButton = (
+    <Button variant="secondary" className="w-full" onClick={stopCamera}>
+      Stop camera
+    </Button>
+  );
+  if (!scanning) {
+    cameraButton = (
+      <Button variant="primary" className="w-full" onClick={startCamera}>
+        Start camera
+      </Button>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#F5F5F4] px-4 py-6 text-[#171717]">
       <div className="mx-auto max-w-md space-y-5">
@@ -257,15 +270,7 @@ export function ScannerPage() {
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              {!scanning ? (
-                <Button variant="primary" className="w-full" onClick={startCamera}>
-                  Start camera
-                </Button>
-              ) : (
-                <Button variant="secondary" className="w-full" onClick={stopCamera}>
-                  Stop camera
-                </Button>
-              )}
+              {cameraButton}
               <Button variant="secondary" className="w-full" onClick={disconnectScanner}>
                 Disconnect
               </Button>
