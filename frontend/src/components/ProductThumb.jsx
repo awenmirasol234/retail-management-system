@@ -38,6 +38,8 @@ export function ProductThumb(props) {
     sizeClass = "h-11 w-11 shrink-0";
   } else if (props.size === "md") {
     sizeClass = "h-14 w-14 shrink-0";
+  } else if (props.size === "lg") {
+    sizeClass = "h-18 w-18 shrink-0";
   }
 
   let bgClass = "bg-[#EEEEED]";

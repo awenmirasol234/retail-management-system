@@ -10,6 +10,7 @@ import {
 } from "../src/pages/InventoryPage.jsx";
 import { Badge } from "../src/components/Badge.jsx";
 import { Button } from "../src/components/Button.jsx";
+import { ProductThumb } from "../src/components/ProductThumb.jsx";
 
 describe("InventoryPage SSR test", function () {
   it("renders without throwing an error", function () {
@@ -66,6 +67,17 @@ describe("InventoryPage SSR test", function () {
     );
     expect(html).toContain("whitespace-nowrap");
     expect(html).toContain("Stock In");
+  });
+
+  it("renders the larger inventory product thumbnail size", function () {
+    const html = renderToString(
+      React.createElement(ProductThumb, {
+        imageUrl: "https://example.com/product.png",
+        name: "Product",
+        size: "lg"
+      })
+    );
+    expect(html).toContain("h-18 w-18 shrink-0");
   });
 
   it("renders Out of Stock badge label when product current stock is 0", function () {
