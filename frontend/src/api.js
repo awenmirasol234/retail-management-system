@@ -59,14 +59,18 @@ function expireSession(response, token) {
   }
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, authorization, omitAuth) {
   const options = {
     method: method,
     headers: {}
   };
   const token = getAuthToken();
-  if (token) {
+  let sessionToken = null;
+  if (authorization) {
+    options.headers["Authorization"] = authorization;
+  } else if (!omitAuth && token) {
     options.headers["Authorization"] = "Bearer " + token;
+    sessionToken = token;
   }
   if (body !== undefined && !(body instanceof FormData)) {
     options.headers["Content-Type"] = "application/json";
@@ -89,7 +93,7 @@ async function request(method, path, body) {
     }
     if (path !== "/api/auth/login" && path !== "/api/auth/setup" &&
         !(path === "/api/auth/change-pin" && message === "Current PIN is incorrect")) {
-      expireSession(response, token);
+      expireSession(response, sessionToken);
     }
     throw new Error(message);
   }
@@ -119,6 +123,48 @@ export const api = {
   },
   lookupBarcode(barcode) {
     return request("GET", "/api/products/barcode/" + encodeURIComponent(barcode));
+  },
+  createScannerSession() {
+    return request("POST", "/api/scanner/sessions", {});
+  },
+  pairScanner(pairingCode) {
+    return request("POST", "/api/scanner/pair", { pairing_code: pairingCode }, null, true);
+  },
+  getScannerStatus(sessionId) {
+    return request("GET", "/api/scanner/sessions/" + encodeURIComponent(sessionId));
+  },
+  takeScannerScans(sessionId) {
+    return request(
+      "GET",
+      "/api/scanner/sessions/" + encodeURIComponent(sessionId) + "/scans"
+    );
+  },
+  disconnectScannerSession(sessionId) {
+    return request("DELETE", "/api/scanner/sessions/" + encodeURIComponent(sessionId));
+  },
+  scannerHeartbeat(sessionId, scannerToken) {
+    return request(
+      "POST",
+      "/api/scanner/sessions/" + encodeURIComponent(sessionId) + "/heartbeat",
+      {},
+      "Scanner " + scannerToken
+    );
+  },
+  disconnectPhoneScanner(sessionId, scannerToken) {
+    return request(
+      "DELETE",
+      "/api/scanner/sessions/" + encodeURIComponent(sessionId) + "/connection",
+      undefined,
+      "Scanner " + scannerToken
+    );
+  },
+  submitScannerBarcode(sessionId, scannerToken, barcode) {
+    return request(
+      "POST",
+      "/api/scanner/sessions/" + encodeURIComponent(sessionId) + "/scans",
+      { barcode: barcode },
+      "Scanner " + scannerToken
+    );
   },
   createProduct(data) {
     return request("POST", "/api/products", data);

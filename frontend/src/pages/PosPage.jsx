@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Loader2,
   Plus,
+  Smartphone,
   ShoppingBag,
   Tag,
   Trash2,
@@ -51,6 +52,24 @@ function buildCartKey(productId, optionId, customAmount) {
   return productId + ":base";
 }
 
+const POS_SCANNER_STORAGE_KEY = "storeflow_pos_scanner_session";
+
+function readPosScannerSession() {
+  try {
+    const saved = window.sessionStorage.getItem(POS_SCANNER_STORAGE_KEY);
+    if (!saved) {
+      return null;
+    }
+    const parsed = JSON.parse(saved);
+    if (parsed && parsed.session_id) {
+      return parsed;
+    }
+  } catch (error) {
+    // Ignore unavailable storage.
+  }
+  return null;
+}
+
 export function PosPage(props) {
   const searchInputRef = useRef(null);
   const capabilities = props.capabilities || DEFAULT_CAPABILITIES;
@@ -70,6 +89,11 @@ export function PosPage(props) {
   const [customers, setCustomers] = useState([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [scannerSession, setScannerSession] = useState(readPosScannerSession);
+  const [scannerStatus, setScannerStatus] = useState(
+    scannerSession ? "waiting" : "disconnected"
+  );
+  const [scannerMessage, setScannerMessage] = useState("");
   let initialError = "";
   if (props && props.initialErrorBanner) {
     initialError = props.initialErrorBanner;
@@ -604,6 +628,105 @@ export function PosPage(props) {
     return true;
   }
 
+  async function handleCreateScannerSession() {
+    setScannerMessage("");
+    if (scannerSession) {
+      try {
+        await api.disconnectScannerSession(scannerSession.session_id);
+      } catch (error) {
+        setScannerMessage(error.message);
+        return;
+      }
+    }
+    try {
+      const created = await api.createScannerSession();
+      const nextSession = {
+        session_id: created.session_id,
+        pairing_code: created.pairing_code
+      };
+      setScannerSession(nextSession);
+      setScannerStatus("waiting");
+      setScannerMessage("");
+      try {
+        window.sessionStorage.setItem(POS_SCANNER_STORAGE_KEY, JSON.stringify(nextSession));
+      } catch (error) {
+        // The pairing remains active for this page session.
+      }
+    } catch (error) {
+      setScannerMessage(error.message);
+    }
+  }
+
+  async function handleDisconnectScanner() {
+    if (!scannerSession) {
+      return;
+    }
+    try {
+      await api.disconnectScannerSession(scannerSession.session_id);
+      setScannerSession(null);
+      setScannerStatus("disconnected");
+      setScannerMessage("Phone scanner disconnected.");
+      try {
+        window.sessionStorage.removeItem(POS_SCANNER_STORAGE_KEY);
+      } catch (error) {
+        // Ignore unavailable storage.
+      }
+    } catch (error) {
+      setScannerMessage(error.message);
+    }
+  }
+
+  useEffect(function pollScannerRelay() {
+    if (!scannerSession) {
+      return undefined;
+    }
+    let isCancelled = false;
+    let isPolling = false;
+
+    async function pollForScans() {
+      if (isPolling) {
+        return;
+      }
+      isPolling = true;
+      try {
+        const status = await api.getScannerStatus(scannerSession.session_id);
+        if (isCancelled) {
+          return;
+        }
+        setScannerStatus(status.status);
+        const scans = await api.takeScannerScans(scannerSession.session_id);
+        for (let index = 0; index < scans.length; index++) {
+          try {
+            const match = await api.lookupBarcode(scans[index].barcode);
+            const added = addItemToCart(match.product, match.option, null, null);
+            if (added) {
+              setScannerMessage("Added " + match.product.product_name + " from phone scan.");
+              triggerCartBadgeBump();
+            }
+          } catch (error) {
+            if (!isCancelled) {
+              setScannerMessage(scans[index].barcode + ": " + error.message);
+            }
+          }
+        }
+      } catch (error) {
+        if (!isCancelled) {
+          setScannerStatus("disconnected");
+          setScannerMessage(error.message);
+        }
+      } finally {
+        isPolling = false;
+      }
+    }
+
+    pollForScans();
+    const pollTimer = window.setInterval(pollForScans, 1500);
+    return function stopPolling() {
+      isCancelled = true;
+      window.clearInterval(pollTimer);
+    };
+  }, [scannerSession]);
+
   async function handleProductCardClick(product, event) {
     if (!product) {
       return;
@@ -984,6 +1107,61 @@ export function PosPage(props) {
       <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-2xs font-bold text-white shadow-xs">
         {lowStockProducts.length}
       </span>
+    );
+  }
+
+  let scannerStatusText = "Disconnected";
+  let scannerStatusClass = "bg-[#EEEEED] text-[#777777]";
+  if (scannerStatus === "connected") {
+    scannerStatusText = "Phone connected";
+    scannerStatusClass = "bg-[#EAF9D9] text-[#31520E]";
+  } else if (scannerStatus === "waiting") {
+    scannerStatusText = "Waiting for phone";
+    scannerStatusClass = "bg-amber-100 text-amber-800";
+  } else if (scannerStatus === "expired") {
+    scannerStatusText = "Pairing code expired";
+    scannerStatusClass = "bg-rose-100 text-rose-700";
+  }
+
+  let scannerPanel = null;
+  if (scannerSession) {
+    let scannerAddress = "/scanner";
+    if (typeof window !== "undefined" && window.location) {
+      scannerAddress = window.location.origin + "/scanner";
+    }
+    scannerPanel = (
+      <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E9E9E9] bg-white px-4 py-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={"rounded-full px-2.5 py-1 text-xs font-semibold " + scannerStatusClass}>
+              {scannerStatusText}
+            </span>
+            {scannerSession.pairing_code && scannerStatus === "waiting" && (
+              <span className="text-xs text-[#777777]">
+                Open <span className="font-mono text-[#171717]">{scannerAddress}</span> on the phone
+                and enter code{" "}
+                <span className="font-mono text-base font-bold tracking-widest text-[#171717]">
+                  {scannerSession.pairing_code}
+                </span>
+              </span>
+            )}
+          </div>
+          {scannerMessage && (
+            <p role="status" className="mt-1 break-words text-xs text-[#777777]">
+              {scannerMessage}
+            </p>
+          )}
+        </div>
+        {scannerStatus === "expired" ? (
+          <Button size="sm" variant="secondary" onClick={handleCreateScannerSession}>
+            New pairing code
+          </Button>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={handleDisconnectScanner}>
+            Disconnect
+          </Button>
+        )}
+      </section>
     );
   }
 
@@ -1938,6 +2116,18 @@ export function PosPage(props) {
       <div className="flex flex-1 flex-col overflow-hidden p-4 sm:p-6 lg:p-7">
         <PageHeader title="Point of Sale" stackOnMobile={true}>
           <div className="flex items-center gap-2 sm:gap-3">
+            {!scannerSession && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={handleCreateScannerSession}
+                ariaLabel="Connect phone scanner"
+                className="h-11 px-3"
+              >
+                <Smartphone className="h-4 w-4" />
+                <span className="hidden sm:inline">Connect phone</span>
+              </Button>
+            )}
             {shiftButton}
 
             <button
@@ -1968,6 +2158,7 @@ export function PosPage(props) {
           />
         </div>
 
+        {scannerPanel}
         {errorElement}
 
         {/* Category Filter Pills */}

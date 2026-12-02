@@ -67,6 +67,28 @@ describe("api client", function () {
     await expect(api.listProducts()).rejects.toThrow("Request failed");
   });
 
+  it("uses the scanner pairing and scanner-token endpoints without leaking the POS token", async function () {
+    setAuthToken("pos-token");
+    const fetchMock = stubFetchSuccess({ scanner_token: "phone-token" });
+
+    await api.pairScanner("PAIR-CODE");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/scanner/pair");
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ "Content-Type": "application/json" });
+
+    await api.scannerHeartbeat("session-1", "phone-token");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/scanner/sessions/session-1/heartbeat");
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Scanner phone-token");
+
+    await api.submitScannerBarcode("session-1", "phone-token", "480111");
+    expect(fetchMock.mock.calls[2][1].body).toBe(JSON.stringify({ barcode: "480111" }));
+    expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe("Scanner phone-token");
+
+    await api.disconnectPhoneScanner("session-1", "phone-token");
+    expect(fetchMock.mock.calls[3][0]).toBe("/api/scanner/sessions/session-1/connection");
+    expect(fetchMock.mock.calls[3][1].method).toBe("DELETE");
+    expect(fetchMock.mock.calls[3][1].headers.Authorization).toBe("Scanner phone-token");
+  });
+
   it("sends FormData without a JSON content type", async function () {
     const fetchMock = stubFetchSuccess({ uploaded: true });
 

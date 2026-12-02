@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { createElement, lazy, Suspense, useEffect, useState } from "react";
 import { LogOut, Maximize, Minimize, Store, Wallet } from "lucide-react";
 import { api, clearAuthToken, getAuthToken, subscribeToSessionExpiry } from "./api.js";
 import { sanitizeCartItems } from "./cart.js";
@@ -38,6 +38,11 @@ const SettingsPage = lazy(function loadSettingsPage() {
     return { default: module.SettingsPage };
   });
 });
+const ScannerPage = lazy(function loadScannerPage() {
+  return import("./pages/ScannerPage.jsx").then(function (module) {
+    return { default: module.ScannerPage };
+  });
+});
 
 function reportStorageError(error) {
   if (import.meta.env.DEV && typeof console !== "undefined" && console.warn) {
@@ -45,7 +50,7 @@ function reportStorageError(error) {
   }
 }
 
-export function App(props) {
+function AuthenticatedApp(props) {
   const { isFullscreen, toggleFullscreen } = useFullscreen();
   let initialActivePage = "dashboard";
   if (props && props.initialPage) {
@@ -578,4 +583,25 @@ export function App(props) {
       {import.meta.env.DEV && <DebugOverlay defaultVisible={false} />}
     </div>
   );
+}
+
+export function App(props) {
+  if (
+    typeof window !== "undefined" &&
+    window.location &&
+    window.location.pathname.replace(/\/+$/, "") === "/scanner"
+  ) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#F5F5F4] text-sm text-[#777777]">
+            Loading scanner...
+          </div>
+        }
+      >
+        <ScannerPage />
+      </Suspense>
+    );
+  }
+  return createElement(AuthenticatedApp, props);
 }

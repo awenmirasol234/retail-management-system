@@ -119,6 +119,16 @@ export function createScannerRelay(options) {
       return { connected: true };
     },
 
+    disconnectScanner(sessionId, token) {
+      const session = getSession(sessionId);
+      requireScanner(session, token);
+      session.scannerTokenHash = null;
+      session.pairingCodeHash = null;
+      session.pairingExpiresAt = now();
+      session.lastSeenAt = null;
+      return { disconnected: true };
+    },
+
     submitScan(sessionId, token, barcode) {
       const session = getSession(sessionId);
       requireScanner(session, token);

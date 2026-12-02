@@ -58,6 +58,9 @@ docker compose ps
 ```
 
 Both containers must report `healthy` status. Open `http://localhost:8080` in a browser.
+For wireless phone barcode scanning, serve the frontend over HTTPS on the LAN
+address and use that address on the phone. Mobile browsers require a secure
+context to grant camera access; the default HTTP port is not sufficient.
 
 ---
 

@@ -49,6 +49,11 @@ export function createScannerRouter(relay) {
     response.json({ data: relay.heartbeat(sessionId, requireScannerToken(request)) });
   });
 
+  router.delete("/sessions/:sessionId/connection", function disconnectScanner(request, response) {
+    const sessionId = requireRouteParam(request.params, "sessionId");
+    response.json({ data: relay.disconnectScanner(sessionId, requireScannerToken(request)) });
+  });
+
   router.post("/sessions/:sessionId/scans", function submitScan(request, response) {
     const sessionId = requireRouteParam(request.params, "sessionId");
     const body = requireObjectBody(request.body);

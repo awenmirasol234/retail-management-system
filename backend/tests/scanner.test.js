@@ -72,4 +72,18 @@ describe("scanner relay", function () {
       relay.pair(session.pairing_code);
     }).toThrow("invalid or expired");
   });
+
+  it("lets the paired phone disconnect and prevents further scans", function () {
+    const relay = createScannerRelay();
+    const session = relay.createSession("cashier-1");
+    const paired = relay.pair(session.pairing_code);
+
+    expect(relay.disconnectScanner(session.session_id, paired.scanner_token)).toEqual({
+      disconnected: true
+    });
+    expect(relay.getStatus(session.session_id, "cashier-1").status).toBe("expired");
+    expect(function sendAfterDisconnect() {
+      relay.submitScan(session.session_id, paired.scanner_token, "480111");
+    }).toThrow("Scanner authentication required");
+  });
 });
