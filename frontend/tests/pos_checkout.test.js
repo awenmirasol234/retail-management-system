@@ -171,6 +171,12 @@ describe("PosCheckoutModal two-column redesign", function () {
 
     const cashInput = container.querySelector('input[placeholder="0.00"]');
     expect(cashInput).not.toBeNull();
+    expect(document.activeElement).not.toBe(cashInput);
+
+    await act(async function () {
+      cashInput.focus();
+    });
+    expect(document.activeElement).toBe(cashInput);
 
     // Enter short amount
     await act(async function () {
@@ -255,6 +261,8 @@ describe("PosCheckoutModal two-column redesign", function () {
     expect(confirmBtn.disabled).toBe(true);
 
     const combobox = container.querySelector('input[role="combobox"]');
+    expect(document.activeElement).not.toBe(combobox);
+
     await act(async function () {
       combobox.focus();
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;

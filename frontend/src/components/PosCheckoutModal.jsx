@@ -25,7 +25,6 @@ export function PosCheckoutModal(props) {
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [customerError, setCustomerError] = useState("");
 
-  const cashReceivedRef = useRef(null);
   const customerInputRef = useRef(null);
   const newCustomerNameRef = useRef(null);
   const confirmButtonRef = useRef(null);
@@ -70,7 +69,7 @@ export function PosCheckoutModal(props) {
   );
 
   useEffect(
-    function focusOnMethodChange() {
+    function resetOnMethodChange() {
       if (!props.open) {
         return;
       }
@@ -81,19 +80,6 @@ export function PosCheckoutModal(props) {
       setIsCreatingCustomer(false);
       setCustomerError("");
       setDropdownOpen(false);
-
-      if (props.paymentMethod === "CASH") {
-        if (cashReceivedRef.current) {
-          cashReceivedRef.current.focus();
-          if (typeof cashReceivedRef.current.select === "function") {
-            cashReceivedRef.current.select();
-          }
-        }
-      } else if (!props.customerId || props.customerId.trim().length === 0) {
-        if (customerInputRef.current) {
-          customerInputRef.current.focus();
-        }
-      }
     },
     [props.open, props.paymentMethod, props.customerId]
   );
@@ -492,11 +478,6 @@ export function PosCheckoutModal(props) {
 
     const cashInputId = formId + "-cash-received";
 
-    let comboAutofocus = undefined;
-    if (!hasCustomerSelected) {
-      comboAutofocus = "";
-    }
-
     paymentBody = (
       <div className="flex flex-1 flex-col justify-between gap-3.5">
         <div className="space-y-3.5">
@@ -510,10 +491,8 @@ export function PosCheckoutModal(props) {
               </span>
               <input
                 id={cashInputId}
-                ref={cashReceivedRef}
                 type="text"
                 inputMode="decimal"
-                data-autofocus=""
                 aria-invalid={cashEvaluation.status === "invalid"}
                 value={props.amountPaid}
                 onChange={function onAmountChange(event) {
@@ -711,11 +690,6 @@ export function PosCheckoutModal(props) {
       newOptionLabel = '+ New Customer "' + customerQuery.trim() + '"';
     }
 
-    let comboAutofocus = undefined;
-    if (!hasCustomerSelected) {
-      comboAutofocus = "";
-    }
-
     paymentBody = (
       <div className="flex flex-1 flex-col justify-between gap-3.5">
         <div ref={comboboxContainerRef} className="relative">
@@ -729,7 +703,6 @@ export function PosCheckoutModal(props) {
               ref={customerInputRef}
               type="text"
               role="combobox"
-              data-autofocus={comboAutofocus}
               aria-expanded={dropdownOpen}
               aria-controls={listboxId}
               aria-activedescendant={activeDescendant}
