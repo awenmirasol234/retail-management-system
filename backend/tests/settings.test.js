@@ -23,6 +23,10 @@ describe("Store Settings Module", function () {
       expect(function () {
         validateStoreSettings("invalid");
       }).toThrow("Settings data is required");
+
+      expect(function () {
+        validateStoreSettings([]);
+      }).toThrow("Settings data is required");
     });
 
     it("rejects empty store name", function () {
@@ -122,6 +126,7 @@ describe("Store Settings Module", function () {
     let server = null;
     let baseUrl = "";
     let tempDbFile = "";
+    let activeDatabase = null;
 
     beforeEach(async function () {
       tempDbFile = path.join(os.tmpdir(), "storeflow-test-" + Date.now() + ".db");
@@ -131,6 +136,7 @@ describe("Store Settings Module", function () {
         operationMode: "multi_user",
         features: { cashDrawer: true }
       });
+      activeDatabase = appRoot.database;
 
       await new Promise(function (resolve) {
         server = appRoot.app.listen(0, function () {
@@ -147,12 +153,12 @@ describe("Store Settings Module", function () {
           server.close(resolve);
         });
       }
+      if (activeDatabase) {
+        activeDatabase.close();
+        activeDatabase = null;
+      }
       if (tempDbFile && fs.existsSync(tempDbFile)) {
-        try {
-          fs.unlinkSync(tempDbFile);
-        } catch (error) {
-          // ignore cleanup error
-        }
+        fs.rmSync(tempDbFile, { force: true });
       }
     });
 

@@ -563,6 +563,12 @@ describe("Express REST API routes", function () {
     const importedPath = path.join(uploadsDir, "products", path.basename(validImported.image_url));
     expect(await sharp(importedPath).metadata()).toMatchObject({ format: "webp", width: 800, height: 400 });
     expect(brokenImported.image_url).toBe("https://example.com/fail-404.png");
+    expect(importPayload.data.image_warnings).toEqual([
+      {
+        product_id: brokenImported.product_id,
+        message: "Product image could not be downloaded"
+      }
+    ]);
   });
 
   it("streams NDJSON progress and completion events when Accept is application/x-ndjson", async function () {

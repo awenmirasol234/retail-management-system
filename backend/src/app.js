@@ -126,6 +126,11 @@ import { createScannerRouter } from "./scanner/routes.js";
 
 function createErrorHandler() {
   return function handleError(error, request, response, next) {
+    if (response.headersSent) {
+      next(error);
+      return;
+    }
+
     if (error instanceof DomainError) {
       response.status(error.statusCode).json({
         error: {
@@ -325,7 +330,10 @@ export function createApp(options) {
 
   const authMiddleware = createAuthMiddleware(authUseCases);
   const scannerRelay = createScannerRelay();
-  const enforceAuth = Boolean(config.enforceAuth || process.env.ENFORCE_AUTH === "true");
+  let enforceAuth = process.env.ENFORCE_AUTH === "true";
+  if (config.enforceAuth !== undefined) {
+    enforceAuth = Boolean(config.enforceAuth);
+  }
 
   const app = express();
   app.use(createSecurityHeadersMiddleware());

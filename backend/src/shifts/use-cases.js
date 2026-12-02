@@ -7,7 +7,13 @@ import {
   SHIFT_STATUSES,
   validateActualCash
 } from "./domain.js";
-import { normalizeOptionalText, requireNonEmptyText } from "../shared/validation.js";
+import {
+  normalizeOptionalEnum,
+  normalizeOptionalText,
+  parseNonNegativeOffset,
+  parsePositiveLimit,
+  requireNonEmptyText
+} from "../shared/validation.js";
 import { runInUnitOfWork } from "../shared/ports.js";
 
 function buildShiftSummary(shift, totals) {
@@ -209,7 +215,17 @@ export function createGetShiftUseCase(dependencies) {
 
 export function createListShiftsUseCase(dependencies) {
   return async function listShifts(input) {
-    const filters = input || {};
+    const safeInput = input || {};
+    const filters = {
+      user_id: normalizeOptionalText(safeInput.user_id, "user_id"),
+      status: normalizeOptionalEnum(
+        safeInput.status,
+        new Set(Object.values(SHIFT_STATUSES)),
+        "status"
+      ),
+      limit: parsePositiveLimit(safeInput.limit, undefined, "limit"),
+      offset: parseNonNegativeOffset(safeInput.offset, undefined, "offset")
+    };
     return dependencies.shiftRepository.list(filters);
   };
 }

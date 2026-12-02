@@ -46,7 +46,7 @@ export const DEFAULT_STORE_SETTINGS = {
 };
 
 export function validateStoreSettings(input) {
-  if (!input || typeof input !== "object") {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new ValidationError("Settings data is required");
   }
 
@@ -109,7 +109,7 @@ export function validateStoreSettings(input) {
       let parsedUrl = null;
       try {
         parsedUrl = new URL(trimmedUrl);
-      } catch (error) {
+      } catch {
         throw new ValidationError("Cloud sync URL must be a valid http or https URL");
       }
       if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {

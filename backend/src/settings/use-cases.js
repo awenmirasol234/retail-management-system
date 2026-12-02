@@ -1,4 +1,4 @@
-import { validateStoreSettings } from "./domain.js";
+import { CloudSyncFailedError, validateStoreSettings } from "./domain.js";
 import { ValidationError } from "../shared/errors.js";
 
 export function createGetSettingsUseCase(dependencies) {
@@ -133,7 +133,7 @@ export function createSyncDatabaseToCloudUseCase(dependencies) {
       };
     } catch (error) {
       let errorMessage = "Cloud sync failed";
-      if (error && error.message) {
+      if (error instanceof CloudSyncFailedError && error.message) {
         errorMessage = String(error.message).slice(0, 200);
       }
       const updatedFailure = Object.assign({}, current, {
@@ -143,7 +143,10 @@ export function createSyncDatabaseToCloudUseCase(dependencies) {
         updated_at: nowIso
       });
       await settingsRepository.saveSettings(updatedFailure);
-      throw error;
+      if (error instanceof CloudSyncFailedError) {
+        throw error;
+      }
+      throw new CloudSyncFailedError();
     } finally {
       if (typeof backup.cleanup === "function") {
         backup.cleanup();

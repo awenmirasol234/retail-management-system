@@ -285,7 +285,9 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
     }
 
     const changeInt = saleData.cashPaid - subtotalInt;
-    const saleTimestamp = new Date(Date.now() - (saleData.hoursAgo * 60 * 60 * 1000)).toISOString();
+    const saleTimestamp = new Date(
+      clock.nowMilliseconds() - saleData.hoursAgo * 60 * 60 * 1000
+    ).toISOString();
 
     insertSaleStmt.run(
       saleId,

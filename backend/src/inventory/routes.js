@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import multer from "multer";
 import sharp from "sharp";
-import { ValidationError } from "../shared/errors.js";
+import { DomainError, ValidationError } from "../shared/errors.js";
 import { requireFeature } from "../shared/features.js";
 import { requireNonEmptyText, requireObjectBody, requireRouteParam } from "../shared/validation.js";
 
@@ -65,7 +65,7 @@ async function validateExternalImageUrl(url, dnsLookup) {
   let parsedUrl;
   try {
     parsedUrl = new URL(trimmed);
-  } catch (error) {
+  } catch {
     throw new ValidationError("Invalid image URL provided");
   }
 
@@ -150,6 +150,16 @@ async function readResponseBody(response) {
     return Buffer.concat(chunks, totalLength);
   }
 
+  const contentLength = response.headers.get("content-length");
+  if (contentLength !== null) {
+    const contentLengthNumber = Number(contentLength);
+    if (
+      Number.isInteger(contentLengthNumber) &&
+      contentLengthNumber > MAX_IMAGE_SIZE_BYTES
+    ) {
+      throw new ValidationError("Downloaded image exceeds the maximum 2MB size limit");
+    }
+  }
   const arrayBuffer = await response.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
   if (buffer.length > MAX_IMAGE_SIZE_BYTES) {
@@ -183,11 +193,11 @@ async function downloadProductImageFromUrl(options) {
           "User-Agent": "DuaneStore-POS/1.0"
         }
       });
-    } catch (err) {
-      if (err.name === "AbortError") {
+    } catch (error) {
+      if (error.name === "AbortError") {
         throw new ValidationError("Image download timed out. Please check the URL.");
       }
-      throw new ValidationError("Could not download image from the provided URL: " + err.message);
+      throw new ValidationError("Could not download image from the provided URL");
     } finally {
       clearTimeout(timeoutId);
     }
@@ -202,7 +212,7 @@ async function downloadProductImageFromUrl(options) {
       }
       try {
         currentUrl = new URL(location, currentUrl).toString();
-      } catch (error) {
+      } catch {
         throw new ValidationError("Image URL redirect target is invalid");
       }
       continue;
@@ -397,8 +407,14 @@ export function createInventoryRouter(dependencies) {
             try {
               const updated = await saveRemoteProductImage(product.product_id, product.image_url);
               product.image_url = updated.image_url;
-            } catch (error) {
-              // Best-effort image fetch during bulk import; leave product imported if URL fails.
+            } catch {
+              if (!Array.isArray(result.image_warnings)) {
+                result.image_warnings = [];
+              }
+              result.image_warnings.push({
+                product_id: product.product_id,
+                message: "Product image could not be downloaded"
+              });
             }
             if (wantsStream && imageProducts.length > 0) {
               const imgPercent = 95 + Math.round(((i + 1) / imageProducts.length) * 4);
@@ -430,7 +446,7 @@ export function createInventoryRouter(dependencies) {
       } catch (error) {
         if (wantsStream) {
           let message = "Import failed";
-          if (error && error.message) {
+          if (error instanceof DomainError) {
             message = error.message;
           }
           writeStreamEvent({
@@ -466,7 +482,7 @@ export function createInventoryRouter(dependencies) {
 
   router.post("/products", async function createProduct(request, response) {
     const body = requireObjectBody(request.body);
-    let createdBy = body.created_by;
+    let createdBy = body.created_by || "system";
     if (request.user && request.user.username) {
       createdBy = request.user.username;
     }
@@ -522,10 +538,10 @@ export function createInventoryRouter(dependencies) {
     "/products/:productId/options",
     featureMiddleware("sellingOptions"),
     async function listSellingOptions(request, response) {
-    const options = await dependencies.useCases.listSellingOptions({
-      product_id: requireRouteParam(request.params, "productId")
-    });
-    response.json({ data: options });
+      const options = await dependencies.useCases.listSellingOptions({
+        product_id: requireRouteParam(request.params, "productId")
+      });
+      response.json({ data: options });
     }
   );
 
@@ -533,11 +549,11 @@ export function createInventoryRouter(dependencies) {
     "/products/:productId/options",
     featureMiddleware("sellingOptions"),
     async function createOption(request, response) {
-    const payload = Object.assign({}, requireObjectBody(request.body), {
-      product_id: requireRouteParam(request.params, "productId")
-    });
-    const saved = await dependencies.useCases.saveSellingOption(payload);
-    response.status(201).json({ data: saved });
+      const payload = Object.assign({}, requireObjectBody(request.body), {
+        product_id: requireRouteParam(request.params, "productId")
+      });
+      const saved = await dependencies.useCases.saveSellingOption(payload);
+      response.status(201).json({ data: saved });
     }
   );
 
@@ -563,7 +579,7 @@ export function createInventoryRouter(dependencies) {
 
   router.post("/inventory/stock-in", async function stockIn(request, response) {
     const body = requireObjectBody(request.body);
-    let createdBy = body.created_by;
+    let createdBy = body.created_by || "system";
     if (request.user && request.user.username) {
       createdBy = request.user.username;
     }
@@ -575,7 +591,7 @@ export function createInventoryRouter(dependencies) {
 
   router.post("/inventory/adjust", async function adjustStock(request, response) {
     const body = requireObjectBody(request.body);
-    let createdBy = body.created_by;
+    let createdBy = body.created_by || "system";
     if (request.user && request.user.username) {
       createdBy = request.user.username;
     }
@@ -589,8 +605,8 @@ export function createInventoryRouter(dependencies) {
     "/categories",
     featureMiddleware("catalogExtras"),
     async function listCategories(request, response) {
-    const categories = await dependencies.useCases.listCategories();
-    response.json({ data: categories });
+      const categories = await dependencies.useCases.listCategories();
+      response.json({ data: categories });
     }
   );
 
@@ -598,8 +614,8 @@ export function createInventoryRouter(dependencies) {
     "/categories",
     featureMiddleware("catalogExtras"),
     async function createCategory(request, response) {
-    const category = await dependencies.useCases.createCategory(requireObjectBody(request.body));
-    response.status(201).json({ data: category });
+      const category = await dependencies.useCases.createCategory(requireObjectBody(request.body));
+      response.status(201).json({ data: category });
     }
   );
 
@@ -607,8 +623,8 @@ export function createInventoryRouter(dependencies) {
     "/suppliers",
     featureMiddleware("catalogExtras"),
     async function listSuppliers(request, response) {
-    const suppliers = await dependencies.useCases.listSuppliers();
-    response.json({ data: suppliers });
+      const suppliers = await dependencies.useCases.listSuppliers();
+      response.json({ data: suppliers });
     }
   );
 
@@ -616,8 +632,8 @@ export function createInventoryRouter(dependencies) {
     "/suppliers",
     featureMiddleware("catalogExtras"),
     async function createSupplier(request, response) {
-    const supplier = await dependencies.useCases.createSupplier(requireObjectBody(request.body));
-    response.status(201).json({ data: supplier });
+      const supplier = await dependencies.useCases.createSupplier(requireObjectBody(request.body));
+      response.status(201).json({ data: supplier });
     }
   );
 

@@ -117,6 +117,7 @@ export function createCloudSyncScheduler(dependencies) {
   const settingsRepository = dependencies.settingsRepository;
   const syncDatabaseToCloud = dependencies.syncDatabaseToCloud;
   const clock = dependencies.clock;
+  const onError = dependencies.onError;
 
   let pollIntervalMs = Number(dependencies.pollIntervalMs);
   if (!Number.isInteger(pollIntervalMs) || pollIntervalMs <= 0) {
@@ -140,6 +141,11 @@ export function createCloudSyncScheduler(dependencies) {
       await syncDatabaseToCloud();
       return true;
     } catch (error) {
+      if (typeof onError === "function") {
+        onError(error);
+      } else {
+        console.error("Scheduled cloud sync failed");
+      }
       return false;
     } finally {
       running = false;

@@ -46,7 +46,7 @@ describe("scanner relay routes", function () {
       const response = await fetch(baseUrl + path, {
         method: method,
         headers: headers,
-        body: body === undefined ? undefined : JSON.stringify(body)
+        body: JSON.stringify(body)
       });
       return { status: response.status, body: await response.json() };
     }

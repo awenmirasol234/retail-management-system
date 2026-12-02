@@ -69,32 +69,32 @@ async function assertSupplierAvailable(dependencies, supplierId) {
 export function createCreateProductUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
-    const now = dependencies.clock.nowIso();
-    const barcode = normalizeOptionalText(safeInput.barcode, "barcode");
-    const categoryId = normalizeOptionalText(safeInput.category_id, "category_id");
-    await assertBarcodeAvailable(dependencies, barcode, null, null);
-    await assertCategoryAvailable(dependencies, categoryId);
+    return runInUnitOfWork(dependencies.unitOfWork, async function saveNewProduct() {
+      const now = dependencies.clock.nowIso();
+      const barcode = normalizeOptionalText(safeInput.barcode, "barcode");
+      const categoryId = normalizeOptionalText(safeInput.category_id, "category_id");
+      await assertBarcodeAvailable(dependencies, barcode, null, null);
+      await assertCategoryAvailable(dependencies, categoryId);
 
-    const product = createProductEntity({
-      product_id: dependencies.idGenerator.nextId(),
-      category_id: categoryId,
-      product_name: safeInput.product_name,
-      barcode: barcode,
-      description: safeInput.description,
-      image_url: safeInput.image_url,
-      base_unit: safeInput.base_unit,
-      current_stock: safeInput.current_stock,
-      cost_price: safeInput.cost_price,
-      selling_price: safeInput.selling_price,
-      reorder_level: safeInput.reorder_level,
-      allow_custom_amount: safeInput.allow_custom_amount,
-      is_active: safeInput.is_active,
-      deleted_at: null,
-      created_at: now,
-      updated_at: now
-    });
+      const product = createProductEntity({
+        product_id: dependencies.idGenerator.nextId(),
+        category_id: categoryId,
+        product_name: safeInput.product_name,
+        barcode: barcode,
+        description: safeInput.description,
+        image_url: safeInput.image_url,
+        base_unit: safeInput.base_unit,
+        current_stock: safeInput.current_stock,
+        cost_price: safeInput.cost_price,
+        selling_price: safeInput.selling_price,
+        reorder_level: safeInput.reorder_level,
+        allow_custom_amount: safeInput.allow_custom_amount,
+        is_active: safeInput.is_active,
+        deleted_at: null,
+        created_at: now,
+        updated_at: now
+      });
 
-    const saveProduct = async function saveProduct() {
       await dependencies.productRepository.save(product);
 
       if (product.current_stock > 0) {
@@ -115,9 +115,7 @@ export function createCreateProductUseCase(dependencies) {
       }
 
       return product;
-    };
-
-    return runInUnitOfWork(dependencies.unitOfWork, saveProduct);
+    });
   };
 }
 
@@ -138,44 +136,46 @@ function pickField(incomingValue, fallbackValue) {
 export function createUpdateProductUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
-    const productId = requireNonEmptyText(safeInput.product_id, "product_id");
-    const existing = await dependencies.productRepository.findById(productId);
-    if (!existing || existing.deleted_at !== null) {
-      throw new NotFoundError("Product not found: " + productId);
-    }
+    return runInUnitOfWork(dependencies.unitOfWork, async function updateProduct() {
+      const productId = requireNonEmptyText(safeInput.product_id, "product_id");
+      const existing = await dependencies.productRepository.findById(productId);
+      if (!existing || existing.deleted_at !== null) {
+        throw new NotFoundError("Product not found: " + productId);
+      }
 
-    const nextBarcode = normalizeOptionalText(
-      pickField(safeInput.barcode, existing.barcode),
-      "barcode"
-    );
-    const categoryId = normalizeOptionalText(
-      pickField(safeInput.category_id, existing.category_id),
-      "category_id"
-    );
-    await assertCategoryAvailable(dependencies, categoryId);
-    await assertBarcodeAvailable(dependencies, nextBarcode, existing.product_id, null);
+      const nextBarcode = normalizeOptionalText(
+        pickField(safeInput.barcode, existing.barcode),
+        "barcode"
+      );
+      const categoryId = normalizeOptionalText(
+        pickField(safeInput.category_id, existing.category_id),
+        "category_id"
+      );
+      await assertCategoryAvailable(dependencies, categoryId);
+      await assertBarcodeAvailable(dependencies, nextBarcode, existing.product_id, null);
 
-    const updated = createProductEntity({
-      product_id: existing.product_id,
-      category_id: categoryId,
-      product_name: pickField(safeInput.product_name, existing.product_name),
-      barcode: nextBarcode,
-      description: pickField(safeInput.description, existing.description),
-      image_url: pickField(safeInput.image_url, existing.image_url),
-      base_unit: pickField(safeInput.base_unit, existing.base_unit),
-      current_stock: existing.current_stock,
-      cost_price: pickField(safeInput.cost_price, existing.cost_price),
-      selling_price: pickField(safeInput.selling_price, existing.selling_price),
-      reorder_level: pickField(safeInput.reorder_level, existing.reorder_level),
-      allow_custom_amount: pickField(safeInput.allow_custom_amount, existing.allow_custom_amount),
-      is_active: pickField(safeInput.is_active, existing.is_active),
-      deleted_at: null,
-      created_at: existing.created_at,
-      updated_at: dependencies.clock.nowIso()
+      const updated = createProductEntity({
+        product_id: existing.product_id,
+        category_id: categoryId,
+        product_name: pickField(safeInput.product_name, existing.product_name),
+        barcode: nextBarcode,
+        description: pickField(safeInput.description, existing.description),
+        image_url: pickField(safeInput.image_url, existing.image_url),
+        base_unit: pickField(safeInput.base_unit, existing.base_unit),
+        current_stock: existing.current_stock,
+        cost_price: pickField(safeInput.cost_price, existing.cost_price),
+        selling_price: pickField(safeInput.selling_price, existing.selling_price),
+        reorder_level: pickField(safeInput.reorder_level, existing.reorder_level),
+        allow_custom_amount: pickField(safeInput.allow_custom_amount, existing.allow_custom_amount),
+        is_active: pickField(safeInput.is_active, existing.is_active),
+        deleted_at: null,
+        created_at: existing.created_at,
+        updated_at: dependencies.clock.nowIso()
+      });
+
+      await dependencies.productRepository.save(updated);
+      return updated;
     });
-
-    await dependencies.productRepository.save(updated);
-    return updated;
   };
 }
 
@@ -203,44 +203,46 @@ export function createDeleteProductUseCase(dependencies) {
 export function createSaveSellingOptionUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
-    const product = await dependencies.productRepository.findById(safeInput.product_id);
-    if (!product || product.deleted_at !== null) {
-      throw new NotFoundError("Product not found: " + safeInput.product_id);
-    }
-
-    const now = dependencies.clock.nowIso();
-    let optionId = safeInput.option_id;
-    let createdAt = now;
-    if (optionId) {
-      const existing = await dependencies.sellingOptionRepository.findById(optionId);
-      if (!existing) {
-        throw new NotFoundError("Selling option not found: " + optionId);
+    return runInUnitOfWork(dependencies.unitOfWork, async function saveSellingOption() {
+      const product = await dependencies.productRepository.findById(safeInput.product_id);
+      if (!product || product.deleted_at !== null) {
+        throw new NotFoundError("Product not found: " + safeInput.product_id);
       }
-      if (existing.product_id !== product.product_id) {
-        throw new ValidationError("Selling option does not belong to product");
+
+      const now = dependencies.clock.nowIso();
+      let optionId = safeInput.option_id;
+      let createdAt = now;
+      if (optionId) {
+        const existing = await dependencies.sellingOptionRepository.findById(optionId);
+        if (!existing) {
+          throw new NotFoundError("Selling option not found: " + optionId);
+        }
+        if (existing.product_id !== product.product_id) {
+          throw new ValidationError("Selling option does not belong to product");
+        }
+        createdAt = existing.created_at;
+      } else {
+        optionId = dependencies.idGenerator.nextId();
       }
-      createdAt = existing.created_at;
-    } else {
-      optionId = dependencies.idGenerator.nextId();
-    }
 
-    const barcode = normalizeOptionalText(safeInput.barcode, "barcode");
-    await assertBarcodeAvailable(dependencies, barcode, null, optionId);
+      const barcode = normalizeOptionalText(safeInput.barcode, "barcode");
+      await assertBarcodeAvailable(dependencies, barcode, null, optionId);
 
-    const option = createSellingOptionEntity({
-      option_id: optionId,
-      product_id: product.product_id,
-      option_name: safeInput.option_name,
-      barcode: barcode,
-      quantity: safeInput.quantity,
-      price: safeInput.price,
-      is_active: safeInput.is_active,
-      created_at: createdAt,
-      updated_at: now
+      const option = createSellingOptionEntity({
+        option_id: optionId,
+        product_id: product.product_id,
+        option_name: safeInput.option_name,
+        barcode: barcode,
+        quantity: safeInput.quantity,
+        price: safeInput.price,
+        is_active: safeInput.is_active,
+        created_at: createdAt,
+        updated_at: now
+      });
+
+      await dependencies.sellingOptionRepository.save(option);
+      return option;
     });
-
-    await dependencies.sellingOptionRepository.save(option);
-    return option;
   };
 }
 
