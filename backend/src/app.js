@@ -121,6 +121,15 @@ import {
   createHttpCloudSyncUploader
 } from "./settings/cloud-sync.js";
 import { createSettingsRouter } from "./settings/routes.js";
+import { createSqliteExpenseRepository } from "./expenses/sqlite-repo.js";
+import {
+  createCreateExpenseUseCase,
+  createDeleteExpenseUseCase,
+  createGetExpenseUseCase,
+  createListExpensesUseCase,
+  createUpdateExpenseUseCase
+} from "./expenses/use-cases.js";
+import { createExpensesRouter } from "./expenses/routes.js";
 
 function createErrorHandler() {
   return function handleError(error, request, response, next) {
@@ -197,6 +206,7 @@ export function createApp(options) {
   const shiftRepository = createSqliteShiftRepository(database);
   const cashMovementRepository = createSqliteCashMovementRepository(database);
   const settingsRepository = createSqliteSettingsRepository(database, clock);
+  const expenseRepository = createSqliteExpenseRepository(database);
   const databaseBackupService = createSqliteBackupService({
     database: database,
     databasePath: config.databasePath,
@@ -226,6 +236,7 @@ export function createApp(options) {
     shiftRepository: shiftRepository,
     cashMovementRepository: cashMovementRepository,
     settingsRepository: settingsRepository,
+    expenseRepository: expenseRepository,
     databaseBackupService: databaseBackupService,
     rateLimiter: rateLimiter,
     features: features
@@ -317,6 +328,14 @@ export function createApp(options) {
     syncDatabaseToCloud: syncDatabaseToCloudUseCase
   };
 
+  const expensesUseCases = {
+    createExpense: createCreateExpenseUseCase(sharedDeps),
+    updateExpense: createUpdateExpenseUseCase(sharedDeps),
+    deleteExpense: createDeleteExpenseUseCase(sharedDeps),
+    getExpense: createGetExpenseUseCase(sharedDeps),
+    listExpenses: createListExpensesUseCase(sharedDeps)
+  };
+
   const cloudSyncScheduler = createCloudSyncScheduler({
     settingsRepository: settingsRepository,
     syncDatabaseToCloud: syncDatabaseToCloudUseCase,
@@ -388,6 +407,7 @@ export function createApp(options) {
     app.use("/api/suppliers", requireAuthOrOwnerForWrite);
     app.use("/api/units", authMiddleware.requireAuth);
     app.use("/api/shifts", authMiddleware.requireAuth);
+    app.use("/api/expenses", requireAuthOrOwnerForWrite);
     app.use("/api/settings/backup", authMiddleware.requireRole([ROLES.OWNER]));
     app.use("/api/settings", requireAuthOrOwnerForWrite);
   }
@@ -438,6 +458,13 @@ export function createApp(options) {
     })
   );
 
+  app.use(
+    "/api",
+    createExpensesRouter({
+      useCases: expensesUseCases
+    })
+  );
+
   app.use(function handleNotFound(request, response) {
     response.status(404).json({
       error: {
@@ -467,7 +494,8 @@ export function createApp(options) {
       sessionRepository: sessionRepository,
       shiftRepository: shiftRepository,
       cashMovementRepository: cashMovementRepository,
-      settingsRepository: settingsRepository
+      settingsRepository: settingsRepository,
+      expenseRepository: expenseRepository
     },
     useCases: {
       inventory: inventoryUseCases,
@@ -477,6 +505,7 @@ export function createApp(options) {
       auth: authUseCases,
       shifts: shiftsUseCases,
       settings: settingsUseCases,
+      expenses: expensesUseCases,
       features: features,
       cloudSyncScheduler: cloudSyncScheduler
     }

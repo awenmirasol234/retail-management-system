@@ -290,6 +290,24 @@ CREATE TABLE IF NOT EXISTS cash_movements (
 CREATE INDEX IF NOT EXISTS idx_cash_movements_shift_id
   ON cash_movements(shift_id);
 
+-- Expenses
+CREATE TABLE IF NOT EXISTS expenses (
+  expense_id TEXT PRIMARY KEY,
+  amount_int INTEGER NOT NULL,
+  category TEXT NOT NULL,
+  description TEXT NOT NULL,
+  expense_date TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_expenses_date
+  ON expenses(expense_date);
+
+CREATE INDEX IF NOT EXISTS idx_expenses_category
+  ON expenses(category);
+
 -- Store Settings
 CREATE TABLE IF NOT EXISTS store_settings (
   id TEXT PRIMARY KEY DEFAULT 'default',
