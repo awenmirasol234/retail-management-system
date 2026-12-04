@@ -29,7 +29,7 @@ export const NAV_ITEMS = [
     key: "customers",
     label: "Customers",
     shortLabel: "Utang",
-    pageTitle: "Customer Credit",
+    pageTitle: "Customer Credit & Utang",
     icon: Users,
     capability: "customer_credit"
   },

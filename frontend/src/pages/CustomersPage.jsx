@@ -449,7 +449,7 @@ export function CustomersPage(props) {
 
   return (
     <PageLayout scroll={true}>
-      <PageHeader title="Customer Credit" stackOnMobile={true}>
+      <PageHeader title="Customer Credit & Utang" stackOnMobile={true}>
         <Button variant="primary" onClick={handleOpenCreateCustomer}>
           <Plus className="mr-1.5 h-4 w-4" />
           New Customer
