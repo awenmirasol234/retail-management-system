@@ -1,4 +1,13 @@
-import { BarChart3, LayoutDashboard, Package, Receipt, Settings, ShoppingBag, Users } from "lucide-react";
+import {
+  BarChart3,
+  LayoutDashboard,
+  Package,
+  Receipt,
+  Settings,
+  ShoppingBag,
+  Users,
+  WalletCards
+} from "lucide-react";
 
 export const NAV_ITEMS = [
   {
@@ -30,6 +39,14 @@ export const NAV_ITEMS = [
     shortLabel: "History",
     pageTitle: "Transactions",
     icon: Receipt
+  },
+  {
+    key: "expenses",
+    label: "Expenses",
+    shortLabel: "Expenses",
+    pageTitle: "Expenses",
+    icon: WalletCards,
+    roles: ["OWNER"]
   },
   {
     key: "reports",

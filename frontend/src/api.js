@@ -474,6 +474,41 @@ export const api = {
     }
     return request("GET", "/api/shifts" + buildQuery(params));
   },
+  listExpenseCategories() {
+    return request("GET", "/api/expenses/categories");
+  },
+  listExpenses(filters) {
+    const params = new URLSearchParams();
+    const safeFilters = filters || {};
+    if (safeFilters.category) {
+      params.set("category", safeFilters.category);
+    }
+    if (safeFilters.created_by) {
+      params.set("created_by", safeFilters.created_by);
+    }
+    if (safeFilters.from_date) {
+      params.set("from_date", safeFilters.from_date);
+    }
+    if (safeFilters.to_date) {
+      params.set("to_date", safeFilters.to_date);
+    }
+    if (safeFilters.limit) {
+      params.set("limit", String(safeFilters.limit));
+    }
+    if (safeFilters.offset) {
+      params.set("offset", String(safeFilters.offset));
+    }
+    return request("GET", "/api/expenses" + buildQuery(params));
+  },
+  createExpense(data) {
+    return request("POST", "/api/expenses", data);
+  },
+  updateExpense(expenseId, data) {
+    return request("PATCH", "/api/expenses/" + encodeURIComponent(expenseId), data);
+  },
+  deleteExpense(expenseId) {
+    return request("DELETE", "/api/expenses/" + encodeURIComponent(expenseId));
+  },
   getSettings() {
     return request("GET", "/api/settings");
   },

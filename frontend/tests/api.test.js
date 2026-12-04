@@ -189,6 +189,35 @@ describe("api client", function () {
     expect(fetchMock.mock.calls[5][0]).toBe("/api/shifts?user_id=u1&status=OPEN");
   });
 
+  it("calls expense endpoints and builds expense filters", async function () {
+    const fetchMock = stubFetchSuccess([]);
+
+    await api.listExpenseCategories();
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/expenses/categories");
+
+    await api.listExpenses({
+      category: "MEALS",
+      from_date: "2026-12-01",
+      to_date: "2026-12-04",
+      limit: 100
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "/api/expenses?category=MEALS&from_date=2026-12-01&to_date=2026-12-04&limit=100"
+    );
+
+    await api.createExpense({ amount: 20, category: "MEALS" });
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/expenses");
+    expect(fetchMock.mock.calls[2][1].method).toBe("POST");
+
+    await api.updateExpense("expense 1", { amount: 25 });
+    expect(fetchMock.mock.calls[3][0]).toBe("/api/expenses/expense%201");
+    expect(fetchMock.mock.calls[3][1].method).toBe("PATCH");
+
+    await api.deleteExpense("expense 1");
+    expect(fetchMock.mock.calls[4][0]).toBe("/api/expenses/expense%201");
+    expect(fetchMock.mock.calls[4][1].method).toBe("DELETE");
+  });
+
   it("automatically clears stored auth token when receiving 401 Unauthorized", async function () {
     setAuthToken("stale_token_999");
     expect(getAuthToken()).toBe("stale_token_999");

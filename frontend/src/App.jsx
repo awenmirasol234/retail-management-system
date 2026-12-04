@@ -38,6 +38,11 @@ const SettingsPage = lazy(function loadSettingsPage() {
     return { default: module.SettingsPage };
   });
 });
+const ExpensesPage = lazy(function loadExpensesPage() {
+  return import("./pages/ExpensesPage.jsx").then(function (module) {
+    return { default: module.ExpensesPage };
+  });
+});
 function reportStorageError(error) {
   if (import.meta.env.DEV && typeof console !== "undefined" && console.warn) {
     console.warn("Duane Store local storage is unavailable.", error);
@@ -374,6 +379,24 @@ function AuthenticatedApp(props) {
     }
   } else if (activePage === "transactions") {
     pageElement = <TransactionsPage onNavigate={handleNavigate} currentUser={currentUser} />;
+  } else if (activePage === "expenses") {
+    if (currentUser.role === "OWNER") {
+      pageElement = (
+        <ExpensesPage
+          currentUser={currentUser}
+          activeShift={activeShift}
+          onShiftChange={shiftChangeHandler}
+        />
+      );
+    } else {
+      pageElement = (
+        <NotFoundPage
+          onNavigate={handleNavigate}
+          currentUser={currentUser}
+          requestedPath="expenses"
+        />
+      );
+    }
   } else if (activePage === "reports") {
     if (currentUser.role === "OWNER") {
       pageElement = <ReportsPage onNavigate={handleNavigate} currentUser={currentUser} />;

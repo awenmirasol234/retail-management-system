@@ -7,6 +7,7 @@ import { DashboardPage } from "../src/pages/DashboardPage.jsx";
 import { PosPage } from "../src/pages/PosPage.jsx";
 import { ReportsPage } from "../src/pages/ReportsPage.jsx";
 import { TransactionsPage } from "../src/pages/TransactionsPage.jsx";
+import { ExpensesPage } from "../src/pages/ExpensesPage.jsx";
 
 describe("Refactored page rendering", function () {
   it("renders DashboardPage with stats cards using default text-[#171717] without color tones", function () {
@@ -97,6 +98,18 @@ describe("Refactored page rendering", function () {
     );
     expect(html).toContain("Transactions");
     expect(html).toContain('aria-busy="true"');
+  });
+
+  it("renders ExpensesPage with owner expense controls", function () {
+    const html = renderToString(
+      React.createElement(ExpensesPage, {
+        currentUser: { username: "owner", role: "OWNER" },
+        activeShift: { shift_id: "shift-1" }
+      })
+    );
+    expect(html).toContain("Expenses");
+    expect(html).toContain("Record expense");
+    expect(html).toContain("Cash paid");
   });
 
   it("uses consistent outer page padding across PageLayout pages and PosPage", function () {
