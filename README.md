@@ -137,6 +137,17 @@ frontend tests on pushes to `main` and manual runs. After tests pass, it builds
 and publishes the backend and frontend images to GitHub Container Registry.
 Server deployment is not performed by this repository's workflow.
 
+### Update Published Services
+
+From the repository root, run:
+
+```bash
+python deploy.py
+```
+
+The helper pulls the published images, then starts the services and removes
+orphaned containers.
+
 ### Operational Commands
 
 - **Check service status**: `docker compose ps`
