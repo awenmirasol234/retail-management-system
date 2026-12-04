@@ -1066,8 +1066,8 @@ export function InventoryPage(props) {
           <td className="px-5 py-3.5">
             <div className="flex items-center gap-3.5">
               <ProductThumb imageUrl={product.image_url} name={product.product_name} size="md" bg="white" noBorder={true} />
-              <div>
-                <div className="text-sm font-semibold text-[#171717]">{product.product_name}</div>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold text-[#171717]">{product.product_name}</div>
                 <div className="mt-0.5 font-mono text-xs text-[#777777]">{barcodeText}</div>
               </div>
             </div>
