@@ -297,9 +297,14 @@ CREATE TABLE IF NOT EXISTS expenses (
   category TEXT NOT NULL,
   description TEXT NOT NULL,
   expense_date TEXT NOT NULL,
+  payment_method TEXT NOT NULL DEFAULT 'OTHER',
+  shift_id TEXT,
+  cash_movement_id TEXT,
   created_by TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (shift_id) REFERENCES cashier_shifts(shift_id),
+  FOREIGN KEY (cash_movement_id) REFERENCES cash_movements(movement_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_expenses_date
@@ -307,6 +312,9 @@ CREATE INDEX IF NOT EXISTS idx_expenses_date
 
 CREATE INDEX IF NOT EXISTS idx_expenses_category
   ON expenses(category);
+
+CREATE INDEX IF NOT EXISTS idx_expenses_shift_id
+  ON expenses(shift_id);
 
 -- Store Settings
 CREATE TABLE IF NOT EXISTS store_settings (

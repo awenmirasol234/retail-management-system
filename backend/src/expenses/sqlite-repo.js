@@ -10,6 +10,9 @@ function mapExpenseRow(row) {
     category: row.category,
     description: row.description,
     expense_date: row.expense_date,
+    payment_method: row.payment_method,
+    shift_id: row.shift_id,
+    cash_movement_id: row.cash_movement_id,
     created_by: row.created_by,
     created_at: row.created_at,
     updated_at: row.updated_at
@@ -21,10 +24,10 @@ export function createSqliteExpenseRepository(database) {
   const insertStmt = database.prepare(`
     INSERT INTO expenses (
       expense_id, amount_int, category, description, expense_date,
-      created_by, created_at, updated_at
+      payment_method, shift_id, cash_movement_id, created_by, created_at, updated_at
     ) VALUES (
       @expense_id, @amount_int, @category, @description, @expense_date,
-      @created_by, @created_at, @updated_at
+      @payment_method, @shift_id, @cash_movement_id, @created_by, @created_at, @updated_at
     )
   `);
   const updateStmt = database.prepare(`
@@ -33,6 +36,9 @@ export function createSqliteExpenseRepository(database) {
         category = @category,
         description = @description,
         expense_date = @expense_date,
+        payment_method = @payment_method,
+        shift_id = @shift_id,
+        cash_movement_id = @cash_movement_id,
         updated_at = @updated_at
     WHERE expense_id = @expense_id
   `);
@@ -50,6 +56,9 @@ export function createSqliteExpenseRepository(database) {
         category: expense.category,
         description: expense.description,
         expense_date: expense.expense_date,
+        payment_method: expense.payment_method,
+        shift_id: expense.shift_id,
+        cash_movement_id: expense.cash_movement_id,
         created_by: expense.created_by,
         created_at: expense.created_at,
         updated_at: expense.updated_at
@@ -61,6 +70,9 @@ export function createSqliteExpenseRepository(database) {
           category: values.category,
           description: values.description,
           expense_date: values.expense_date,
+          payment_method: values.payment_method,
+          shift_id: values.shift_id,
+          cash_movement_id: values.cash_movement_id,
           updated_at: values.updated_at
         });
       } else {

@@ -10,7 +10,15 @@ export const EXPENSE_CATEGORIES = {
   OTHER: "OTHER"
 };
 
+export const EXPENSE_PAYMENT_METHODS = {
+  CASH: "CASH",
+  BANK: "BANK",
+  PERSONAL: "PERSONAL",
+  OTHER: "OTHER"
+};
+
 const VALID_CATEGORIES = new Set(Object.values(EXPENSE_CATEGORIES));
+const VALID_PAYMENT_METHODS = new Set(Object.values(EXPENSE_PAYMENT_METHODS));
 
 function normalizeCategory(value) {
   const category = requireNonEmptyText(value, "category").toUpperCase();
@@ -18,6 +26,18 @@ function normalizeCategory(value) {
     throw new ValidationError("Invalid expense category: " + value);
   }
   return category;
+}
+
+function normalizePaymentMethod(value) {
+  let rawValue = value;
+  if (rawValue === undefined || rawValue === null) {
+    rawValue = EXPENSE_PAYMENT_METHODS.OTHER;
+  }
+  const paymentMethod = requireNonEmptyText(rawValue, "payment_method").toUpperCase();
+  if (!VALID_PAYMENT_METHODS.has(paymentMethod)) {
+    throw new ValidationError("Invalid expense payment_method: " + value);
+  }
+  return paymentMethod;
 }
 
 export function normalizeExpenseDate(value, fieldName) {
@@ -43,6 +63,15 @@ export function createExpenseEntity(input) {
   }
   const description = requireNonEmptyText(input.description, "description");
   const createdBy = requireNonEmptyText(input.created_by, "created_by");
+  const paymentMethod = normalizePaymentMethod(input.payment_method);
+  const shiftId = normalizeOptionalText(input.shift_id, "shift_id");
+  const cashMovementId = normalizeOptionalText(input.cash_movement_id, "cash_movement_id");
+  if (paymentMethod === EXPENSE_PAYMENT_METHODS.CASH && shiftId === null) {
+    throw new ValidationError("shift_id is required for cash expenses");
+  }
+  if (paymentMethod !== EXPENSE_PAYMENT_METHODS.CASH && shiftId !== null) {
+    throw new ValidationError("shift_id is only allowed for cash expenses");
+  }
 
   return {
     expense_id: expenseId,
@@ -50,6 +79,9 @@ export function createExpenseEntity(input) {
     category: normalizeCategory(input.category),
     description: description,
     expense_date: normalizeExpenseDate(input.expense_date, "expense_date"),
+    payment_method: paymentMethod,
+    shift_id: shiftId,
+    cash_movement_id: cashMovementId,
     created_by: createdBy,
     created_at: requireNonEmptyText(input.created_at, "created_at"),
     updated_at: requireNonEmptyText(input.updated_at, "updated_at")

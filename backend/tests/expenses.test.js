@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { openSqliteDatabase } from "../src/db/sqlite.js";
 import { createExpenseEntity, EXPENSE_CATEGORIES } from "../src/expenses/domain.js";
 
 let activeServer = null;
@@ -22,6 +21,8 @@ afterEach(async function closeTestResources() {
 async function startServer() {
   const runtime = createApp({
     databasePath: ":memory:",
+    operationMode: "multi_user",
+    features: { cashDrawer: true },
     clock: {
       nowIso() {
         return "2026-12-04T10:00:00.000Z";
@@ -84,6 +85,64 @@ describe("Expense management", function () {
       "SUPPLIES",
       "OTHER"
     ]);
+
+    activeDatabase.prepare(`
+      INSERT INTO users (
+        user_id, username, full_name, role, pin_hash, pin_salt, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      "user-1",
+      "owner",
+      "Owner",
+      "OWNER",
+      "hash",
+      "salt",
+      "2026-12-04T10:00:00.000Z",
+      "2026-12-04T10:00:00.000Z"
+    );
+    const openedShift = await requestJson(baseUrl, "POST", "/api/shifts/open", {
+      user_id: "user-1",
+      opening_cash: 500
+    });
+    expect(openedShift.status).toBe(201);
+    const shiftId = openedShift.body.data.shift_id;
+
+    const cashExpense = await requestJson(baseUrl, "POST", "/api/expenses", {
+      amount: 25,
+      category: "transportation",
+      description: "Delivery fare",
+      expense_date: "2026-12-04",
+      payment_method: "CASH",
+      shift_id: shiftId,
+      created_by: "owner"
+    });
+    expect(cashExpense.status).toBe(201);
+    expect(cashExpense.body.data.cash_movement_id).toBeDefined();
+
+    let shift = await requestJson(baseUrl, "GET", "/api/shifts/" + shiftId);
+    expect(shift.body.data.summary.cash_out).toBe(25);
+    expect(shift.body.data.summary.expected_cash).toBe(475);
+
+    const updatedCashExpense = await requestJson(
+      baseUrl,
+      "PATCH",
+      "/api/expenses/" + cashExpense.body.data.expense_id,
+      { amount: 30, description: "Updated delivery fare" }
+    );
+    expect(updatedCashExpense.status).toBe(200);
+    shift = await requestJson(baseUrl, "GET", "/api/shifts/" + shiftId);
+    expect(shift.body.data.summary.cash_out).toBe(30);
+    expect(shift.body.data.summary.expected_cash).toBe(470);
+
+    const deletedCashExpense = await requestJson(
+      baseUrl,
+      "DELETE",
+      "/api/expenses/" + cashExpense.body.data.expense_id
+    );
+    expect(deletedCashExpense.status).toBe(200);
+    shift = await requestJson(baseUrl, "GET", "/api/shifts/" + shiftId);
+    expect(shift.body.data.summary.cash_out).toBe(0);
+    expect(shift.body.data.summary.expected_cash).toBe(500);
 
     const first = await requestJson(baseUrl, "POST", "/api/expenses", {
       amount: 120,

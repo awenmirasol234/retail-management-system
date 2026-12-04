@@ -51,6 +51,7 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
         database.exec("DELETE FROM sales_return_items");
         database.exec("DELETE FROM sales_returns");
         database.exec("DELETE FROM credit_transactions");
+        database.exec("DELETE FROM expenses");
         database.exec("DELETE FROM cash_movements");
         database.exec("DELETE FROM sales_items");
         database.exec("DELETE FROM sales_transactions");

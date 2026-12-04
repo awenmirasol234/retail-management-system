@@ -258,6 +258,13 @@ export function createSqliteCashMovementRepository(database) {
     WHERE shift_id = ?
     ORDER BY created_at ASC
   `);
+  const updateStmt = database.prepare(`
+    UPDATE cash_movements
+    SET amount_int = @amount_int,
+        remarks = @remarks
+    WHERE movement_id = @movement_id
+  `);
+  const deleteStmt = database.prepare("DELETE FROM cash_movements WHERE movement_id = ?");
 
   return {
     async save(movement) {
@@ -271,6 +278,17 @@ export function createSqliteCashMovementRepository(database) {
         created_at: movement.created_at
       });
       return movement;
+    },
+    async update(movement) {
+      updateStmt.run({
+        movement_id: movement.movement_id,
+        amount_int: toMoneyInt(movement.amount, "amount"),
+        remarks: movement.remarks
+      });
+      return movement;
+    },
+    async delete(movementId) {
+      deleteStmt.run(movementId);
     },
 
     async listByShiftId(shiftId) {
