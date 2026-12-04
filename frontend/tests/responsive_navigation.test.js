@@ -58,7 +58,7 @@ describe("Responsive navigation & components", function () {
 
   it("keeps page titles in the shared navigation config", function () {
     expect(getPageTitle("pos")).toBe("Point of Sale");
-    expect(getPageTitle("customers")).toBe("Customer Credit & Utang");
+    expect(getPageTitle("customers")).toBe("Customer Credit");
     expect(getPageTitle("transactions")).toBe("Transactions");
     expect(getPageTitle("not-found")).toBe("Page Not Found");
     expect(getPageTitle("unknown")).toBe("Dashboard");
