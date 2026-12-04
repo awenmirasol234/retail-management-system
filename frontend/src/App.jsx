@@ -571,7 +571,6 @@ function AuthenticatedApp(props) {
         capabilities={activeCapabilities}
         activeShift={activeShift}
         onLogout={handleLogout}
-        onOpenUserModal={openUserHandler}
         onOpenShiftModal={openShiftHandler}
       />
 

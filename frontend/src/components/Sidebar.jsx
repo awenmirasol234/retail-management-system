@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, LogOut, Maximize, Minimize, Store, Users, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Maximize, Minimize, Store, Wallet } from "lucide-react";
 import { getFilteredNavItems } from "../navigation.js";
 import { APP_VERSION } from "../version.js";
 import { useFullscreen } from "../fullscreen.js";
@@ -37,7 +37,6 @@ export function Sidebar(props) {
     }
   }
 
-  const isOwner = Boolean(user && user.role === "OWNER");
   let userRole = null;
   if (user) {
     userRole = user.role;
@@ -139,36 +138,6 @@ export function Sidebar(props) {
     </button>
   );
 
-  let manageStaffButton = null;
-  let collapsedStaffButton = null;
-  if (
-    isOwner &&
-    (!props.capabilities || props.capabilities.staff_management) &&
-    props.onOpenUserModal
-  ) {
-    manageStaffButton = (
-      <button
-        type="button"
-        onClick={props.onOpenUserModal}
-        className="flex w-full items-center gap-2 rounded-lg bg-white/5 px-2.5 py-1.5 text-2xs font-medium text-[#A3A3A3] hover:bg-white/10 hover:text-white transition cursor-pointer"
-      >
-        <Users className="h-3.5 w-3.5 text-[#A3A3A3]" />
-        <span>Manage Staff</span>
-      </button>
-    );
-    collapsedStaffButton = (
-      <button
-        type="button"
-        onClick={props.onOpenUserModal}
-        title="Manage Staff"
-        aria-label="Manage Staff"
-        className="p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white rounded-lg cursor-pointer transition-colors"
-      >
-        <Users className="h-4 w-4" />
-      </button>
-    );
-  }
-
   let cashDrawerButton = null;
   let collapsedDrawerButton = null;
   if (props.capabilities && props.capabilities.cash_drawer && props.onOpenShiftModal) {
@@ -222,7 +191,6 @@ export function Sidebar(props) {
           {initials}
         </div>
         {collapsedDrawerButton}
-        {collapsedStaffButton}
         {fullscreenButton}
         {logoutButton}
         <div className="text-3xs text-[#777777]" title={"Version " + APP_VERSION}>
@@ -249,7 +217,6 @@ export function Sidebar(props) {
           </div>
         </div>
         {cashDrawerButton}
-        {manageStaffButton}
         <div className="pt-1 text-3xs text-[#777777]">Version {APP_VERSION}</div>
       </div>
     );
