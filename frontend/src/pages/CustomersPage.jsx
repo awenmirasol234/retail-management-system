@@ -164,12 +164,12 @@ export function CustomersPage(props) {
 
   const tableHeadRow = (
     <tr>
-      <th className="px-5 py-3">Customer</th>
-      <th className="px-5 py-3">Contact & Address</th>
-      <th className="px-5 py-3 text-right">Current Utang</th>
-      <th className="px-5 py-3 text-right">Credit Limit</th>
-      <th className="px-5 py-3">Status</th>
-      <th className="px-5 py-3 text-right">Actions</th>
+      <th className="px-5 py-3 whitespace-nowrap">Customer</th>
+      <th className="hidden px-5 py-3 whitespace-nowrap lg:table-cell">Contact & Address</th>
+      <th className="px-5 py-3 text-right whitespace-nowrap">Current Utang</th>
+      <th className="px-5 py-3 text-right whitespace-nowrap">Credit Limit</th>
+      <th className="px-5 py-3 whitespace-nowrap">Status</th>
+      <th className="px-5 py-3 text-right whitespace-nowrap">Actions</th>
     </tr>
   );
 
@@ -204,7 +204,7 @@ export function CustomersPage(props) {
         tableRows.push(
           <tr key={rowIndex}>
             <td className="px-5 py-3.5"><Skeleton className="h-4 w-32" /></td>
-            <td className="px-5 py-3.5"><Skeleton className="h-4 w-40 max-w-full" /></td>
+            <td className="hidden px-5 py-3.5 lg:table-cell"><Skeleton className="h-4 w-40 max-w-full" /></td>
             <td className="px-5 py-3.5"><Skeleton className="ml-auto h-4 w-20" /></td>
             <td className="px-5 py-3.5"><Skeleton className="ml-auto h-4 w-20" /></td>
             <td className="px-5 py-3.5"><Skeleton className="h-6 w-20 rounded-full" /></td>
@@ -306,7 +306,7 @@ export function CustomersPage(props) {
           <td className="px-5 py-3.5">
             <div className="font-semibold text-[#171717]">{customer.full_name}</div>
           </td>
-          <td className="px-5 py-3.5 text-xs text-[#777777]">
+          <td className="hidden px-5 py-3.5 text-xs text-[#777777] lg:table-cell">
             <div>{phoneDisplay}</div>
             <div className="text-[#777777]/70 max-w-xs truncate">{addressDisplay}</div>
           </td>
