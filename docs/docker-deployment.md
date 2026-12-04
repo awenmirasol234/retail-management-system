@@ -159,8 +159,8 @@ added to the service environment:
 | Variable | Application Default | Description |
 | :--- | :--- | :--- |
 | `ENFORCE_AUTH` | `true` | Set to `false` only for intentional local development access |
-| `STORE_OPERATION_MODE` | `single_user` | Use `multi_user` to enable staff management and roles |
-| `ENABLE_CASH_DRAWER` | `false` | Enables shifts, cash movements, and drawer reconciliation |
+| `STORE_OPERATION_MODE` | `multi_user` | Use `single_user` to disable staff management and roles |
+| `ENABLE_CASH_DRAWER` | `true` | Enables shifts, cash movements, and drawer reconciliation |
 | `ENABLE_CUSTOMER_CREDIT` | `true` | Enables customer credit and payment features |
 | `ENABLE_SELLING_OPTIONS` | `true` | Enables packs, bundles, and other selling options |
 | `ENABLE_CUSTOM_AMOUNT_SALES` | `true` | Enables custom peso or “tingi” sales |

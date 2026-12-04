@@ -43,7 +43,7 @@ export function createFeatureConfig(options) {
 
   let operationMode = config.operationMode;
   if (operationMode === undefined) {
-    operationMode = process.env.STORE_OPERATION_MODE || "single_user";
+    operationMode = process.env.STORE_OPERATION_MODE || "multi_user";
   }
   if (operationMode !== "single_user" && operationMode !== "multi_user") {
     throw new ValidationError("STORE_OPERATION_MODE must be single_user or multi_user");
@@ -90,7 +90,7 @@ export function createFeatureConfig(options) {
     config,
     "cashDrawer",
     "ENABLE_CASH_DRAWER",
-    false
+    true
   );
 
   return {

@@ -1,6 +1,6 @@
 # Feature Configuration
 
-Duane Store starts in **single-user mode**. The owner can use POS, inventory,
+Duane Store starts in **multi-user mode**. The owner can use POS, inventory,
 sales, transactions, reports, settings, and the dashboard. Authentication is
 still required by default.
 
@@ -9,9 +9,9 @@ still required by default.
 Set these environment variables before starting the backend:
 
 ```text
-STORE_OPERATION_MODE=single_user
+STORE_OPERATION_MODE=multi_user
 ENFORCE_AUTH=true
-ENABLE_CASH_DRAWER=false
+ENABLE_CASH_DRAWER=true
 ENABLE_CUSTOMER_CREDIT=true
 ENABLE_SELLING_OPTIONS=true
 ENABLE_CUSTOM_AMOUNT_SALES=true
@@ -49,8 +49,8 @@ The current defaults are:
 | Catalog extras | Enabled |
 | Product images | Enabled |
 | Database backup | Enabled |
-| Cash drawer | Disabled |
-| Staff management and roles | Disabled in `single_user` mode |
+| Cash drawer | Enabled |
+| Staff management and roles | Enabled in `multi_user` mode |
 
 To see the active configuration, request:
 
