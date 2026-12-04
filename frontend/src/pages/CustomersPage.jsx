@@ -10,6 +10,7 @@ import { DataTable } from "../components/DataTable.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 import { FilterPill } from "../components/FilterPill.jsx";
+import { FilterToolbar } from "../components/FilterToolbar.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
 import { RecordPaymentModal } from "../components/RecordPaymentModal.jsx";
@@ -387,10 +388,15 @@ export function CustomersPage(props) {
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
+              <div className="text-2xs font-medium text-[#777777]">Customer</div>
               <div className="truncate font-semibold text-[#171717]">{customer.full_name}</div>
+              <div className="mt-2 text-2xs font-medium text-[#777777]">Contact &amp; Address</div>
               <div className="mt-0.5 truncate text-xs text-[#777777]">{contactLine}</div>
             </div>
-            {statusBadge}
+            <div className="shrink-0 text-right">
+              <div className="text-2xs font-medium text-[#777777]">Status</div>
+              {statusBadge}
+            </div>
           </div>
 
           <div className="flex items-center justify-between border-t border-[#E9E9E9] pt-2.5">
@@ -499,49 +505,50 @@ export function CustomersPage(props) {
       </div>}
 
       {/* Search Bar & Filter Pills */}
-      <div className="mb-4 sm:mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search name, phone, address..."
-          className="w-full sm:w-80"
+      <FilterToolbar
+        className="sm:mb-5"
+        search={
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search name, phone, address..."
+            className="w-full"
+          />
+        }
+      >
+        <FilterPill
+          label="All"
+          count={customers.length}
+          active={activeFilter === "ALL"}
+          onClick={function setAll() {
+            setActiveFilter("ALL");
+          }}
         />
-
-        <div className="flex flex-wrap gap-1.5 sm:gap-2">
-          <FilterPill
-            label="All"
-            count={customers.length}
-            active={activeFilter === "ALL"}
-            onClick={function setAll() {
-              setActiveFilter("ALL");
-            }}
-          />
-          <FilterPill
-            label="With Utang"
-            count={customersWithBalanceCount}
-            active={activeFilter === "WITH_UTANG"}
-            onClick={function setWithUtang() {
-              setActiveFilter("WITH_UTANG");
-            }}
-          />
-          <FilterPill
-            label="Over Limit"
-            count={overLimitCount}
-            active={activeFilter === "OVER_LIMIT"}
-            onClick={function setOverLimit() {
-              setActiveFilter("OVER_LIMIT");
-            }}
-          />
-          <FilterPill
-            label="Inactive"
-            count={inactiveCustomersCount}
-            active={activeFilter === "INACTIVE"}
-            onClick={function setInactive() {
-              setActiveFilter("INACTIVE");
-            }}
-          />
-        </div>
-      </div>
+        <FilterPill
+          label="With Utang"
+          count={customersWithBalanceCount}
+          active={activeFilter === "WITH_UTANG"}
+          onClick={function setWithUtang() {
+            setActiveFilter("WITH_UTANG");
+          }}
+        />
+        <FilterPill
+          label="Over Limit"
+          count={overLimitCount}
+          active={activeFilter === "OVER_LIMIT"}
+          onClick={function setOverLimit() {
+            setActiveFilter("OVER_LIMIT");
+          }}
+        />
+        <FilterPill
+          label="Inactive"
+          count={inactiveCustomersCount}
+          active={activeFilter === "INACTIVE"}
+          onClick={function setInactive() {
+            setActiveFilter("INACTIVE");
+          }}
+        />
+      </FilterToolbar>
 
       {/* Mobile Customer Card List (< md) */}
       {showCustomerSkeleton && <span role="status" aria-label="Loading customers" className="sr-only">Loading customers</span>}

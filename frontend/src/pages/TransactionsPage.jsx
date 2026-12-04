@@ -8,6 +8,7 @@ import { DataTable } from "../components/DataTable.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 import { FilterPill } from "../components/FilterPill.jsx";
+import { FilterToolbar } from "../components/FilterToolbar.jsx";
 import { Input } from "../components/Input.jsx";
 import { Modal } from "../components/Modal.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
@@ -776,48 +777,49 @@ export function TransactionsPage(props) {
       <PageHeader title="Transactions" stackOnMobile={true} />
 
       {/* Search & Payment Method Filter Toolbar */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search receipt #..."
-          className="w-full sm:w-72"
+      <FilterToolbar
+        search={
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search receipt #..."
+            className="w-full"
+          />
+        }
+      >
+        <FilterPill
+          label="All"
+          count={sales.length}
+          active={paymentFilter === "ALL"}
+          onClick={function selectAll() {
+            setPaymentFilter("ALL");
+          }}
         />
-        <div className="flex flex-wrap gap-1.5 sm:gap-2">
-          <FilterPill
-            label="All"
-            count={sales.length}
-            active={paymentFilter === "ALL"}
-            onClick={function selectAll() {
-              setPaymentFilter("ALL");
-            }}
-          />
-          <FilterPill
-            label="Cash"
-            count={cashCount}
-            active={paymentFilter === "CASH"}
-            onClick={function selectCash() {
-              setPaymentFilter("CASH");
-            }}
-          />
-          <FilterPill
-            label="Utang"
-            count={creditCount}
-            active={paymentFilter === "CREDIT"}
-            onClick={function selectCredit() {
-              setPaymentFilter("CREDIT");
-            }}
-          />
-          <FilterPill
-            label="Split"
-            count={splitCount}
-            active={paymentFilter === "SPLIT"}
-            onClick={function selectSplit() {
-              setPaymentFilter("SPLIT");
-            }}
-          />
-        </div>
-      </div>
+        <FilterPill
+          label="Cash"
+          count={cashCount}
+          active={paymentFilter === "CASH"}
+          onClick={function selectCash() {
+            setPaymentFilter("CASH");
+          }}
+        />
+        <FilterPill
+          label="Utang"
+          count={creditCount}
+          active={paymentFilter === "CREDIT"}
+          onClick={function selectCredit() {
+            setPaymentFilter("CREDIT");
+          }}
+        />
+        <FilterPill
+          label="Split"
+          count={splitCount}
+          active={paymentFilter === "SPLIT"}
+          onClick={function selectSplit() {
+            setPaymentFilter("SPLIT");
+          }}
+        />
+      </FilterToolbar>
 
       {errorElement}
 
@@ -835,7 +837,7 @@ export function TransactionsPage(props) {
           headRow={
             <tr>
               <th className="px-5 py-3">Receipt</th>
-              <th className="px-5 py-3">Date (Manila)</th>
+              <th className="px-5 py-3">Date</th>
               <th className="px-5 py-3">Payment</th>
               <th className="px-5 py-3 text-right">Total</th>
               <th className="px-5 py-3 text-right">Change</th>

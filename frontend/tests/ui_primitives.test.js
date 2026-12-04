@@ -6,6 +6,7 @@ import { EmptyState } from "../src/components/EmptyState.jsx";
 import { Button } from "../src/components/Button.jsx";
 import { ErrorBanner } from "../src/components/ErrorBanner.jsx";
 import { FilterPill } from "../src/components/FilterPill.jsx";
+import { FilterToolbar } from "../src/components/FilterToolbar.jsx";
 import { Input } from "../src/components/Input.jsx";
 import { FormActions } from "../src/components/FormActions.jsx";
 import { Modal } from "../src/components/Modal.jsx";
@@ -96,6 +97,26 @@ describe("Standardized UI primitives & accessibility", function () {
     expect(activeHtml).toContain('aria-pressed="true"');
     expect(activeHtml).toContain("With Utang");
     expect(activeHtml).toContain("4");
+  });
+
+  it("renders FilterToolbar with responsive search and filter layout", function () {
+    const html = renderToString(
+      React.createElement(
+        FilterToolbar,
+        {
+          search: React.createElement("input", { placeholder: "Search" })
+        },
+        React.createElement(FilterPill, {
+          label: "All",
+          count: 2,
+          active: true,
+          onClick: function () {}
+        })
+      )
+    );
+    expect(html).toContain("md:flex-nowrap");
+    expect(html).toContain("Search");
+    expect(html).toContain("All");
   });
 
   it("renders Modal with dialog ARIA attributes and accessible close button", function () {
