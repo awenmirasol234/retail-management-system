@@ -65,7 +65,7 @@ function DashboardSkeleton(props) {
     for (let index = 0; index < 5; index++) {
       rows.push(
         <div key={index} className="flex items-center gap-3 py-3">
-          <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+          <Skeleton className="h-18 w-18 shrink-0 rounded-xl sm:h-14 sm:w-14" />
           <div className="min-w-0 flex-1">
             <Skeleton className="h-3 w-2/3" />
             <Skeleton className="mt-2 h-3 w-1/3" />
@@ -345,7 +345,14 @@ export function DashboardPage(props) {
           return (
             <div key={item.product_id || idx} className="flex items-center justify-between py-3">
               <div className="flex items-center gap-3 min-w-0 pr-3">
-                <ProductThumb imageUrl={item.image_url} name={item.product_name} size="sm" bg="white" noBorder={true} />
+                <ProductThumb
+                  imageUrl={item.image_url}
+                  name={item.product_name}
+                  size="lg"
+                  className="sm:h-14 sm:w-14"
+                  bg="white"
+                  noBorder={true}
+                />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium text-[#171717]">
                     {item.product_name}

@@ -56,6 +56,24 @@ describe("Refactored page rendering", function () {
     expect(html).not.toContain("rounded-xl bg-white border border-[#E9E9E9]");
   });
 
+  it("uses inventory-sized thumbnails for dashboard top products", function () {
+    const html = renderToString(React.createElement(DashboardPage, {
+      currentUser: { role: "OWNER" },
+      initialTopProducts: [
+        {
+          product_id: "prod-1",
+          product_name: "Coffee",
+          quantity_sold: 1,
+          base_unit: "can",
+          revenue: 25,
+          image_url: "/uploads/coffee.webp"
+        }
+      ]
+    }));
+    expect(html).toContain("h-18 w-18");
+    expect(html).toContain("sm:h-14 sm:w-14");
+  });
+
   it("renders loading feedback while awaiting the first report", function () {
     const html = renderToString(React.createElement(ReportsPage));
     expect(html).toContain("Reports");
