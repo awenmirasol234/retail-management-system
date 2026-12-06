@@ -193,7 +193,6 @@ export function TransactionsPage(props) {
 
   let cashCount = 0;
   let creditCount = 0;
-  let splitCount = 0;
   for (let i = 0; i < sales.length; i = i + 1) {
     const s = sales[i];
     if (s) {
@@ -201,8 +200,6 @@ export function TransactionsPage(props) {
         cashCount = cashCount + 1;
       } else if (s.payment_method === "CREDIT") {
         creditCount = creditCount + 1;
-      } else if (s.payment_method === "SPLIT") {
-        splitCount = splitCount + 1;
       }
     }
   }
@@ -809,14 +806,6 @@ export function TransactionsPage(props) {
           active={paymentFilter === "CREDIT"}
           onClick={function selectCredit() {
             setPaymentFilter("CREDIT");
-          }}
-        />
-        <FilterPill
-          label="Split"
-          count={splitCount}
-          active={paymentFilter === "SPLIT"}
-          onClick={function selectSplit() {
-            setPaymentFilter("SPLIT");
           }}
         />
       </FilterToolbar>

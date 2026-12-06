@@ -72,7 +72,7 @@ Maintains the audit ledger of all physical stock movements.
 Stores completed checkout transactions and line-item snapshots.
 
 - `SalesTransaction`:
-  - `sale_id`, `receipt_number`, `shift_id`, `customer_id`, `payment_method` (`CASH`, `CREDIT`, `SPLIT`).
+  - `sale_id`, `receipt_number`, `shift_id`, `customer_id`, `payment_method` (`CASH`, `CREDIT`).
   - `subtotal_amount_int`, `discount_amount_int`, `total_amount_int`, `cash_amount_int`, `credit_amount_int`, `amount_paid_int`, `change_amount_int`.
   - Invariant: `cash_amount + credit_amount == total_amount`.
 - `SalesItem`:

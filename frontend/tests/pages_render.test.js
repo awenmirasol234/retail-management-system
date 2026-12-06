@@ -105,7 +105,7 @@ describe("Refactored page rendering", function () {
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain("Cash");
     expect(html).toContain("Utang");
-    expect(html).toContain("Split");
+    expect(html).not.toContain("Split");
   });
 
   it("renders TransactionsPage with currentUser prop", function () {

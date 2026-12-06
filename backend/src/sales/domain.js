@@ -12,8 +12,7 @@ import { normalizeOptionalText, requireNonEmptyText } from "../shared/validation
 
 export const PAYMENT_METHODS = {
   CASH: "CASH",
-  CREDIT: "CREDIT",
-  SPLIT: "SPLIT"
+  CREDIT: "CREDIT"
 };
 
 export const SALE_STATUSES = {
@@ -190,30 +189,6 @@ const PAYMENT_STRATEGIES = {
         cashInt: 0,
         creditInt: totalInt,
         amountPaidInt: 0
-      };
-    }
-  },
-  [PAYMENT_METHODS.SPLIT]: {
-    calculate(input, totalInt, customerId) {
-      if (customerId === null) {
-        throw new ValidationError("customer_id is required for SPLIT sale");
-      }
-      const cashInt = toMoneyInt(input.cash_amount, "cash_amount");
-      const creditInt = toMoneyInt(input.credit_amount, "credit_amount");
-      if (cashInt <= 0 || creditInt <= 0) {
-        throw new ValidationError("SPLIT sale requires both cash_amount and credit_amount > 0");
-      }
-      if (cashInt + creditInt !== totalInt) {
-        throw new ValidationError("cash_amount + credit_amount must equal total_amount");
-      }
-      const amountPaidInt = toMoneyInt(input.amount_paid, "amount_paid");
-      if (amountPaidInt < cashInt) {
-        throw new ValidationError("amount_paid must be at least cash_amount for SPLIT sale");
-      }
-      return {
-        cashInt: cashInt,
-        creditInt: creditInt,
-        amountPaidInt: amountPaidInt
       };
     }
   }

@@ -810,7 +810,6 @@ export function ReportsPage(props) {
               <option value="ALL">All Methods</option>
               <option value="CASH">CASH</option>
               <option value="CREDIT">CREDIT</option>
-              <option value="SPLIT">SPLIT</option>
             </Select>
             <SearchInput
               size="sm"

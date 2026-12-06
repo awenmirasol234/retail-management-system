@@ -22,7 +22,7 @@ describe("PosPage SSR test", function () {
     expect(typeof ShoppingBag).toBe("object");
   });
 
-  it("renders Cash and Utang payment options without Split", function () {
+  it("renders Cash and Utang payment options", function () {
     const html = renderToString(React.createElement(PosPage));
     expect(html).toContain("Cash");
     expect(html).toContain("Utang");

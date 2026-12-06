@@ -51,7 +51,7 @@ Duane Store is a local-first retail point-of-sale (POS) and inventory management
 
 ### 3.3 Customer Credit / Utang Ledger (`backend/src/credit/`)
 - Customer profile management with credit limits and running balance tracking.
-- Payment breakdown support: `CASH`, `CREDIT`, or `SPLIT` (cash + credit).
+- Payment breakdown support: `CASH` or `CREDIT`.
 - Credit transactions audit ledger (`CHARGE`, `PAYMENT`, `RETURN_ADJUSTMENT`).
 
 ### 3.4 User Roles & Cashier Shifts (`backend/src/auth/` & `backend/src/shifts/`)

@@ -404,7 +404,7 @@ describe("sales domain and use cases", function () {
     expect(deps.sales.size).toBe(0);
   });
 
-  it("enforces credit limit on SPLIT sale and refunds credit first before cash on ProcessReturn", async function () {
+  it("enforces credit limit on CREDIT sale and refunds credit on ProcessReturn", async function () {
     const deps = createInMemorySalesDeps();
     const createProduct = createCreateProductUseCase(deps);
     const processSale = createProcessSaleUseCase(deps);
@@ -431,35 +431,33 @@ describe("sales domain and use cases", function () {
       is_active: true
     });
 
-    // Exceeds credit_limit (20 + 90 = 110 > 100)
+    // Exceeds credit_limit (20 + 120 = 140 > 100)
     await expect(
       processSale({
         items: [{ product_id: rice.product_id, quantity: 2 }],
-        payment_method: PAYMENT_METHODS.SPLIT,
-        cash_amount: 30,
-        credit_amount: 90,
-        amount_paid: 30,
+        payment_method: PAYMENT_METHODS.CREDIT,
         customer_id: "cust-1",
         created_by: "cashier-1"
       })
     ).rejects.toThrow(ValidationError);
 
-    // Valid SPLIT: total ₱120 (₱70 cash + ₱50 credit -> balance becomes ₱70)
+    deps.customers.set("cust-1", Object.assign({}, deps.customers.get("cust-1"), {
+      credit_limit: 200
+    }));
+
+    // Valid CREDIT sale: 2 kg = ₱120 -> balance becomes ₱140
     const saleResult = await processSale({
       items: [{ product_id: rice.product_id, quantity: 2 }],
-      payment_method: PAYMENT_METHODS.SPLIT,
-      cash_amount: 70,
-      credit_amount: 50,
-      amount_paid: 100,
+      payment_method: PAYMENT_METHODS.CREDIT,
       customer_id: "cust-1",
       shift_id: "shift-1",
       created_by: "cashier-1"
     });
 
-    expect(saleResult.sale.change_amount).toBe(30);
-    expect(deps.customers.get("cust-1").current_balance).toBe(70);
+    expect(saleResult.sale.change_amount).toBe(0);
+    expect(deps.customers.get("cust-1").current_balance).toBe(140);
 
-    // Return 1 kg (₱60 refund -> ₱50 reverses credit first, ₱10 cash refund)
+    // Return 1 kg (₱60 credit refund)
     const returnResult = await processReturn({
       sale_id: saleResult.sale.sale_id,
       shift_id: "shift-1",
@@ -469,9 +467,9 @@ describe("sales domain and use cases", function () {
     });
 
     expect(returnResult.return_record.total_refund_amount).toBe(60);
-    expect(returnResult.return_record.credit_refund_amount).toBe(50);
-    expect(returnResult.return_record.cash_refund_amount).toBe(10);
-    expect(deps.customers.get("cust-1").current_balance).toBe(20);
+    expect(returnResult.return_record.credit_refund_amount).toBe(60);
+    expect(returnResult.return_record.cash_refund_amount).toBe(0);
+    expect(deps.customers.get("cust-1").current_balance).toBe(80);
     expect(deps.products.get(rice.product_id).current_stock).toBe(49);
 
     // Over-return guard (only 1 kg left to return; trying to return 1.5 kg fails)
@@ -611,7 +609,7 @@ describe("sales domain and use cases", function () {
     }).toThrow(ValidationError);
   });
 
-  it("validates CASH, CREDIT, and SPLIT payment breakdowns", function () {
+  it("validates CASH and CREDIT payment breakdowns", function () {
     const cashSale = validatePaymentBreakdown({
       payment_method: PAYMENT_METHODS.CASH,
       total_amount: 100,
@@ -638,30 +636,13 @@ describe("sales domain and use cases", function () {
     expect(creditSale.credit_amount).toBe(100);
     expect(function () {
       validatePaymentBreakdown({
-        payment_method: PAYMENT_METHODS.SPLIT,
+        payment_method: "SPLIT",
         total_amount: 100,
         customer_id: "cust-1",
-        cash_amount: 40,
-        credit_amount: 40
-      });
-    }).toThrow(ValidationError);
-    expect(function () {
-      validatePaymentBreakdown({
-        payment_method: PAYMENT_METHODS.SPLIT,
-        total_amount: 100,
-        customer_id: "cust-1",
-        cash_amount: 0,
-        credit_amount: 100
-      });
-    }).toThrow(ValidationError);
-    expect(function () {
-      validatePaymentBreakdown({
-        payment_method: PAYMENT_METHODS.SPLIT,
-        total_amount: 100,
         cash_amount: 60,
         credit_amount: 40
       });
-    }).toThrow(ValidationError);
+    }).toThrow("Invalid payment_method");
     expect(function () {
       validatePaymentBreakdown({
         payment_method: "__proto__",
@@ -669,15 +650,6 @@ describe("sales domain and use cases", function () {
       });
     }).toThrow("Invalid payment_method");
 
-    const splitSale = validatePaymentBreakdown({
-      payment_method: PAYMENT_METHODS.SPLIT,
-      total_amount: 100,
-      customer_id: "cust-1",
-      cash_amount: 60,
-      credit_amount: 40,
-      amount_paid: 75
-    });
-    expect(splitSale.change_amount).toBe(15);
   });
 
   it("rejects non-object sale lines and payment data", function () {
