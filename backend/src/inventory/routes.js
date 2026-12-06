@@ -87,7 +87,7 @@ export function createInventoryRouter(dependencies) {
       }
       const filename = request.file.originalname || "";
       const lowerName = filename.toLowerCase();
-      const isXlsx = lowerName.endsWith(".xlsx") || lowerName.endsWith(".xls");
+      const isXlsx = lowerName.endsWith(".xlsx");
       const isCsv = lowerName.endsWith(".csv");
       if (!isXlsx && !isCsv) {
         throw new ValidationError("Only Excel (.xlsx) and CSV (.csv) files are supported for product import");

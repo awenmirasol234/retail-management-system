@@ -245,30 +245,54 @@ export function createSaveSellingOptionUseCase(dependencies) {
       const now = dependencies.clock.nowIso();
       let optionId = safeInput.option_id;
       let createdAt = now;
+      let existingOption = null;
       if (optionId) {
-        const existing = await dependencies.sellingOptionRepository.findById(optionId);
-        if (!existing) {
+        existingOption = await dependencies.sellingOptionRepository.findById(optionId);
+        if (!existingOption) {
           throw new NotFoundError("Selling option not found: " + optionId);
         }
-        if (existing.product_id !== product.product_id) {
+        if (existingOption.product_id !== product.product_id) {
           throw new ValidationError("Selling option does not belong to product");
         }
-        createdAt = existing.created_at;
+        createdAt = existingOption.created_at;
       } else {
         optionId = dependencies.idGenerator.nextId();
       }
 
-      const barcode = normalizeOptionalText(safeInput.barcode, "barcode");
+      let optionName = safeInput.option_name;
+      let barcodeInput = safeInput.barcode;
+      let quantity = safeInput.quantity;
+      let price = safeInput.price;
+      let isActive = safeInput.is_active;
+      if (existingOption) {
+        if (optionName === undefined) {
+          optionName = existingOption.option_name;
+        }
+        if (barcodeInput === undefined) {
+          barcodeInput = existingOption.barcode;
+        }
+        if (quantity === undefined) {
+          quantity = existingOption.quantity;
+        }
+        if (price === undefined) {
+          price = existingOption.price;
+        }
+        if (isActive === undefined) {
+          isActive = existingOption.is_active;
+        }
+      }
+
+      const barcode = normalizeOptionalText(barcodeInput, "barcode");
       await assertBarcodeAvailable(dependencies, barcode, null, optionId);
 
       const option = createSellingOptionEntity({
         option_id: optionId,
         product_id: product.product_id,
-        option_name: safeInput.option_name,
+        option_name: optionName,
         barcode: barcode,
-        quantity: safeInput.quantity,
-        price: safeInput.price,
-        is_active: safeInput.is_active,
+        quantity: quantity,
+        price: price,
+        is_active: isActive,
         created_at: createdAt,
         updated_at: now
       });

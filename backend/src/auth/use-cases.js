@@ -176,6 +176,7 @@ export function createGetCurrentUserUseCase(dependencies) {
 
     const user = await userRepository.findById(session.user_id);
     if (!user || !user.is_active) {
+      await sessionRepository.deleteByToken(input.token);
       return null;
     }
 

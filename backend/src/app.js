@@ -171,6 +171,7 @@ function createErrorHandler() {
       return;
     }
 
+    console.error("Unhandled backend error", error);
     response.status(500).json({
       error: {
         code: "INTERNAL_ERROR",
