@@ -18,6 +18,9 @@ import {
 } from "../shifts/domain.js";
 
 async function requireOpenShift(dependencies, shiftId) {
+  if (!shiftId) {
+    throw new ValidationError("shift_id is required for cash expenses");
+  }
   const shift = await dependencies.shiftRepository.findById(shiftId);
   if (!shift) {
     throw new NotFoundError("Shift not found: " + shiftId);
@@ -28,51 +31,99 @@ async function requireOpenShift(dependencies, shiftId) {
   return shift;
 }
 
+function normalizeInput(input) {
+  if (!input) {
+    return {};
+  }
+  return input;
+}
+
+function isCashPaymentMethod(paymentMethod) {
+  if (typeof paymentMethod !== "string") {
+    return false;
+  }
+  return paymentMethod.toUpperCase() === EXPENSE_PAYMENT_METHODS.CASH;
+}
+
+async function validateCashExpense(dependencies, paymentMethod, shiftId) {
+  if (isCashPaymentMethod(paymentMethod)) {
+    await requireOpenShift(dependencies, shiftId);
+    return dependencies.idGenerator.nextId();
+  }
+  return null;
+}
+
+async function findExpenseOrThrow(expenseRepository, expenseId) {
+  const expense = await expenseRepository.findById(expenseId);
+  if (!expense) {
+    throw new NotFoundError("Expense not found: " + expenseId);
+  }
+  return expense;
+}
+
+function buildExpenseInput(input, expenseId, cashMovementId, now) {
+  return {
+    expense_id: expenseId,
+    amount: input.amount,
+    category: input.category,
+    description: input.description,
+    expense_date: input.expense_date,
+    payment_method: input.payment_method,
+    shift_id: input.shift_id,
+    cash_movement_id: cashMovementId,
+    created_by: input.created_by || "system",
+    created_at: now,
+    updated_at: now
+  };
+}
+
+function buildCashMovement(expense, createdAt) {
+  return createCashMovementEntity({
+    movement_id: expense.cash_movement_id,
+    shift_id: expense.shift_id,
+    type: CASH_MOVEMENT_TYPES.CASH_OUT,
+    amount: expense.amount,
+    remarks: "Expense: " + expense.description,
+    created_by: expense.created_by,
+    created_at: createdAt
+  });
+}
+
+function buildUpdatedExpenseInput(existing, input, now) {
+  return {
+    expense_id: existing.expense_id,
+    amount: pickUpdatedValue(input.amount, existing.amount),
+    category: pickUpdatedValue(input.category, existing.category),
+    description: pickUpdatedValue(input.description, existing.description),
+    expense_date: pickUpdatedValue(input.expense_date, existing.expense_date),
+    payment_method: existing.payment_method,
+    shift_id: existing.shift_id,
+    cash_movement_id: existing.cash_movement_id,
+    created_by: existing.created_by,
+    created_at: existing.created_at,
+    updated_at: now
+  };
+}
+
 export function createCreateExpenseUseCase(dependencies) {
   return async function createExpense(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     return runInUnitOfWork(dependencies.unitOfWork, async function saveExpense() {
       const now = dependencies.clock.nowIso();
-      const paymentMethod = safeInput.payment_method;
-      let shiftId = safeInput.shift_id;
-      if (
-        paymentMethod === EXPENSE_PAYMENT_METHODS.CASH ||
-        (typeof paymentMethod === "string" &&
-          paymentMethod.toUpperCase() === EXPENSE_PAYMENT_METHODS.CASH)
-      ) {
-        await requireOpenShift(dependencies, shiftId);
-      }
-      let cashMovementId = null;
-      if (
-        paymentMethod === EXPENSE_PAYMENT_METHODS.CASH ||
-        (typeof paymentMethod === "string" &&
-          paymentMethod.toUpperCase() === EXPENSE_PAYMENT_METHODS.CASH)
-      ) {
-        cashMovementId = dependencies.idGenerator.nextId();
-      }
-      const expense = createExpenseEntity({
-        expense_id: dependencies.idGenerator.nextId(),
-        amount: safeInput.amount,
-        category: safeInput.category,
-        description: safeInput.description,
-        expense_date: safeInput.expense_date,
-        payment_method: paymentMethod,
-        shift_id: shiftId,
-        cash_movement_id: cashMovementId,
-        created_by: safeInput.created_by || "system",
-        created_at: now,
-        updated_at: now
-      });
+      const cashMovementId = await validateCashExpense(
+        dependencies,
+        safeInput.payment_method,
+        safeInput.shift_id
+      );
+      const expenseInput = buildExpenseInput(
+        safeInput,
+        dependencies.idGenerator.nextId(),
+        cashMovementId,
+        now
+      );
+      const expense = createExpenseEntity(expenseInput);
       if (expense.payment_method === EXPENSE_PAYMENT_METHODS.CASH) {
-        const cashMovement = createCashMovementEntity({
-          movement_id: cashMovementId,
-          shift_id: expense.shift_id,
-          type: CASH_MOVEMENT_TYPES.CASH_OUT,
-          amount: expense.amount,
-          remarks: "Expense: " + expense.description,
-          created_by: expense.created_by,
-          created_at: now
-        });
+        const cashMovement = buildCashMovement(expense, now);
         await dependencies.cashMovementRepository.save(cashMovement);
       }
       await dependencies.expenseRepository.save(expense);
@@ -83,37 +134,19 @@ export function createCreateExpenseUseCase(dependencies) {
 
 export function createUpdateExpenseUseCase(dependencies) {
   return async function updateExpense(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     return runInUnitOfWork(dependencies.unitOfWork, async function saveUpdatedExpense() {
       const expenseId = requireNonEmptyText(safeInput.expense_id, "expense_id");
-      const existing = await dependencies.expenseRepository.findById(expenseId);
-      if (!existing) {
-        throw new NotFoundError("Expense not found: " + expenseId);
-      }
-      const updated = createExpenseEntity({
-        expense_id: existing.expense_id,
-        amount: pickUpdatedValue(safeInput.amount, existing.amount),
-        category: pickUpdatedValue(safeInput.category, existing.category),
-        description: pickUpdatedValue(safeInput.description, existing.description),
-        expense_date: pickUpdatedValue(safeInput.expense_date, existing.expense_date),
-        payment_method: existing.payment_method,
-        shift_id: existing.shift_id,
-        cash_movement_id: existing.cash_movement_id,
-        created_by: existing.created_by,
-        created_at: existing.created_at,
-        updated_at: dependencies.clock.nowIso()
-      });
+      const existing = await findExpenseOrThrow(dependencies.expenseRepository, expenseId);
+      const updatedInput = buildUpdatedExpenseInput(
+        existing,
+        safeInput,
+        dependencies.clock.nowIso()
+      );
+      const updated = createExpenseEntity(updatedInput);
       if (updated.payment_method === EXPENSE_PAYMENT_METHODS.CASH) {
         await requireOpenShift(dependencies, updated.shift_id);
-        const cashMovement = createCashMovementEntity({
-          movement_id: updated.cash_movement_id,
-          shift_id: updated.shift_id,
-          type: CASH_MOVEMENT_TYPES.CASH_OUT,
-          amount: updated.amount,
-          remarks: "Expense: " + updated.description,
-          created_by: updated.created_by,
-          created_at: existing.created_at
-        });
+        const cashMovement = buildCashMovement(updated, existing.created_at);
         await dependencies.cashMovementRepository.update(cashMovement);
       }
       await dependencies.expenseRepository.save(updated);
@@ -131,13 +164,10 @@ function pickUpdatedValue(value, fallback) {
 
 export function createDeleteExpenseUseCase(dependencies) {
   return async function deleteExpense(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const expenseId = requireNonEmptyText(safeInput.expense_id, "expense_id");
     return runInUnitOfWork(dependencies.unitOfWork, async function removeExpense() {
-      const existing = await dependencies.expenseRepository.findById(expenseId);
-      if (!existing) {
-        throw new NotFoundError("Expense not found: " + expenseId);
-      }
+      const existing = await findExpenseOrThrow(dependencies.expenseRepository, expenseId);
       if (existing.payment_method === EXPENSE_PAYMENT_METHODS.CASH) {
         await requireOpenShift(dependencies, existing.shift_id);
       }
@@ -155,19 +185,15 @@ export function createDeleteExpenseUseCase(dependencies) {
 
 export function createGetExpenseUseCase(dependencies) {
   return async function getExpense(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const expenseId = requireNonEmptyText(safeInput.expense_id, "expense_id");
-    const expense = await dependencies.expenseRepository.findById(expenseId);
-    if (!expense) {
-      throw new NotFoundError("Expense not found: " + expenseId);
-    }
-    return expense;
+    return findExpenseOrThrow(dependencies.expenseRepository, expenseId);
   };
 }
 
 export function createListExpensesUseCase(dependencies) {
   return async function listExpenses(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const filters = normalizeExpenseFilters({
       category: safeInput.category,
       created_by: normalizeOptionalText(safeInput.created_by, "created_by"),

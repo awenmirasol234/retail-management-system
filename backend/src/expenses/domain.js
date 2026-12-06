@@ -40,6 +40,23 @@ function normalizePaymentMethod(value) {
   return paymentMethod;
 }
 
+function validateAmount(value) {
+  const amountInt = toMoneyInt(value, "amount");
+  if (amountInt <= 0) {
+    throw new ValidationError("amount must be greater than zero");
+  }
+  return fromMoneyInt(amountInt);
+}
+
+function validateShiftRules(paymentMethod, shiftId) {
+  if (paymentMethod === EXPENSE_PAYMENT_METHODS.CASH && shiftId === null) {
+    throw new ValidationError("shift_id is required for cash expenses");
+  }
+  if (paymentMethod !== EXPENSE_PAYMENT_METHODS.CASH && shiftId !== null) {
+    throw new ValidationError("shift_id is only allowed for cash expenses");
+  }
+}
+
 export function normalizeExpenseDate(value, fieldName) {
   const date = requireNonEmptyText(value, fieldName);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -57,25 +74,17 @@ export function normalizeExpenseDate(value, fieldName) {
 
 export function createExpenseEntity(input) {
   const expenseId = requireNonEmptyText(input.expense_id, "expense_id");
-  const amountInt = toMoneyInt(input.amount, "amount");
-  if (amountInt <= 0) {
-    throw new ValidationError("amount must be greater than zero");
-  }
   const description = requireNonEmptyText(input.description, "description");
   const createdBy = requireNonEmptyText(input.created_by, "created_by");
+  const amount = validateAmount(input.amount);
   const paymentMethod = normalizePaymentMethod(input.payment_method);
   const shiftId = normalizeOptionalText(input.shift_id, "shift_id");
   const cashMovementId = normalizeOptionalText(input.cash_movement_id, "cash_movement_id");
-  if (paymentMethod === EXPENSE_PAYMENT_METHODS.CASH && shiftId === null) {
-    throw new ValidationError("shift_id is required for cash expenses");
-  }
-  if (paymentMethod !== EXPENSE_PAYMENT_METHODS.CASH && shiftId !== null) {
-    throw new ValidationError("shift_id is only allowed for cash expenses");
-  }
+  validateShiftRules(paymentMethod, shiftId);
 
   return {
     expense_id: expenseId,
-    amount: fromMoneyInt(amountInt),
+    amount: amount,
     category: normalizeCategory(input.category),
     description: description,
     expense_date: normalizeExpenseDate(input.expense_date, "expense_date"),

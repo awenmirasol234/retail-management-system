@@ -86,6 +86,16 @@ describe("Expense management", function () {
       "OTHER"
     ]);
 
+    const missingShift = await requestJson(baseUrl, "POST", "/api/expenses", {
+      amount: 25,
+      category: "transportation",
+      description: "Missing shift",
+      expense_date: "2026-12-04",
+      payment_method: "CASH"
+    });
+    expect(missingShift.status).toBe(400);
+    expect(missingShift.body.error.message).toBe("shift_id is required for cash expenses");
+
     activeDatabase.prepare(`
       INSERT INTO users (
         user_id, username, full_name, role, pin_hash, pin_salt, created_at, updated_at
