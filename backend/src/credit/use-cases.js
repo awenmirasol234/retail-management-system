@@ -11,9 +11,124 @@ import {
   createCustomerEntity
 } from "./domain.js";
 
+function normalizeInput(input) {
+  if (!input) {
+    return {};
+  }
+  return input;
+}
+
+async function findCustomerOrThrow(customerRepository, customerId) {
+  const customer = await customerRepository.findById(customerId);
+  if (!customer) {
+    throw new NotFoundError("Customer not found: " + customerId);
+  }
+  return customer;
+}
+
+function buildCustomerInput(existing, input, now) {
+  let fullName = existing.full_name;
+  if (input.full_name !== undefined) {
+    fullName = requireNonEmptyText(input.full_name, "full_name");
+  }
+
+  let phone = existing.phone;
+  if (input.phone !== undefined) {
+    phone = input.phone;
+  }
+
+  let address = existing.address;
+  if (input.address !== undefined) {
+    address = input.address;
+  }
+
+  let creditLimit = existing.credit_limit;
+  if (input.credit_limit !== undefined) {
+    creditLimit = input.credit_limit;
+  }
+
+  let isActive = existing.is_active;
+  if (input.is_active !== undefined) {
+    isActive = input.is_active;
+  }
+
+  return {
+    customer_id: existing.customer_id,
+    full_name: fullName,
+    phone: phone,
+    address: address,
+    credit_limit: creditLimit,
+    current_balance: existing.current_balance,
+    is_active: isActive,
+    created_at: existing.created_at,
+    updated_at: now
+  };
+}
+
+async function validatePaymentShift(dependencies, input) {
+  const shiftId = normalizeOptionalText(input.shift_id, "shift_id");
+  if (shiftId === null && dependencies.features && dependencies.features.cashDrawer) {
+    throw new ValidationError("Payment activity requires an open shift");
+  }
+
+  if (shiftId === null) {
+    return shiftId;
+  }
+
+  const shift = await dependencies.shiftRepository.findById(shiftId);
+  if (!shift || shift.status !== "OPEN") {
+    throw new ValidationError("Payment activity requires an open shift");
+  }
+  if (input.actor_user_id && shift.user_id !== input.actor_user_id) {
+    throw new ForbiddenError("You can only record activity on your own shift");
+  }
+  return shiftId;
+}
+
+function validatePaymentAmount(customer, amount) {
+  const balanceInt = toMoneyInt(customer.current_balance, "current_balance");
+  if (balanceInt <= 0) {
+    throw new ValidationError("Customer has no outstanding balance to pay");
+  }
+
+  const paymentInt = toMoneyInt(amount, "amount");
+  if (paymentInt <= 0) {
+    throw new ValidationError("Payment amount must be greater than zero");
+  }
+  if (paymentInt > balanceInt) {
+    throw new ValidationError("Payment amount exceeds outstanding balance");
+  }
+
+  return {
+    balanceInt: balanceInt,
+    paymentInt: paymentInt
+  };
+}
+
+function updateCustomerBalance(customer, balanceInt, now) {
+  return Object.assign({}, customer, {
+    current_balance: fromMoneyInt(balanceInt),
+    updated_at: now
+  });
+}
+
+function buildPaymentTransaction(dependencies, input, customerId, shiftId, now) {
+  return createCreditTransactionEntity({
+    credit_tx_id: dependencies.idGenerator.nextId(),
+    customer_id: customerId,
+    sale_id: null,
+    shift_id: shiftId,
+    type: CREDIT_TRANSACTION_TYPES.PAYMENT,
+    amount: input.amount,
+    remarks: input.remarks,
+    created_by: input.created_by,
+    created_at: now
+  });
+}
+
 export function createCreateCustomerUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const fullName = requireNonEmptyText(safeInput.full_name, "full_name");
     const customerId = dependencies.idGenerator.nextId();
     const now = dependencies.clock.nowIso();
@@ -37,50 +152,12 @@ export function createCreateCustomerUseCase(dependencies) {
 
 export function createUpdateCustomerUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
-    const existing = await dependencies.customerRepository.findById(customerId);
-    if (!existing) {
-      throw new NotFoundError("Customer not found: " + customerId);
-    }
-
-    let fullName = existing.full_name;
-    if (safeInput.full_name !== undefined) {
-      fullName = requireNonEmptyText(safeInput.full_name, "full_name");
-    }
-
-    let phone = existing.phone;
-    if (safeInput.phone !== undefined) {
-      phone = safeInput.phone;
-    }
-
-    let address = existing.address;
-    if (safeInput.address !== undefined) {
-      address = safeInput.address;
-    }
-
-    let creditLimit = existing.credit_limit;
-    if (safeInput.credit_limit !== undefined) {
-      creditLimit = safeInput.credit_limit;
-    }
-
-    let isActive = existing.is_active;
-    if (safeInput.is_active !== undefined) {
-      isActive = safeInput.is_active;
-    }
+    const existing = await findCustomerOrThrow(dependencies.customerRepository, customerId);
 
     const now = dependencies.clock.nowIso();
-    const updated = createCustomerEntity({
-      customer_id: existing.customer_id,
-      full_name: fullName,
-      phone: phone,
-      address: address,
-      credit_limit: creditLimit,
-      current_balance: existing.current_balance,
-      is_active: isActive,
-      created_at: existing.created_at,
-      updated_at: now
-    });
+    const updated = createCustomerEntity(buildCustomerInput(existing, safeInput, now));
 
     await dependencies.customerRepository.save(updated);
     return updated;
@@ -89,19 +166,15 @@ export function createUpdateCustomerUseCase(dependencies) {
 
 export function createGetCustomerUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
-    const customer = await dependencies.customerRepository.findById(customerId);
-    if (!customer) {
-      throw new NotFoundError("Customer not found: " + customerId);
-    }
-    return customer;
+    return findCustomerOrThrow(dependencies.customerRepository, customerId);
   };
 }
 
 export function createListCustomersUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const query = normalizeOptionalText(safeInput.query, "query");
     if (query !== null) {
       return dependencies.customerRepository.search(query);
@@ -112,65 +185,21 @@ export function createListCustomersUseCase(dependencies) {
 
 export function createRecordPaymentUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     return dependencies.unitOfWork.run(async function runRecordPayment() {
       const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
-      const createdBy = requireNonEmptyText(safeInput.created_by, "created_by");
-      const shiftId = normalizeOptionalText(safeInput.shift_id, "shift_id");
-      if (shiftId === null && dependencies.features && dependencies.features.cashDrawer) {
-        throw new ValidationError("Payment activity requires an open shift");
-      }
-      if (shiftId !== null) {
-        const shift = await dependencies.shiftRepository.findById(shiftId);
-        if (!shift || shift.status !== "OPEN") {
-          throw new ValidationError("Payment activity requires an open shift");
-        }
-        if (safeInput.actor_user_id && shift.user_id !== safeInput.actor_user_id) {
-          throw new ForbiddenError("You can only record activity on your own shift");
-        }
-      }
-
-      const customer = await dependencies.customerRepository.findById(customerId);
-      if (!customer) {
-        throw new NotFoundError("Customer not found: " + customerId);
-      }
+      requireNonEmptyText(safeInput.created_by, "created_by");
+      const shiftId = await validatePaymentShift(dependencies, safeInput);
+      const customer = await findCustomerOrThrow(dependencies.customerRepository, customerId);
       if (!customer.is_active) {
         throw new ValidationError("Cannot record payment for inactive customer");
       }
 
-      const balanceInt = toMoneyInt(customer.current_balance, "current_balance");
-      if (balanceInt <= 0) {
-        throw new ValidationError("Customer has no outstanding balance to pay");
-      }
-
-      const paymentInt = toMoneyInt(safeInput.amount, "amount");
-      if (paymentInt <= 0) {
-        throw new ValidationError("Payment amount must be greater than zero");
-      }
-      if (paymentInt > balanceInt) {
-        throw new ValidationError("Payment amount exceeds outstanding balance");
-      }
-
-      const nextBalanceInt = balanceInt - paymentInt;
+      const payment = validatePaymentAmount(customer, safeInput.amount);
+      const nextBalanceInt = payment.balanceInt - payment.paymentInt;
       const now = dependencies.clock.nowIso();
-
-      const updatedCustomer = Object.assign({}, customer, {
-        current_balance: fromMoneyInt(nextBalanceInt),
-        updated_at: now
-      });
-
-      const txId = dependencies.idGenerator.nextId();
-      const transaction = createCreditTransactionEntity({
-        credit_tx_id: txId,
-        customer_id: customerId,
-        sale_id: null,
-        shift_id: shiftId,
-        type: CREDIT_TRANSACTION_TYPES.PAYMENT,
-        amount: safeInput.amount,
-        remarks: safeInput.remarks,
-        created_by: createdBy,
-        created_at: now
-      });
+      const updatedCustomer = updateCustomerBalance(customer, nextBalanceInt, now);
+      const transaction = buildPaymentTransaction(dependencies, safeInput, customerId, shiftId, now);
 
       await dependencies.customerRepository.save(updatedCustomer);
       await dependencies.creditTransactionRepository.save(transaction);
@@ -185,7 +214,7 @@ export function createRecordPaymentUseCase(dependencies) {
 
 export function createListCreditTransactionsUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
     const limit = parsePositiveLimit(safeInput.limit, 50, "limit");
     return dependencies.creditTransactionRepository.listByCustomerId(customerId, limit);

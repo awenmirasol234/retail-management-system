@@ -6,6 +6,21 @@ import {
   requireRouteParam
 } from "../shared/validation.js";
 
+function buildPaymentPayload(request, body) {
+  let createdBy = body.created_by;
+  let actorUserId = null;
+  if (request.user && request.user.username) {
+    createdBy = request.user.username;
+    actorUserId = request.user.user_id;
+  }
+
+  return Object.assign({}, body, {
+    customer_id: requireRouteParam(request.params, "customerId"),
+    created_by: createdBy,
+    actor_user_id: actorUserId
+  });
+}
+
 export function createCreditRouter(dependencies) {
   const router = express.Router();
 
@@ -37,17 +52,7 @@ export function createCreditRouter(dependencies) {
 
   router.post("/customers/:customerId/payments", async function recordPayment(request, response) {
     const body = requireObjectBody(request.body);
-    let createdBy = body.created_by;
-    let actorUserId = null;
-    if (request.user && request.user.username) {
-      createdBy = request.user.username;
-      actorUserId = request.user.user_id;
-    }
-    const payload = Object.assign({}, body, {
-      customer_id: requireRouteParam(request.params, "customerId"),
-      created_by: createdBy,
-      actor_user_id: actorUserId
-    });
+    const payload = buildPaymentPayload(request, body);
     const result = await dependencies.useCases.recordPayment(payload);
     response.status(201).json({ data: result });
   });

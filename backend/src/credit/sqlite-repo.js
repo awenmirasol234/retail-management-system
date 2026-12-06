@@ -11,6 +11,21 @@ function fromSqliteBool(intValue) {
   return intValue === 1;
 }
 
+function mapRows(rows, mapper) {
+  const list = [];
+  for (let index = 0; index < rows.length; index++) {
+    list.push(mapper(rows[index]));
+  }
+  return list;
+}
+
+function toNullableMoneyInt(value, fieldName) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return toMoneyInt(value, fieldName);
+}
+
 function mapCustomerRow(row) {
   if (!row) {
     return null;
@@ -88,10 +103,7 @@ export function createSqliteCustomerRepository(database) {
 
   return {
     async save(customer) {
-      let limitInt = null;
-      if (customer.credit_limit !== null && customer.credit_limit !== undefined) {
-        limitInt = toMoneyInt(customer.credit_limit, "credit_limit");
-      }
+      const limitInt = toNullableMoneyInt(customer.credit_limit, "credit_limit");
       const balanceInt = toMoneyInt(customer.current_balance, "current_balance");
 
       insertOrUpdateStmt.run(
@@ -115,21 +127,13 @@ export function createSqliteCustomerRepository(database) {
 
     async listAll() {
       const rows = listAllStmt.all();
-      const list = [];
-      for (let index = 0; index < rows.length; index++) {
-        list.push(mapCustomerRow(rows[index]));
-      }
-      return list;
+      return mapRows(rows, mapCustomerRow);
     },
 
     async search(query) {
       const pattern = "%" + query + "%";
       const rows = searchStmt.all(pattern, pattern);
-      const list = [];
-      for (let index = 0; index < rows.length; index++) {
-        list.push(mapCustomerRow(rows[index]));
-      }
-      return list;
+      return mapRows(rows, mapCustomerRow);
     }
   };
 }
@@ -191,21 +195,13 @@ export function createSqliteCreditTransactionRepository(database) {
     async listByCustomerId(customerId, limit) {
       const safeLimit = limit || 50;
       const rows = listByCustomerIdStmt.all(customerId, safeLimit);
-      const list = [];
-      for (let index = 0; index < rows.length; index++) {
-        list.push(mapCreditTransactionRow(rows[index]));
-      }
-      return list;
+      return mapRows(rows, mapCreditTransactionRow);
     },
 
     async listRecent(limit) {
       const safeLimit = limit || 50;
       const rows = listRecentStmt.all(safeLimit);
-      const list = [];
-      for (let index = 0; index < rows.length; index++) {
-        list.push(mapCreditTransactionRow(rows[index]));
-      }
-      return list;
+      return mapRows(rows, mapCreditTransactionRow);
     }
   };
 }
