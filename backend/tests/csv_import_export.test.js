@@ -130,7 +130,6 @@ async function startTestServer() {
   const runtime = createApp({
     databasePath: ":memory:",
     uploadsDir: uploadsDir,
-    operationMode: "single_user",
     features: { cashDrawer: false },
     clock: {
       nowIso() {

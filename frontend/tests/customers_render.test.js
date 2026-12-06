@@ -14,7 +14,7 @@ describe("Customers & Utang UI components", function () {
         currentUser: { username: "owner", role: "OWNER" }
       })
     );
-    expect(html).toContain("Customer Credit &amp; Utang");
+    expect(html).toContain("Customer Credit");
     expect(html).toContain("New Customer");
     expect(html).toContain("Search name, phone, address...");
     expect(html).toContain("md:hidden");
@@ -124,7 +124,7 @@ describe("Customers & Utang UI components", function () {
       if (ownerNav[index].key === "customers") {
         ownerHasCustomers = true;
         expect(ownerNav[index].shortLabel).toBe("Utang");
-        expect(ownerNav[index].pageTitle).toBe("Customer Credit & Utang");
+        expect(ownerNav[index].pageTitle).toBe("Customer Credit");
       }
     }
     expect(ownerHasCustomers).toBe(true);

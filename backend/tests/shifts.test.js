@@ -440,7 +440,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
       const appRoot = createApp({
         databasePath: ":memory:",
         enforceAuth: false,
-        operationMode: "multi_user",
         features: { cashDrawer: true }
       });
 

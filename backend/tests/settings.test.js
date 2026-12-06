@@ -133,7 +133,6 @@ describe("Store Settings Module", function () {
       const appRoot = createApp({
         databasePath: tempDbFile,
         enforceAuth: false,
-        operationMode: "multi_user",
         features: { cashDrawer: true }
       });
       activeDatabase = appRoot.database;
@@ -210,7 +209,6 @@ describe("Store Settings Module", function () {
       const appRoot = createApp({
         databasePath: ":memory:",
         enforceAuth: true,
-        operationMode: "multi_user",
         features: { cashDrawer: true }
       });
 

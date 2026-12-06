@@ -1,15 +1,13 @@
 # Feature Configuration
 
-Duane Store starts in **single-user mode**. The owner can use POS, inventory,
-sales, transactions, reports, settings, and the dashboard. Authentication is
-still required by default.
+Duane Store always runs in multi-user mode. Staff management and the `OWNER`
+and `CASHIER` roles are always available. Authentication is required by default.
 
 ## Optional features
 
 Set these environment variables before starting the backend:
 
 ```text
-STORE_OPERATION_MODE=single_user
 ENFORCE_AUTH=true
 ENABLE_CASH_DRAWER=false
 ENABLE_CUSTOMER_CREDIT=true
@@ -24,15 +22,12 @@ The application also requires `PORT`, `DATABASE_PATH`, and `UPLOADS_DIR` when
 started through `backend/src/server.js`. See the root README for local and
 Docker examples.
 
-`ENFORCE_AUTH` is separate from the store operation mode. It defaults to
-`true`; set it to `false` only for intentional local development access.
+`ENFORCE_AUTH` defaults to `true`; set it to `false` only for intentional local
+development access.
 
-Use `STORE_OPERATION_MODE=multi_user` to enable staff management and the
-`OWNER` and `CASHIER` roles.
 Cash drawer management is independent and must also be enabled:
 
 ```text
-STORE_OPERATION_MODE=multi_user
 ENABLE_CASH_DRAWER=true
 ```
 
@@ -50,7 +45,7 @@ The current defaults are:
 | Product images | Enabled |
 | Database backup | Enabled |
 | Cash drawer | Disabled |
-| Staff management and roles | Disabled in `single_user` mode |
+| Staff management and roles | Enabled |
 
 To see the active configuration, request:
 

@@ -26,7 +26,6 @@ async function startSecurityTestServer(options) {
       databasePath: ":memory:",
       uploadsDir: uploadsDir,
       enforceAuth: true,
-      operationMode: "multi_user",
       features: { cashDrawer: true }
     },
     options

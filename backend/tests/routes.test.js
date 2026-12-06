@@ -29,7 +29,6 @@ async function startTestServer(serverOptions) {
       uploadsDir: uploadsDir,
       fetch: options.fetch,
       dnsLookup: options.dnsLookup,
-      operationMode: "multi_user",
       features: { cashDrawer: options.cashDrawerEnabled !== false },
     clock: {
       nowIso() {

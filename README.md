@@ -79,9 +79,9 @@ from the repository root. It builds the frontend, starts the backend on port
 
 ## 3. Feature Configuration
 
-The default configuration is for one owner. Optional features such as staff
-management, cash drawer management, customer credit, and selling options can
-be enabled with environment variables. See
+Staff management and roles are always enabled. Optional features such as cash
+drawer management, customer credit, and selling options can be configured with
+environment variables. See
 [docs/feature-configuration.md](docs/feature-configuration.md) for the short
 beginner guide and examples.
 
