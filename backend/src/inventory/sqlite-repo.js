@@ -97,6 +97,14 @@ function mapSupplierRow(row) {
   };
 }
 
+function mapRows(rows, mapRow) {
+  const results = [];
+  for (let index = 0; index < rows.length; index = index + 1) {
+    results.push(mapRow(rows[index]));
+  }
+  return results;
+}
+
 export function createSqliteProductRepository(database) {
   const findByIdStmt = database.prepare("SELECT * FROM products WHERE product_id = ?");
   const findByBarcodeStmt = database.prepare(
@@ -140,12 +148,7 @@ export function createSqliteProductRepository(database) {
       return mapProductRow(findByBarcodeStmt.get(barcode));
     },
     async listAll() {
-      const rows = listAllStmt.all();
-      const results = [];
-      for (let index = 0; index < rows.length; index++) {
-        results.push(mapProductRow(rows[index]));
-      }
-      return results;
+      return mapRows(listAllStmt.all(), mapProductRow);
     },
     async save(product) {
       upsertStmt.run({
@@ -203,12 +206,7 @@ export function createSqliteSellingOptionRepository(database) {
       return mapSellingOptionRow(findByBarcodeStmt.get(barcode));
     },
     async listByProductId(productId) {
-      const rows = listByProductStmt.all(productId);
-      const results = [];
-      for (let index = 0; index < rows.length; index++) {
-        results.push(mapSellingOptionRow(rows[index]));
-      }
-      return results;
+      return mapRows(listByProductStmt.all(productId), mapSellingOptionRow);
     },
     async save(option) {
       upsertStmt.run({
@@ -257,12 +255,7 @@ export function createSqliteInventoryTransactionRepository(database) {
       });
     },
     async listByProductId(productId) {
-      const rows = listByProductStmt.all(productId);
-      const results = [];
-      for (let index = 0; index < rows.length; index++) {
-        results.push(mapInventoryTransactionRow(rows[index]));
-      }
-      return results;
+      return mapRows(listByProductStmt.all(productId), mapInventoryTransactionRow);
     }
   };
 }
@@ -283,12 +276,7 @@ export function createSqliteCategoryRepository(database) {
 
   return {
     async listAll() {
-      const rows = listAllStmt.all();
-      const results = [];
-      for (let index = 0; index < rows.length; index++) {
-        results.push(mapCategoryRow(rows[index]));
-      }
-      return results;
+      return mapRows(listAllStmt.all(), mapCategoryRow);
     },
     async findById(categoryId) {
       return mapCategoryRow(findByIdStmt.get(categoryId));
@@ -320,12 +308,7 @@ export function createSqliteSupplierRepository(database) {
 
   return {
     async listAll() {
-      const rows = listAllStmt.all();
-      const results = [];
-      for (let index = 0; index < rows.length; index++) {
-        results.push(mapSupplierRow(rows[index]));
-      }
-      return results;
+      return mapRows(listAllStmt.all(), mapSupplierRow);
     },
     async findById(supplierId) {
       return mapSupplierRow(findByIdStmt.get(supplierId));
@@ -361,12 +344,7 @@ export function createSqliteUnitRepository(database) {
 
   return {
     async listAll() {
-      const rows = listAllStmt.all();
-      const results = [];
-      for (let index = 0; index < rows.length; index = index + 1) {
-        results.push(mapUnitRow(rows[index]));
-      }
-      return results;
+      return mapRows(listAllStmt.all(), mapUnitRow);
     }
   };
 }

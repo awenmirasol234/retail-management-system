@@ -21,6 +21,58 @@ function createProductImageUpload() {
   });
 }
 
+function getCreatedBy(request, fallback) {
+  if (request.user && request.user.username) {
+    return request.user.username;
+  }
+  return fallback;
+}
+
+function isRemoteImageUrl(imageUrl) {
+  return (
+    imageUrl &&
+    (imageUrl.startsWith("http://") || imageUrl.startsWith("https://"))
+  );
+}
+
+async function saveImportedProductImages(dependencies, result, onProgress) {
+  if (!dependencies.uploadsDir || !Array.isArray(result.products)) {
+    return;
+  }
+
+  const imageProducts = result.products.filter(function hasRemoteImage(product) {
+    return isRemoteImageUrl(product.image_url);
+  });
+
+  for (let index = 0; index < imageProducts.length; index = index + 1) {
+    const product = imageProducts[index];
+    try {
+      const updated = await dependencies.useCases.saveProductImage({
+        product_id: product.product_id,
+        url: product.image_url
+      });
+      product.image_url = updated.image_url;
+    } catch {
+      if (!Array.isArray(result.image_warnings)) {
+        result.image_warnings = [];
+      }
+      result.image_warnings.push({
+        product_id: product.product_id,
+        message: "Product image could not be downloaded"
+      });
+    }
+
+    if (typeof onProgress === "function" && imageProducts.length > 0) {
+      onProgress({
+        stage: "importing",
+        percent: 95 + Math.round(((index + 1) / imageProducts.length) * 4),
+        processed: result.imported_count,
+        total: result.imported_count
+      });
+    }
+  }
+}
+
 export function createInventoryRouter(dependencies) {
   const router = express.Router();
   const upload = createProductImageUpload();
@@ -93,10 +145,7 @@ export function createInventoryRouter(dependencies) {
         throw new ValidationError("Only Excel (.xlsx) and CSV (.csv) files are supported for product import");
       }
 
-      let createdBy = "system";
-      if (request.user && request.user.username) {
-        createdBy = request.user.username;
-      }
+      const createdBy = getCreatedBy(request, "system");
       const updateExisting =
         request.body &&
         (request.body.update_existing === "true" ||
@@ -147,42 +196,11 @@ export function createInventoryRouter(dependencies) {
           });
         }
 
-        if (dependencies.uploadsDir && Array.isArray(result.products)) {
-          const imageProducts = result.products.filter(function hasRemoteImage(product) {
-            return (
-              product.image_url &&
-              (product.image_url.startsWith("http://") || product.image_url.startsWith("https://"))
-            );
-          });
-          for (let i = 0; i < imageProducts.length; i = i + 1) {
-            const product = imageProducts[i];
-            try {
-              const updated = await dependencies.useCases.saveProductImage({
-                product_id: product.product_id,
-                url: product.image_url
-              });
-              product.image_url = updated.image_url;
-            } catch {
-              if (!Array.isArray(result.image_warnings)) {
-                result.image_warnings = [];
-              }
-              result.image_warnings.push({
-                product_id: product.product_id,
-                message: "Product image could not be downloaded"
-              });
-            }
-            if (wantsStream && imageProducts.length > 0) {
-              const imgPercent = 95 + Math.round(((i + 1) / imageProducts.length) * 4);
-              writeStreamEvent({
-                type: "progress",
-                stage: "importing",
-                percent: imgPercent,
-                processed: result.imported_count,
-                total: result.imported_count
-              });
-            }
+        await saveImportedProductImages(dependencies, result, function reportImageProgress(progress) {
+          if (wantsStream) {
+            writeStreamEvent(Object.assign({ type: "progress" }, progress));
           }
-        }
+        });
 
         if (wantsStream) {
           writeStreamEvent({
@@ -237,10 +255,7 @@ export function createInventoryRouter(dependencies) {
 
   router.post("/products", async function createProduct(request, response) {
     const body = requireObjectBody(request.body);
-    let createdBy = body.created_by || "system";
-    if (request.user && request.user.username) {
-      createdBy = request.user.username;
-    }
+    const createdBy = getCreatedBy(request, body.created_by || "system");
     const created = await dependencies.useCases.createProduct(
       Object.assign({}, body, { created_by: createdBy })
     );
@@ -340,10 +355,7 @@ export function createInventoryRouter(dependencies) {
 
   router.post("/inventory/stock-in", async function stockIn(request, response) {
     const body = requireObjectBody(request.body);
-    let createdBy = body.created_by || "system";
-    if (request.user && request.user.username) {
-      createdBy = request.user.username;
-    }
+    const createdBy = getCreatedBy(request, body.created_by || "system");
     const result = await dependencies.useCases.stockIn(
       Object.assign({}, body, { created_by: createdBy })
     );
