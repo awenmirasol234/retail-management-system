@@ -1,3 +1,16 @@
+function getSalesItemsInRange(statement, fromDate, toDate) {
+  return statement.all(
+    fromDate,
+    toDate,
+    fromDate,
+    toDate,
+    fromDate,
+    toDate,
+    fromDate,
+    toDate
+  );
+}
+
 export function createSqliteReportsRepository(database) {
   // shortcut: date() SQL expression scans table without index seek, upgrade to UTC timestamp range bounds when sales table exceeds ~100k rows.
   const MANILA_SQL_OFFSET = "'+8 hours'";
@@ -183,31 +196,13 @@ export function createSqliteReportsRepository(database) {
       return {
         sales: salesSummaryStmt.get(fromDate, toDate),
         returns: returnsSummaryStmt.get(fromDate, toDate),
-        items: salesItemsInRangeStmt.all(
-          fromDate,
-          toDate,
-          fromDate,
-          toDate,
-          fromDate,
-          toDate,
-          fromDate,
-          toDate
-        ),
+        items: getSalesItemsInRange(salesItemsInRangeStmt, fromDate, toDate),
         products: activeProductsStmt.all()
       };
     },
 
     async getSalesItems(fromDate, toDate) {
-      return salesItemsInRangeStmt.all(
-        fromDate,
-        toDate,
-        fromDate,
-        toDate,
-        fromDate,
-        toDate,
-        fromDate,
-        toDate
-      );
+      return getSalesItemsInRange(salesItemsInRangeStmt, fromDate, toDate);
     },
 
     async getDailySalesRows(fromDate, toDate) {

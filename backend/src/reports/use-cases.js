@@ -15,7 +15,7 @@ import {
 } from "./domain.js";
 
 function resolveReportRange(dependencies, input) {
-  const safeInput = input || {};
+  const safeInput = normalizeReportInput(input);
   const today = dependencies.clock.todayManilaIsoDate();
   const fromDate = resolveReportDate(safeInput.from, today, "from");
   const toDate = resolveReportDate(safeInput.to, today, "to");
@@ -28,9 +28,56 @@ function resolveReportRange(dependencies, input) {
   };
 }
 
+function normalizeReportInput(input) {
+  if (!input) {
+    return {};
+  }
+  return input;
+}
+
+function getReportRows(dependencies, input, readerName) {
+  const safeInput = normalizeReportInput(input);
+  const range = resolveReportRange(dependencies, safeInput);
+  return dependencies.reportsRepository[readerName](range.fromDate, range.toDate);
+}
+
+function mapStockMovementRow(row) {
+  return {
+    transaction_id: row.transaction_id,
+    product_id: row.product_id,
+    product_name: row.product_name,
+    base_unit: row.base_unit,
+    transaction_type: row.transaction_type,
+    quantity: fromQuantityInt(row.quantity_int),
+    unit_cost: fromMoneyInt(row.unit_cost_int),
+    reference_number: row.reference_number,
+    remarks: row.remarks,
+    supplier_name: row.supplier_name,
+    created_by: row.created_by,
+    created_at: row.created_at
+  };
+}
+
+function mapTransactionRow(row) {
+  return {
+    sale_id: row.sale_id,
+    receipt_number: row.receipt_number,
+    payment_method: row.payment_method,
+    subtotal_amount: fromMoneyInt(row.subtotal_amount_int),
+    discount_amount: fromMoneyInt(row.discount_amount_int),
+    total_amount: fromMoneyInt(row.total_amount_int),
+    cash_amount: fromMoneyInt(row.cash_amount_int),
+    credit_amount: fromMoneyInt(row.credit_amount_int),
+    status: row.status,
+    items_count: row.items_count,
+    created_by: row.created_by,
+    created_at: row.created_at
+  };
+}
+
 export function createGetReportsSummaryUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeReportInput(input);
     const range = resolveReportRange(dependencies, safeInput);
     const rows = await dependencies.reportsRepository.getSummaryRows(range.fromDate, range.toDate);
     const totalCogsInt = calculateTotalCogsInt(rows.items);
@@ -62,7 +109,7 @@ export function createGetReportsSummaryUseCase(dependencies) {
 
 export function createGetTopProductsUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeReportInput(input);
     const range = resolveReportRange(dependencies, safeInput);
     const limit = parsePositiveLimit(safeInput.limit, 10, "limit");
     const itemRows = await dependencies.reportsRepository.getSalesItems(range.fromDate, range.toDate);
@@ -72,7 +119,7 @@ export function createGetTopProductsUseCase(dependencies) {
 
 export function createGetDailyBreakdownUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeReportInput(input);
     const range = resolveReportRange(dependencies, safeInput);
     const dailyRows = await dependencies.reportsRepository.getDailySalesRows(
       range.fromDate,
@@ -85,7 +132,7 @@ export function createGetDailyBreakdownUseCase(dependencies) {
 
 export function createGetCategorySalesUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeReportInput(input);
     const range = resolveReportRange(dependencies, safeInput);
     const itemRows = await dependencies.reportsRepository.getSalesItems(range.fromDate, range.toDate);
     return buildCategorySales(itemRows);
@@ -94,26 +141,10 @@ export function createGetCategorySalesUseCase(dependencies) {
 
 export function createGetStockMovementReportUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
-    const range = resolveReportRange(dependencies, safeInput);
-    const rows = await dependencies.reportsRepository.getStockMovementRows(range.fromDate, range.toDate);
+    const rows = await getReportRows(dependencies, input, "getStockMovementRows");
     const results = [];
     for (let index = 0; index < rows.length; index++) {
-      const row = rows[index];
-      results.push({
-        transaction_id: row.transaction_id,
-        product_id: row.product_id,
-        product_name: row.product_name,
-        base_unit: row.base_unit,
-        transaction_type: row.transaction_type,
-        quantity: fromQuantityInt(row.quantity_int),
-        unit_cost: fromMoneyInt(row.unit_cost_int),
-        reference_number: row.reference_number,
-        remarks: row.remarks,
-        supplier_name: row.supplier_name,
-        created_by: row.created_by,
-        created_at: row.created_at
-      });
+      results.push(mapStockMovementRow(rows[index]));
     }
     return results;
   };
@@ -121,26 +152,10 @@ export function createGetStockMovementReportUseCase(dependencies) {
 
 export function createGetTransactionsReportUseCase(dependencies) {
   return async function execute(input) {
-    const safeInput = input || {};
-    const range = resolveReportRange(dependencies, safeInput);
-    const rows = await dependencies.reportsRepository.getTransactionRows(range.fromDate, range.toDate);
+    const rows = await getReportRows(dependencies, input, "getTransactionRows");
     const results = [];
     for (let index = 0; index < rows.length; index++) {
-      const row = rows[index];
-      results.push({
-        sale_id: row.sale_id,
-        receipt_number: row.receipt_number,
-        payment_method: row.payment_method,
-        subtotal_amount: fromMoneyInt(row.subtotal_amount_int),
-        discount_amount: fromMoneyInt(row.discount_amount_int),
-        total_amount: fromMoneyInt(row.total_amount_int),
-        cash_amount: fromMoneyInt(row.cash_amount_int),
-        credit_amount: fromMoneyInt(row.credit_amount_int),
-        status: row.status,
-        items_count: row.items_count,
-        created_by: row.created_by,
-        created_at: row.created_at
-      });
+      results.push(mapTransactionRow(rows[index]));
     }
     return results;
   };
