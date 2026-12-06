@@ -33,11 +33,45 @@ function readSeedStats(database) {
   };
 }
 
-export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData) {
-  let resolvedPath = targetDbPath;
-  if (!resolvedPath) {
-    resolvedPath = path.resolve(import.meta.dirname, "../../data/store.db");
+function resolveSeedDatabasePath(targetDbPath) {
+  if (targetDbPath) {
+    return targetDbPath;
   }
+  return path.resolve(import.meta.dirname, "../../data/store.db");
+}
+
+function clearSeedData(database) {
+  database.exec(`
+    DELETE FROM sales_return_items;
+    DELETE FROM sales_returns;
+    DELETE FROM credit_transactions;
+    DELETE FROM expenses;
+    DELETE FROM cash_movements;
+    DELETE FROM sales_items;
+    DELETE FROM sales_transactions;
+    DELETE FROM cashier_shifts;
+    DELETE FROM receipt_sequences;
+    DELETE FROM inventory_transactions;
+    DELETE FROM product_selling_options;
+    DELETE FROM products;
+    DELETE FROM suppliers;
+    DELETE FROM product_categories;
+    DELETE FROM product_units;
+    DELETE FROM customers;
+    DELETE FROM user_sessions;
+    DELETE FROM users;
+  `);
+}
+
+async function cleanSeedDatabase(database) {
+  const unitOfWork = createSqliteUnitOfWork(database);
+  await unitOfWork.run(async function runClean() {
+    clearSeedData(database);
+  });
+}
+
+export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData) {
+  const resolvedPath = resolveSeedDatabasePath(targetDbPath);
 
   const database = openSqliteDatabase(resolvedPath);
   const idGen = createDefaultIdGenerator();
@@ -46,27 +80,7 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
 
   try {
     if (shouldClean) {
-      const unitOfWork = createSqliteUnitOfWork(database);
-      await unitOfWork.run(async function runClean() {
-        database.exec("DELETE FROM sales_return_items");
-        database.exec("DELETE FROM sales_returns");
-        database.exec("DELETE FROM credit_transactions");
-        database.exec("DELETE FROM expenses");
-        database.exec("DELETE FROM cash_movements");
-        database.exec("DELETE FROM sales_items");
-        database.exec("DELETE FROM sales_transactions");
-        database.exec("DELETE FROM cashier_shifts");
-        database.exec("DELETE FROM receipt_sequences");
-        database.exec("DELETE FROM inventory_transactions");
-        database.exec("DELETE FROM product_selling_options");
-        database.exec("DELETE FROM products");
-        database.exec("DELETE FROM suppliers");
-        database.exec("DELETE FROM product_categories");
-        database.exec("DELETE FROM product_units");
-        database.exec("DELETE FROM customers");
-        database.exec("DELETE FROM user_sessions");
-        database.exec("DELETE FROM users");
-      });
+      await cleanSeedDatabase(database);
     }
 
     // 0. Seed Base Units
