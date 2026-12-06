@@ -1,19 +1,17 @@
 // RFC 4180 compliant CSV parser and serializer
 
-export function parseCsv(csvText) {
+function normalizeCsvText(csvText) {
   if (typeof csvText !== "string") {
-    return { headers: [], rows: [], rowCount: 0 };
+    return null;
   }
-
-  // Strip leading UTF-8 Byte Order Mark (BOM) if present
   let text = csvText;
   if (text.charCodeAt(0) === 0xfeff) {
     text = text.slice(1);
   }
+  return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+}
 
-  // Normalize line endings
-  text = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-
+function parseCsvRecords(text) {
   const records = [];
   let currentRow = [];
   let currentField = "";
@@ -78,12 +76,10 @@ export function parseCsv(csvText) {
     }
   }
 
-  if (records.length === 0) {
-    return { headers: [], rows: [], rowCount: 0 };
-  }
+  return records;
+}
 
-  // First row is headers
-  const rawHeaders = records[0];
+function normalizeHeaders(rawHeaders) {
   const headers = [];
   for (let h = 0; h < rawHeaders.length; h = h + 1) {
     let headerName = rawHeaders[h].trim();
@@ -92,7 +88,10 @@ export function parseCsv(csvText) {
     }
     headers.push(headerName);
   }
+  return headers;
+}
 
+function mapCsvRows(records, headers) {
   const rows = [];
   for (let r = 1; r < records.length; r = r + 1) {
     const record = records[r];
@@ -111,7 +110,20 @@ export function parseCsv(csvText) {
     }
     rows.push(rowObj);
   }
+  return rows;
+}
 
+export function parseCsv(csvText) {
+  const text = normalizeCsvText(csvText);
+  if (text === null) {
+    return { headers: [], rows: [], rowCount: 0 };
+  }
+  const records = parseCsvRecords(text);
+  if (records.length === 0) {
+    return { headers: [], rows: [], rowCount: 0 };
+  }
+  const headers = normalizeHeaders(records[0]);
+  const rows = mapCsvRows(records, headers);
   return {
     headers: headers,
     rows: rows,

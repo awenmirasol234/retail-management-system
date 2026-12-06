@@ -84,18 +84,15 @@ function extractCellText(cell) {
   return cellStr;
 }
 
-export async function parseXlsx(buffer) {
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer);
-
+function findProductsWorksheet(workbook) {
   let worksheet = workbook.getWorksheet("Products");
   if (!worksheet) {
     worksheet = workbook.worksheets[0];
   }
-  if (!worksheet) {
-    return { headers: [], rows: [], rowCount: 0 };
-  }
+  return worksheet;
+}
 
+function readWorksheetHeaders(worksheet) {
   const headerRow = worksheet.getRow(1);
   const headers = [];
   headerRow.eachCell({ includeEmpty: false }, function extractHeader(cell, colNumber) {
@@ -115,11 +112,14 @@ export async function parseXlsx(buffer) {
       });
     }
   });
+  return headers;
+}
 
-  if (headers.length === 0) {
-    return { headers: [], rows: [], rowCount: 0 };
-  }
+function isUntouchedTemplateRow(row) {
+  return !row["product_name"] && !row["barcode"] && !row["base_unit"];
+}
 
+function readWorksheetRows(worksheet, headers) {
   const rows = [];
   for (let r = 2; r <= worksheet.rowCount; r = r + 1) {
     const row = worksheet.getRow(r);
@@ -135,16 +135,25 @@ export async function parseXlsx(buffer) {
       rowObj[header.normKey] = cellStr;
     }
 
-    const isUntouchedTemplateRow =
-      !rowObj["product_name"] &&
-      !rowObj["barcode"] &&
-      !rowObj["base_unit"];
-
-    if (hasValue && !isUntouchedTemplateRow) {
+    if (hasValue && !isUntouchedTemplateRow(rowObj)) {
       rows.push(rowObj);
     }
   }
+  return rows;
+}
 
+export async function parseXlsx(buffer) {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const worksheet = findProductsWorksheet(workbook);
+  if (!worksheet) {
+    return { headers: [], rows: [], rowCount: 0 };
+  }
+  const headers = readWorksheetHeaders(worksheet);
+  if (headers.length === 0) {
+    return { headers: [], rows: [], rowCount: 0 };
+  }
+  const rows = readWorksheetRows(worksheet, headers);
   return {
     headers: headers.map(function getHeaderKey(h) {
       return h.originalKey;
@@ -233,6 +242,20 @@ function createProductsWorkbookBase(options) {
   };
 }
 
+function createListValidation(formula, allowBlank, errorTitle, errorMessage) {
+  const validation = {
+    type: "list",
+    allowBlank: allowBlank,
+    formulae: [formula]
+  };
+  if (errorTitle) {
+    validation.showErrorMessage = true;
+    validation.errorTitle = errorTitle;
+    validation.error = errorMessage;
+  }
+  return validation;
+}
+
 function attachProductValidations(productsSheet, catCount, unitCount, maxRow, includeErrorMessages) {
   const catEndRow = Math.max(catCount + 1, 2);
   const unitEndRow = Math.max(unitCount + 1, 2);
@@ -240,41 +263,43 @@ function attachProductValidations(productsSheet, catCount, unitCount, maxRow, in
   for (let r = 2; r <= maxRow; r = r + 1) {
     const rowRef = String(r);
     if (catCount > 0) {
-      const catValidation = {
-        type: "list",
-        allowBlank: true,
-        formulae: ["ReferenceData!$A$2:$A$" + String(catEndRow)]
-      };
+      let catValidation;
       if (includeErrorMessages) {
-        catValidation.showErrorMessage = true;
-        catValidation.errorTitle = "Invalid Category";
-        catValidation.error = "Please select a category from the dropdown or type a category name.";
+        catValidation = createListValidation(
+          "ReferenceData!$A$2:$A$" + String(catEndRow),
+          true,
+          "Invalid Category",
+          "Please select a category from the dropdown or type a category name."
+        );
+      } else {
+        catValidation = createListValidation(
+          "ReferenceData!$A$2:$A$" + String(catEndRow),
+          true
+        );
       }
       productsSheet.getCell("C" + rowRef).dataValidation = catValidation;
     }
 
-    const unitValidation = {
-      type: "list",
-      allowBlank: false,
-      formulae: ["ReferenceData!$B$2:$B$" + String(unitEndRow)]
-    };
+    let unitValidation;
     if (includeErrorMessages) {
-      unitValidation.showErrorMessage = true;
-      unitValidation.errorTitle = "Invalid Unit";
-      unitValidation.error = "Please select a valid base unit from the dropdown list.";
+      unitValidation = createListValidation(
+        "ReferenceData!$B$2:$B$" + String(unitEndRow),
+        false,
+        "Invalid Unit",
+        "Please select a valid base unit from the dropdown list."
+      );
+    } else {
+      unitValidation = createListValidation(
+        "ReferenceData!$B$2:$B$" + String(unitEndRow),
+        false
+      );
     }
     productsSheet.getCell("F" + rowRef).dataValidation = unitValidation;
 
-    productsSheet.getCell("K" + rowRef).dataValidation = {
-      type: "list",
-      allowBlank: true,
-      formulae: ['"true,false"']
-    };
-    productsSheet.getCell("L" + rowRef).dataValidation = {
-      type: "list",
-      allowBlank: true,
-      formulae: ['"true,false"']
-    };
+    productsSheet.getCell("K" + rowRef).dataValidation =
+      createListValidation('"true,false"', true);
+    productsSheet.getCell("L" + rowRef).dataValidation =
+      createListValidation('"true,false"', true);
   }
 }
 
