@@ -37,31 +37,65 @@ export function isSyncDue(settings, nowIso) {
   return nowMs - lastMs >= intervalMs;
 }
 
+function resolveFetch(dependencies) {
+  if (dependencies.fetchImpl) {
+    return dependencies.fetchImpl;
+  }
+  if (typeof fetch === "function") {
+    return fetch;
+  }
+  return null;
+}
+
+function resolveTimeout(dependencies) {
+  const timeoutMs = Number(dependencies.timeoutMs);
+  if (Number.isInteger(timeoutMs) && timeoutMs > 0) {
+    return timeoutMs;
+  }
+  return DEFAULT_UPLOAD_TIMEOUT_MS;
+}
+
+function validateUploadOptions(options) {
+  if (!options || !options.url) {
+    throw new CloudSyncFailedError("Cloud sync URL is required");
+  }
+}
+
+function createUploadHeaders(options) {
+  const headers = {
+    "Content-Type": "application/octet-stream",
+    "X-Backup-Filename": String(options.filename || "storeflow-backup.db")
+  };
+  if (options.storeName) {
+    headers["X-Store-Name"] = String(options.storeName);
+  }
+  if (options.syncedAt) {
+    headers["X-Synced-At"] = String(options.syncedAt);
+  }
+  return headers;
+}
+
+function getUploadError(error) {
+  if (error instanceof CloudSyncFailedError) {
+    return error;
+  }
+  if (error && error.name === "AbortError") {
+    return new CloudSyncFailedError("Cloud sync upload timed out");
+  }
+  return new CloudSyncFailedError("Cloud sync upload failed");
+}
+
 export function createHttpCloudSyncUploader(dependencies) {
-  let safeDeps = dependencies;
-  if (!safeDeps) {
-    safeDeps = {};
-  }
-
-  let fetchImpl = safeDeps.fetchImpl;
-  if (!fetchImpl && typeof fetch === "function") {
-    fetchImpl = fetch;
-  }
-
-  let timeoutMs = Number(safeDeps.timeoutMs);
-  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
-    timeoutMs = DEFAULT_UPLOAD_TIMEOUT_MS;
-  }
+  const safeDependencies = dependencies || {};
+  const fetchImpl = resolveFetch(safeDependencies);
+  const timeoutMs = resolveTimeout(safeDependencies);
 
   return {
     async uploadBackup(options) {
       if (!fetchImpl) {
         throw new CloudSyncFailedError("HTTP fetch is not available in this runtime");
       }
-      if (!options || !options.url) {
-        throw new CloudSyncFailedError("Cloud sync URL is required");
-      }
-
+      validateUploadOptions(options);
       const fileBuffer = await fs.promises.readFile(options.filePath);
       const controller = new AbortController();
       const timer = setTimeout(function abortUpload() {
@@ -69,20 +103,9 @@ export function createHttpCloudSyncUploader(dependencies) {
       }, timeoutMs);
 
       try {
-        const headers = {
-          "Content-Type": "application/octet-stream",
-          "X-Backup-Filename": String(options.filename || "storeflow-backup.db")
-        };
-        if (options.storeName) {
-          headers["X-Store-Name"] = String(options.storeName);
-        }
-        if (options.syncedAt) {
-          headers["X-Synced-At"] = String(options.syncedAt);
-        }
-
         const response = await fetchImpl(options.url, {
           method: "POST",
-          headers: headers,
+          headers: createUploadHeaders(options),
           body: fileBuffer,
           signal: controller.signal
         });
@@ -95,13 +118,7 @@ export function createHttpCloudSyncUploader(dependencies) {
           throw new CloudSyncFailedError("Cloud sync endpoint returned HTTP " + statusLabel);
         }
       } catch (error) {
-        if (error instanceof CloudSyncFailedError) {
-          throw error;
-        }
-        if (error && error.name === "AbortError") {
-          throw new CloudSyncFailedError("Cloud sync upload timed out");
-        }
-        throw new CloudSyncFailedError("Cloud sync upload failed");
+        throw getUploadError(error);
       } finally {
         clearTimeout(timer);
       }

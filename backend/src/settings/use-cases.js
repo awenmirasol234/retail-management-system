@@ -1,6 +1,56 @@
 import { CloudSyncFailedError, validateStoreSettings } from "./domain.js";
 import { ValidationError } from "../shared/errors.js";
 
+const NORMALIZED_STRING_FIELDS = [
+  "store_name", "tagline", "address", "phone", "tax_number",
+  "receipt_header", "receipt_footer", "cloud_sync_url"
+];
+const TOGGLE_FIELDS = ["sound_enabled", "show_cashier_on_receipt", "cloud_sync_enabled"];
+
+function applyStringUpdates(settings, input) {
+  for (const field of NORMALIZED_STRING_FIELDS) {
+    if (input[field] !== undefined) {
+      if (input[field] === null) {
+        settings[field] = "";
+      } else {
+        settings[field] = input[field].trim();
+      }
+    }
+  }
+}
+
+function applyNumericUpdates(settings, input) {
+  if (input.default_low_stock_threshold !== undefined) {
+    settings.default_low_stock_threshold = Number(input.default_low_stock_threshold);
+  }
+  for (const field of TOGGLE_FIELDS) {
+    if (input[field] === undefined) {
+      continue;
+    }
+    if (input[field] === true) {
+      settings[field] = 1;
+    } else if (input[field] === false) {
+      settings[field] = 0;
+    } else {
+      settings[field] = input[field];
+    }
+  }
+}
+
+function applyIntervalUpdate(settings, input) {
+  if (input.cloud_sync_interval !== undefined) {
+    settings.cloud_sync_interval = input.cloud_sync_interval;
+  }
+}
+
+function mergeSettings(current, input, updatedAt) {
+  const updated = Object.assign({}, current, { updated_at: updatedAt });
+  applyStringUpdates(updated, input);
+  applyNumericUpdates(updated, input);
+  applyIntervalUpdate(updated, input);
+  return updated;
+}
+
 export function createGetSettingsUseCase(dependencies) {
   const settingsRepository = dependencies.settingsRepository;
   async function getSettings() {
@@ -18,52 +68,7 @@ export function createUpdateSettingsUseCase(dependencies) {
     const current = await settingsRepository.getSettings();
     const nowIso = clock.nowIso();
 
-    const updated = Object.assign({}, current, { updated_at: nowIso });
-
-    const stringFields = [
-      "store_name",
-      "tagline",
-      "address",
-      "phone",
-      "tax_number",
-      "receipt_header",
-      "receipt_footer",
-      "cloud_sync_url"
-    ];
-    for (let i = 0; i < stringFields.length; i = i + 1) {
-      const field = stringFields[i];
-      if (input[field] !== undefined) {
-        if (input[field] === null) {
-          updated[field] = "";
-        } else {
-          updated[field] = input[field].trim();
-        }
-      }
-    }
-
-    if (input.default_low_stock_threshold !== undefined) {
-      updated.default_low_stock_threshold = Number(input.default_low_stock_threshold);
-    }
-
-    if (input.cloud_sync_interval !== undefined) {
-      updated.cloud_sync_interval = input.cloud_sync_interval;
-    }
-
-    const toggleFields = ["sound_enabled", "show_cashier_on_receipt", "cloud_sync_enabled"];
-    for (let i = 0; i < toggleFields.length; i = i + 1) {
-      const field = toggleFields[i];
-      if (input[field] === undefined) {
-        continue;
-      }
-      if (input[field] === true) {
-        updated[field] = 1;
-      } else if (input[field] === false) {
-        updated[field] = 0;
-      } else {
-        updated[field] = input[field];
-      }
-    }
-
+    const updated = mergeSettings(current, input, nowIso);
     await settingsRepository.saveSettings(updated);
     return updated;
   }
