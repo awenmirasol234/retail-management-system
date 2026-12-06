@@ -21,6 +21,7 @@ afterEach(async function closeTestResources() {
 async function startServer() {
   const runtime = createApp({
     databasePath: ":memory:",
+    enforceAuth: false,
     features: { cashDrawer: true },
     clock: {
       nowIso() {

@@ -1,8 +1,9 @@
 import path from "node:path";
 import express from "express";
 import multer from "multer";
-import { DomainError } from "./shared/errors.js";
+import { DomainError, ValidationError } from "./shared/errors.js";
 import { createSecurityHeadersMiddleware } from "./shared/security-headers.js";
+import { createCorsMiddleware } from "./shared/cors.js";
 import { createDefaultIdGenerator, createSystemClock } from "./shared/ports.js";
 import { createFeatureConfig, getFeatureCapabilities, requireFeature } from "./shared/features.js";
 import { createSqliteUnitOfWork, openSqliteDatabase } from "./db/sqlite.js";
@@ -33,11 +34,13 @@ import {
   createListUnitsUseCase,
   createLookupBarcodeUseCase,
   createCreateProductUseCase,
+  createSaveProductImageUseCase,
   createSaveSellingOptionUseCase,
   createStockInUseCase,
   createUpdateProductUseCase
 } from "./inventory/use-cases.js";
 import { createInventoryRouter } from "./inventory/routes.js";
+import { createProductImageService } from "./inventory/image-service.js";
 import { createSqliteSalesRepository } from "./sales/sqlite-repo.js";
 import {
   createCalculateCartTotalsUseCase,
@@ -177,12 +180,44 @@ function createErrorHandler() {
   };
 }
 
+function resolveEnforceAuth(config) {
+  if (config.enforceAuth !== undefined) {
+    if (typeof config.enforceAuth !== "boolean") {
+      throw new ValidationError("enforceAuth must be a boolean");
+    }
+    return config.enforceAuth;
+  }
+
+  const environmentValue = process.env.ENFORCE_AUTH;
+  if (environmentValue === undefined || environmentValue === "") {
+    return true;
+  }
+  if (environmentValue === "true" || environmentValue === "1") {
+    return true;
+  }
+  if (environmentValue === "false" || environmentValue === "0") {
+    return false;
+  }
+  throw new ValidationError("ENFORCE_AUTH must use true or false (or 1 or 0) values");
+}
+
+function resolveCorsOrigin(config) {
+  if (config.corsOrigin !== undefined) {
+    return config.corsOrigin;
+  }
+  return process.env.CORS_ORIGIN;
+}
+
 export function createApp(options) {
   let config = options;
   if (!config) {
     config = {};
   }
 
+  const enforceAuth = resolveEnforceAuth(config);
+  const corsMiddleware = createCorsMiddleware({
+    origins: resolveCorsOrigin(config)
+  });
   const database = config.database || openSqliteDatabase(config.databasePath);
   const features = createFeatureConfig(config);
   const backendRoot = path.resolve(import.meta.dirname, "..");
@@ -211,6 +246,11 @@ export function createApp(options) {
     database: database,
     databasePath: config.databasePath,
     idGenerator: idGenerator
+  });
+  const productImageService = createProductImageService({
+    uploadsDir: uploadsDir,
+    fetchImpl: config.fetch,
+    dnsLookup: config.dnsLookup
   });
   const rateLimiter = createInMemoryRateLimiter({
     nowMilliseconds: clock.nowMilliseconds
@@ -265,6 +305,10 @@ export function createApp(options) {
     generateProductXlsxTemplate: createGenerateProductXlsxTemplateUseCase(sharedDeps),
     importProductsFromCsv: createImportProductsFromCsvUseCase(sharedDeps)
   };
+  inventoryUseCases.saveProductImage = createSaveProductImageUseCase({
+    imageService: productImageService,
+    updateProduct: inventoryUseCases.updateProduct
+  });
 
   const salesUseCases = {
     calculateCartTotals: createCalculateCartTotalsUseCase(sharedDeps),
@@ -346,23 +390,10 @@ export function createApp(options) {
   }
 
   const authMiddleware = createAuthMiddleware(authUseCases);
-  let enforceAuth = process.env.ENFORCE_AUTH === "true";
-  if (config.enforceAuth !== undefined) {
-    enforceAuth = Boolean(config.enforceAuth);
-  }
 
   const app = express();
   app.use(createSecurityHeadersMiddleware());
-  app.use(function corsMiddleware(request, response, next) {
-    response.setHeader("Access-Control-Allow-Origin", "*");
-    response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-    response.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-    if (request.method === "OPTIONS") {
-      response.sendStatus(204);
-      return;
-    }
-    next();
-  });
+  app.use(corsMiddleware);
   app.use(express.json({ limit: "1mb" }));
   app.use("/uploads", express.static(uploadsDir));
   app.use(authMiddleware.authenticate);

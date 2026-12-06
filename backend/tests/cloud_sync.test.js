@@ -124,6 +124,17 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
           filename: "test.db"
         })
       ).rejects.toThrow(CloudSyncFailedError);
+
+      const networkErrorUploader = createHttpCloudSyncUploader({
+        fetchImpl: vi.fn().mockRejectedValue(new Error("private path: /data/store.db"))
+      });
+      await expect(
+        networkErrorUploader.uploadBackup({
+          url: "https://backup.example.com/upload",
+          filePath: tmpFile,
+          filename: "test.db"
+        })
+      ).rejects.toThrow("Cloud sync upload failed");
     } finally {
       fs.unlinkSync(tmpFile);
     }

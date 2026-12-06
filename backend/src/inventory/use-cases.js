@@ -179,6 +179,39 @@ export function createUpdateProductUseCase(dependencies) {
   };
 }
 
+export function createSaveProductImageUseCase(dependencies) {
+  return async function execute(input) {
+    const safeInput = input || {};
+    const productId = requireNonEmptyText(safeInput.product_id, "product_id");
+    let storedImage;
+
+    if (safeInput.buffer !== undefined) {
+      if (!Buffer.isBuffer(safeInput.buffer)) {
+        throw new ValidationError("Image buffer is required");
+      }
+      storedImage = await dependencies.imageService.storeProductImage(
+        productId,
+        safeInput.buffer
+      );
+    } else if (safeInput.url !== undefined) {
+      const url = requireNonEmptyText(safeInput.url, "url");
+      storedImage = await dependencies.imageService.storeRemoteProductImage(productId, url);
+    } else {
+      throw new ValidationError("Image file or URL is required");
+    }
+
+    try {
+      return await dependencies.updateProduct({
+        product_id: productId,
+        image_url: storedImage.image_url
+      });
+    } catch (error) {
+      await storedImage.cleanup();
+      throw error;
+    }
+  };
+}
+
 export function createDeleteProductUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};

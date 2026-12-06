@@ -100,7 +100,7 @@ describe("Store Settings Module", function () {
       const getUseCase = createGetSettingsUseCase({ settingsRepository: repo });
       const updateUseCase = createUpdateSettingsUseCase({ settingsRepository: repo, clock: clock });
 
-      const updated = await updateUseCase.execute({
+      const updated = await updateUseCase({
         store_name: "Aling Nena Sari-Sari Store",
         address: "Barangay Poblacion, Makati City",
         phone: "0917-123-4567",
@@ -115,7 +115,7 @@ describe("Store Settings Module", function () {
       expect(updated.sound_enabled).toBe(0);
       expect(updated.updated_at).toBe("2026-11-23T12:00:00.000Z");
 
-      const fetched = await getUseCase.execute();
+      const fetched = await getUseCase();
       expect(fetched.store_name).toBe("Aling Nena Sari-Sari Store");
       expect(fetched.sound_enabled).toBe(0);
       expect(fetched.show_cashier_on_receipt).toBe(1);

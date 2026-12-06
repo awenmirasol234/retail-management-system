@@ -9,6 +9,7 @@ Set these environment variables before starting the backend:
 
 ```text
 ENFORCE_AUTH=true
+CORS_ORIGIN=
 ENABLE_CASH_DRAWER=false
 ENABLE_CUSTOMER_CREDIT=true
 ENABLE_SELLING_OPTIONS=true
@@ -24,6 +25,10 @@ Docker examples.
 
 `ENFORCE_AUTH` defaults to `true`; set it to `false` only for intentional local
 development access.
+
+`CORS_ORIGIN` is empty by default, so cross-origin browser requests are denied.
+Set it to a comma-separated list of trusted frontend origins only when the
+backend is exposed directly instead of through the frontend proxy.
 
 Cash drawer management is independent and must also be enabled:
 

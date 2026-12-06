@@ -24,9 +24,10 @@ afterEach(async function teardown() {
 async function startTestServer(serverOptions) {
   const options = serverOptions || {};
   const uploadsDir = options.uploadsDir || path.join(os.tmpdir(), "store-mgmt-test-uploads");
-  const runtime = createApp({
+    const runtime = createApp({
       databasePath: ":memory:",
       uploadsDir: uploadsDir,
+      enforceAuth: false,
       fetch: options.fetch,
       dnsLookup: options.dnsLookup,
       features: { cashDrawer: options.cashDrawerEnabled !== false },

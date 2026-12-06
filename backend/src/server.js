@@ -18,8 +18,7 @@ const uploadsDir = requireEnv("UPLOADS_DIR");
 
 const runtime = createApp({
   databasePath: databasePath,
-  uploadsDir: uploadsDir,
-  enforceAuth: process.env.ENFORCE_AUTH !== "false"
+  uploadsDir: uploadsDir
 });
 
 runtime.app.listen(portValue, function onStarted() {

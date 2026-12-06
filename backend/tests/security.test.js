@@ -68,6 +68,14 @@ async function requestJson(baseUrl, method, routePath, body, token) {
 }
 
 describe("Security Features & Hardening", function () {
+  it("requires authentication by default when no override is supplied", async function () {
+    const server = await startSecurityTestServer({ enforceAuth: undefined });
+    const response = await requestJson(server.baseUrl, "GET", "/api/sales");
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHORIZED");
+  });
+
   it("includes security headers in HTTP responses", async function () {
     const server = await startSecurityTestServer();
     const res = await requestJson(server.baseUrl, "GET", "/api/health");
@@ -78,6 +86,43 @@ describe("Security Features & Hardening", function () {
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(res.headers.get("cross-origin-opener-policy")).toBe("same-origin");
     expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
+  });
+
+  it("only allows configured cross-origin requests", async function () {
+    const server = await startSecurityTestServer({
+      corsOrigin: "https://pos.example"
+    });
+
+    const allowed = await fetch(server.baseUrl + "/api/health", {
+      headers: { Origin: "https://pos.example" }
+    });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("access-control-allow-origin")).toBe("https://pos.example");
+
+    const blocked = await fetch(server.baseUrl + "/api/health", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://other.example",
+        "Access-Control-Request-Method": "GET"
+      }
+    });
+    expect(blocked.status).toBe(403);
+  });
+
+  it("rejects unsafe configuration values", function () {
+    expect(function () {
+      createApp({
+        databasePath: ":memory:",
+        enforceAuth: "false"
+      });
+    }).toThrow("enforceAuth must be a boolean");
+
+    expect(function () {
+      createApp({
+        databasePath: ":memory:",
+        corsOrigin: "*"
+      });
+    }).toThrow("CORS_ORIGIN must list explicit origins");
   });
 
   it("handles first-time owner setup and rejects duplicate setup attempts", async function () {

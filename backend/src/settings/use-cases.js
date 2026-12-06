@@ -6,7 +6,6 @@ export function createGetSettingsUseCase(dependencies) {
   async function getSettings() {
     return settingsRepository.getSettings();
   }
-  getSettings.execute = getSettings;
   return getSettings;
 }
 
@@ -69,7 +68,6 @@ export function createUpdateSettingsUseCase(dependencies) {
     return updated;
   }
 
-  updateSettings.execute = updateSettings;
   return updateSettings;
 }
 

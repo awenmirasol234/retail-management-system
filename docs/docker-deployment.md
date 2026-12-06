@@ -159,6 +159,7 @@ added to the service environment:
 | Variable | Application Default | Description |
 | :--- | :--- | :--- |
 | `ENFORCE_AUTH` | `true` | Set to `false` only for intentional local development access |
+| `CORS_ORIGIN` | empty | Comma-separated trusted origins when exposing the backend directly; leave empty behind the frontend proxy |
 | `ENABLE_CASH_DRAWER` | `false` | Enables shifts, cash movements, and drawer reconciliation |
 | `ENABLE_CUSTOMER_CREDIT` | `true` | Enables customer credit and payment features |
 | `ENABLE_SELLING_OPTIONS` | `true` | Enables packs, bundles, and other selling options |
