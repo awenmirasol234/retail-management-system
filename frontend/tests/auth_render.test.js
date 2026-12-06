@@ -74,13 +74,12 @@ describe("Frontend Auth & Security Component Rendering", function () {
         activePage: "dashboard",
         currentUser: { username: "owner", full_name: "Maria Santos", role: "OWNER" },
         onNavigate: function () {},
-        onLogout: function () {},
-        onOpenUserModal: function () {}
+        onLogout: function () {}
       })
     );
     expect(ownerHtml).toContain("Maria Santos");
     expect(ownerHtml).toContain("Owner");
-    expect(ownerHtml).toContain("Manage Staff");
+    expect(ownerHtml).not.toContain("Manage Staff");
     expect(ownerHtml).toContain("Reports");
     expect(ownerHtml).toContain("Version");
     expect(ownerHtml).toContain("1.0.0");

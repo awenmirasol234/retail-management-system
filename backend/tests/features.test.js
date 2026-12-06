@@ -19,17 +19,24 @@ afterEach(async function teardown() {
 });
 
 describe("centralized feature configuration", function () {
-  it("enables staff and roles by default without a cash drawer", function () {
+  it("defaults to multi-user mode with all capabilities enabled", function () {
     const features = createFeatureConfig({ features: {} });
 
+    expect(features.mode).toBe("multi_user");
     expect(features.staffManagement).toBe(true);
     expect(features.roles).toBe(true);
-    expect(features.cashDrawer).toBe(false);
+    expect(features.cashDrawer).toBe(true);
     expect(features.customerCredit).toBe(true);
+    expect(features.sellingOptions).toBe(true);
+    expect(features.customAmountSales).toBe(true);
+    expect(features.catalogExtras).toBe(true);
+    expect(features.productImages).toBe(true);
+    expect(features.databaseBackup).toBe(true);
   });
 
-  it("keeps staff enabled with independently configured features", function () {
+  it("enables staff and independently configured features in multi-user mode", function () {
     const features = createFeatureConfig({
+      operationMode: "multi_user",
       features: {
         cashDrawer: true,
         customerCredit: false
@@ -60,9 +67,7 @@ describe("centralized feature configuration", function () {
     const baseUrl = "http://127.0.0.1:" + String(address.port);
     const capabilitiesResponse = await fetch(baseUrl + "/api/capabilities");
     const capabilitiesBody = await capabilitiesResponse.json();
-    expect(capabilitiesBody.data.staff_management).toBe(true);
-    expect(capabilitiesBody.data.roles).toBe(true);
-    expect(Object.hasOwn(capabilitiesBody.data, "mode")).toBe(false);
+    expect(capabilitiesBody.data.mode).toBe("multi_user");
     expect(capabilitiesBody.data.customer_credit).toBe(false);
 
     const disabledResponse = await fetch(baseUrl + "/api/customers");

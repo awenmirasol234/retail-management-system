@@ -14,7 +14,7 @@ describe("Customers & Utang UI components", function () {
         currentUser: { username: "owner", role: "OWNER" }
       })
     );
-    expect(html).toContain("Customer Credit");
+    expect(html).toContain("Customer Credit</h1>");
     expect(html).toContain("New Customer");
     expect(html).toContain("Search name, phone, address...");
     expect(html).toContain("md:hidden");
