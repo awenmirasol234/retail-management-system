@@ -14,6 +14,44 @@ export function createShiftsRouter(dependencies) {
   const router = express.Router();
   const useCases = dependencies.useCases;
 
+  function getAuthenticatedUserId(request) {
+    if (request.user && request.user.user_id) {
+      return request.user.user_id;
+    }
+    return null;
+  }
+
+  function resolveOpenShiftUserId(request, body) {
+    const authenticatedUserId = getAuthenticatedUserId(request);
+    if (authenticatedUserId) {
+      return authenticatedUserId;
+    }
+    if (body.user_id) {
+      return body.user_id;
+    }
+    return null;
+  }
+
+  function resolveCreatedBy(request, body) {
+    if (request.user && request.user.username) {
+      return request.user.username;
+    }
+    if (body.created_by) {
+      return body.created_by;
+    }
+    return "CASHIER";
+  }
+
+  function resolveClosedBy(request, body) {
+    if (request.user && request.user.user_id) {
+      return request.user.user_id;
+    }
+    if (body.closed_by) {
+      return body.closed_by;
+    }
+    return null;
+  }
+
   function ensureShiftAccess(request, shift) {
     if (!request.user || request.user.role === "OWNER") {
       return;
@@ -25,12 +63,7 @@ export function createShiftsRouter(dependencies) {
 
   router.post("/shifts/open", async function handleOpenShift(request, response) {
     const body = requireObjectBody(request.body);
-    let userId = null;
-    if (request.user && request.user.user_id) {
-      userId = request.user.user_id;
-    } else if (body.user_id) {
-      userId = body.user_id;
-    }
+    const userId = resolveOpenShiftUserId(request, body);
 
     const result = await useCases.openShift({
       user_id: userId,
@@ -63,18 +96,11 @@ export function createShiftsRouter(dependencies) {
       shift_id: shiftId
     });
     ensureShiftAccess(request, existingShift.shift);
-    let closedBy = null;
-    if (request.user && request.user.user_id) {
-      closedBy = request.user.user_id;
-    } else if (body.closed_by) {
-      closedBy = body.closed_by;
-    }
-
     const result = await useCases.closeShift({
       shift_id: shiftId,
       actual_cash: body.actual_cash,
       notes: body.notes,
-      closed_by: closedBy
+      closed_by: resolveClosedBy(request, body)
     });
     response.json({ data: result });
   });
@@ -83,12 +109,7 @@ export function createShiftsRouter(dependencies) {
     "/shifts/:shift_id/movements",
     async function handleRecordCashMovement(request, response) {
       const body = requireObjectBody(request.body);
-      let createdBy = "CASHIER";
-      if (request.user && request.user.username) {
-        createdBy = request.user.username;
-      } else if (body.created_by) {
-        createdBy = body.created_by;
-      }
+      const createdBy = resolveCreatedBy(request, body);
 
       const shiftId = requireRouteParam(request.params, "shift_id");
       const shift = await useCases.getShift({

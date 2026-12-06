@@ -46,6 +46,56 @@ function mapCashMovementRow(row) {
   };
 }
 
+function readOptionalMoneyInt(value, fieldName) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return toMoneyInt(value, fieldName);
+}
+
+function mapShiftMoneyFields(shift) {
+  return {
+    expected_cash_int: readOptionalMoneyInt(shift.expected_cash, "expected_cash"),
+    actual_cash_int: readOptionalMoneyInt(shift.actual_cash, "actual_cash"),
+    variance_int: readOptionalMoneyInt(shift.variance, "variance")
+  };
+}
+
+function mapShiftTotals(rows) {
+  return {
+    cash_sales: fromMoneyInt(rows.sales.total),
+    cash_utang_payments: fromMoneyInt(rows.utang.total),
+    cash_in: fromMoneyInt(rows.cashIn.total),
+    cash_out: fromMoneyInt(rows.cashOut.total),
+    cash_refunds: fromMoneyInt(rows.refunds.total)
+  };
+}
+
+function resolveListQuery(filters, statements) {
+  if (filters.user_id && filters.status) {
+    return {
+      statement: statements.byUserAndStatus,
+      parameters: [filters.user_id, filters.status]
+    };
+  }
+  if (filters.user_id) {
+    return {
+      statement: statements.byUser,
+      parameters: [filters.user_id]
+    };
+  }
+  if (filters.status) {
+    return {
+      statement: statements.byStatus,
+      parameters: [filters.status]
+    };
+  }
+  return {
+    statement: statements.all,
+    parameters: []
+  };
+}
+
 export function createSqliteShiftRepository(database) {
   const insertStmt = database.prepare(`
     INSERT INTO cashier_shifts (
@@ -140,27 +190,16 @@ export function createSqliteShiftRepository(database) {
 
   return {
     async save(shift) {
-      let expectedInt = null;
-      if (shift.expected_cash !== null && shift.expected_cash !== undefined) {
-        expectedInt = toMoneyInt(shift.expected_cash, "expected_cash");
-      }
-      let actualInt = null;
-      if (shift.actual_cash !== null && shift.actual_cash !== undefined) {
-        actualInt = toMoneyInt(shift.actual_cash, "actual_cash");
-      }
-      let varianceInt = null;
-      if (shift.variance !== null && shift.variance !== undefined) {
-        varianceInt = toMoneyInt(shift.variance, "variance");
-      }
+      const moneyFields = mapShiftMoneyFields(shift);
 
       const existing = findByIdStmt.get(shift.shift_id);
       if (existing) {
         updateStmt.run({
           shift_id: shift.shift_id,
           closed_at: shift.closed_at,
-          expected_cash_int: expectedInt,
-          actual_cash_int: actualInt,
-          variance_int: varianceInt,
+          expected_cash_int: moneyFields.expected_cash_int,
+          actual_cash_int: moneyFields.actual_cash_int,
+          variance_int: moneyFields.variance_int,
           notes: shift.notes,
           status: shift.status
         });
@@ -171,9 +210,9 @@ export function createSqliteShiftRepository(database) {
           opened_at: shift.opened_at,
           closed_at: shift.closed_at,
           opening_cash_int: toMoneyInt(shift.opening_cash, "opening_cash"),
-          expected_cash_int: expectedInt,
-          actual_cash_int: actualInt,
-          variance_int: varianceInt,
+          expected_cash_int: moneyFields.expected_cash_int,
+          actual_cash_int: moneyFields.actual_cash_int,
+          variance_int: moneyFields.variance_int,
           notes: shift.notes,
           status: shift.status
         });
@@ -192,19 +231,13 @@ export function createSqliteShiftRepository(database) {
     },
 
     async getShiftTotals(shiftId) {
-      const salesRow = salesTotalStmt.get(shiftId);
-      const utangRow = utangTotalStmt.get(shiftId);
-      const inRow = cashInTotalStmt.get(shiftId);
-      const outRow = cashOutTotalStmt.get(shiftId);
-      const refundRow = refundTotalStmt.get(shiftId);
-
-      return {
-        cash_sales: fromMoneyInt(salesRow.total),
-        cash_utang_payments: fromMoneyInt(utangRow.total),
-        cash_in: fromMoneyInt(inRow.total),
-        cash_out: fromMoneyInt(outRow.total),
-        cash_refunds: fromMoneyInt(refundRow.total)
-      };
+      return mapShiftTotals({
+        sales: salesTotalStmt.get(shiftId),
+        utang: utangTotalStmt.get(shiftId),
+        cashIn: cashInTotalStmt.get(shiftId),
+        cashOut: cashOutTotalStmt.get(shiftId),
+        refunds: refundTotalStmt.get(shiftId)
+      });
     },
 
     async list(filters) {
@@ -224,16 +257,16 @@ export function createSqliteShiftRepository(database) {
         }
       }
 
-      let rows = [];
-      if (safeFilters.user_id && safeFilters.status) {
-        rows = listByUserAndStatusStmt.all(safeFilters.user_id, safeFilters.status, limit, offset);
-      } else if (safeFilters.user_id) {
-        rows = listByUserStmt.all(safeFilters.user_id, limit, offset);
-      } else if (safeFilters.status) {
-        rows = listByStatusStmt.all(safeFilters.status, limit, offset);
-      } else {
-        rows = listAllShiftsStmt.all(limit, offset);
-      }
+      const query = resolveListQuery(safeFilters, {
+        byUserAndStatus: listByUserAndStatusStmt,
+        byUser: listByUserStmt,
+        byStatus: listByStatusStmt,
+        all: listAllShiftsStmt
+      });
+      const rows = query.statement.all.apply(
+        query.statement,
+        query.parameters.concat([limit, offset])
+      );
 
       const listResult = [];
       for (let i = 0; i < rows.length; i = i + 1) {

@@ -50,39 +50,32 @@ export function validateMovementAmount(value) {
   return fromMoneyInt(amountInt);
 }
 
+function readTotal(totals, fieldName) {
+  const value = totals[fieldName];
+  if (value === undefined || value === null) {
+    return 0;
+  }
+  return value;
+}
+
+function readOptionalMoney(value, fieldName) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return fromMoneyInt(toMoneyInt(value, fieldName));
+}
+
 export function calculateExpectedCash(totals) {
   const safeTotals = totals || {};
-  let openingVal = 0;
-  if (safeTotals.opening_cash !== undefined && safeTotals.opening_cash !== null) {
-    openingVal = safeTotals.opening_cash;
-  }
-  let salesVal = 0;
-  if (safeTotals.cash_sales !== undefined && safeTotals.cash_sales !== null) {
-    salesVal = safeTotals.cash_sales;
-  }
-  let utangVal = 0;
-  if (safeTotals.cash_utang_payments !== undefined && safeTotals.cash_utang_payments !== null) {
-    utangVal = safeTotals.cash_utang_payments;
-  }
-  let inVal = 0;
-  if (safeTotals.cash_in !== undefined && safeTotals.cash_in !== null) {
-    inVal = safeTotals.cash_in;
-  }
-  let outVal = 0;
-  if (safeTotals.cash_out !== undefined && safeTotals.cash_out !== null) {
-    outVal = safeTotals.cash_out;
-  }
-  let refundsVal = 0;
-  if (safeTotals.cash_refunds !== undefined && safeTotals.cash_refunds !== null) {
-    refundsVal = safeTotals.cash_refunds;
-  }
-
-  const openingInt = toMoneyInt(openingVal, "opening_cash");
-  const salesInt = toMoneyInt(salesVal, "cash_sales");
-  const utangInt = toMoneyInt(utangVal, "cash_utang_payments");
-  const inInt = toMoneyInt(inVal, "cash_in");
-  const outInt = toMoneyInt(outVal, "cash_out");
-  const refundsInt = toMoneyInt(refundsVal, "cash_refunds");
+  const openingInt = toMoneyInt(readTotal(safeTotals, "opening_cash"), "opening_cash");
+  const salesInt = toMoneyInt(readTotal(safeTotals, "cash_sales"), "cash_sales");
+  const utangInt = toMoneyInt(
+    readTotal(safeTotals, "cash_utang_payments"),
+    "cash_utang_payments"
+  );
+  const inInt = toMoneyInt(readTotal(safeTotals, "cash_in"), "cash_in");
+  const outInt = toMoneyInt(readTotal(safeTotals, "cash_out"), "cash_out");
+  const refundsInt = toMoneyInt(readTotal(safeTotals, "cash_refunds"), "cash_refunds");
 
   const expectedInt = openingInt + salesInt + utangInt + inInt - outInt - refundsInt;
   return fromMoneyInt(expectedInt);
@@ -102,20 +95,12 @@ export function createCashierShiftEntity(input) {
   const closedAt = normalizeOptionalText(input.closed_at, "closed_at");
   const openingCash = validateOpeningCash(input.opening_cash);
 
-  let expectedCash = null;
-  if (input.expected_cash !== null && input.expected_cash !== undefined) {
-    expectedCash = fromMoneyInt(toMoneyInt(input.expected_cash, "expected_cash"));
-  }
-
+  const expectedCash = readOptionalMoney(input.expected_cash, "expected_cash");
   let actualCash = null;
   if (input.actual_cash !== null && input.actual_cash !== undefined) {
     actualCash = validateActualCash(input.actual_cash);
   }
-
-  let variance = null;
-  if (input.variance !== null && input.variance !== undefined) {
-    variance = fromMoneyInt(toMoneyInt(input.variance, "variance"));
-  }
+  const variance = readOptionalMoney(input.variance, "variance");
 
   const notes = normalizeOptionalText(input.notes, "notes");
   let status = SHIFT_STATUSES.OPEN;

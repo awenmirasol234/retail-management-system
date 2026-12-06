@@ -20,9 +20,49 @@ function buildShiftSummary(shift, totals) {
   return Object.assign({}, totals, { opening_cash: shift.opening_cash });
 }
 
+function normalizeInput(input) {
+  if (!input) {
+    return {};
+  }
+  return input;
+}
+
+async function findShiftOrThrow(shiftRepository, shiftId) {
+  const shift = await shiftRepository.findById(shiftId);
+  if (!shift) {
+    throw new NotFoundError("Shift not found");
+  }
+  return shift;
+}
+
+function appendNotes(existingNotes, additionalNotes) {
+  if (additionalNotes === null) {
+    return existingNotes;
+  }
+  if (existingNotes) {
+    return existingNotes + " | " + additionalNotes;
+  }
+  return additionalNotes;
+}
+
+async function buildShiftReconciliation(shiftRepository, shift, actualCash) {
+  const totals = await shiftRepository.getShiftTotals(shift.shift_id);
+  const summary = buildShiftSummary(shift, totals);
+  const expectedCash = calculateExpectedCash(summary);
+  const variance = calculateVariance(actualCash, expectedCash);
+  summary.expected_cash = expectedCash;
+  summary.actual_cash = actualCash;
+  summary.variance = variance;
+  return {
+    summary: summary,
+    expected_cash: expectedCash,
+    variance: variance
+  };
+}
+
 export function createOpenShiftUseCase(dependencies) {
   return async function openShift(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     return runInUnitOfWork(dependencies.unitOfWork, async function runOpenShift() {
       const userId = requireNonEmptyText(safeInput.user_id, "user_id");
 
@@ -71,7 +111,7 @@ export function createOpenShiftUseCase(dependencies) {
 
 export function createGetActiveShiftUseCase(dependencies) {
   return async function getActiveShift(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const userId = requireNonEmptyText(safeInput.user_id, "user_id");
 
     const shift = await dependencies.shiftRepository.findActiveByUserId(userId);
@@ -92,14 +132,11 @@ export function createGetActiveShiftUseCase(dependencies) {
 
 export function createRecordCashMovementUseCase(dependencies) {
   return async function recordCashMovement(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     return runInUnitOfWork(dependencies.unitOfWork, async function runRecordCashMovement() {
       const shiftId = requireNonEmptyText(safeInput.shift_id, "shift_id");
 
-      const shift = await dependencies.shiftRepository.findById(shiftId);
-      if (!shift) {
-        throw new NotFoundError("Shift not found");
-      }
+      const shift = await findShiftOrThrow(dependencies.shiftRepository, shiftId);
       if (shift.status !== SHIFT_STATUSES.OPEN) {
         throw new ValidationError("Cannot record cash movement on a closed shift");
       }
@@ -124,44 +161,32 @@ export function createRecordCashMovementUseCase(dependencies) {
 
 export function createCloseShiftUseCase(dependencies) {
   return async function closeShift(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     return runInUnitOfWork(dependencies.unitOfWork, async function runCloseShift() {
       const shiftId = requireNonEmptyText(safeInput.shift_id, "shift_id");
 
-      const shift = await dependencies.shiftRepository.findById(shiftId);
-      if (!shift) {
-        throw new NotFoundError("Shift not found");
-      }
+      const shift = await findShiftOrThrow(dependencies.shiftRepository, shiftId);
       if (shift.status !== SHIFT_STATUSES.OPEN) {
         throw new ValidationError("Shift is already closed");
       }
 
       const actualCash = validateActualCash(safeInput.actual_cash);
-      const totals = await dependencies.shiftRepository.getShiftTotals(shiftId);
-      const summary = buildShiftSummary(shift, totals);
-      const expectedCash = calculateExpectedCash(summary);
-      const variance = calculateVariance(actualCash, expectedCash);
-      summary.expected_cash = expectedCash;
-      summary.actual_cash = actualCash;
-      summary.variance = variance;
+      const reconciliation = await buildShiftReconciliation(
+        dependencies.shiftRepository,
+        shift,
+        actualCash
+      );
       const now = dependencies.clock.nowIso();
 
       const additionalNotes = normalizeOptionalText(safeInput.notes, "notes");
-      let finalNotes = shift.notes;
-      if (additionalNotes !== null) {
-        if (finalNotes) {
-          finalNotes = finalNotes + " | " + additionalNotes;
-        } else {
-          finalNotes = additionalNotes;
-        }
-      }
+      const finalNotes = appendNotes(shift.notes, additionalNotes);
 
       const updatedShift = Object.assign({}, shift, {
         status: SHIFT_STATUSES.CLOSED,
         closed_at: now,
-        expected_cash: expectedCash,
+        expected_cash: reconciliation.expected_cash,
         actual_cash: actualCash,
-        variance: variance,
+        variance: reconciliation.variance,
         notes: finalNotes
       });
 
@@ -169,7 +194,7 @@ export function createCloseShiftUseCase(dependencies) {
 
       return {
         shift: updatedShift,
-        summary: summary
+        summary: reconciliation.summary
       };
     });
   };
@@ -177,13 +202,10 @@ export function createCloseShiftUseCase(dependencies) {
 
 export function createGetShiftUseCase(dependencies) {
   return async function getShift(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const shiftId = requireNonEmptyText(safeInput.shift_id, "shift_id");
 
-    const shift = await dependencies.shiftRepository.findById(shiftId);
-    if (!shift) {
-      throw new NotFoundError("Shift not found");
-    }
+    const shift = await findShiftOrThrow(dependencies.shiftRepository, shiftId);
 
     const totals = await dependencies.shiftRepository.getShiftTotals(shiftId);
     const movements = await dependencies.cashMovementRepository.listByShiftId(shiftId);
@@ -215,7 +237,7 @@ export function createGetShiftUseCase(dependencies) {
 
 export function createListShiftsUseCase(dependencies) {
   return async function listShifts(input) {
-    const safeInput = input || {};
+    const safeInput = normalizeInput(input);
     const filters = {
       user_id: normalizeOptionalText(safeInput.user_id, "user_id"),
       status: normalizeOptionalEnum(
