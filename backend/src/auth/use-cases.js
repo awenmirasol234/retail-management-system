@@ -50,32 +50,23 @@ function buildNewUserRecord(dependencies, fields) {
   };
 }
 
-function createSessionRecord(dependencies, user, nowIso) {
+async function issueSession(dependencies, user, nowIso) {
   const token = dependencies.authCrypto.generateSessionToken();
   const expiresAt = createSessionExpiry(nowIso);
-
-  return {
-    session: {
-      session_id: dependencies.idGenerator.nextId(),
-      user_id: user.user_id,
-      token: token,
-      expires_at: expiresAt,
-      created_at: nowIso
-    },
+  const session = {
+    session_id: dependencies.idGenerator.nextId(),
+    user_id: user.user_id,
     token: token,
-    expires_at: expiresAt
+    expires_at: expiresAt,
+    created_at: nowIso
   };
-}
 
-async function issueSession(dependencies, user, nowIso) {
-  const sessionRecord = createSessionRecord(dependencies, user, nowIso);
-
-  await dependencies.sessionRepository.createSession(sessionRecord.session);
+  await dependencies.sessionRepository.createSession(session);
 
   return {
     user: sanitizeUser(user),
-    token: sessionRecord.token,
-    expires_at: sessionRecord.expires_at
+    token: token,
+    expires_at: expiresAt
   };
 }
 
@@ -96,18 +87,6 @@ function isValidLogin(user, authCrypto, pin) {
     return false;
   }
   return authCrypto.verifyPin(pin, user.pin_salt, user.pin_hash);
-}
-
-function recordLoginFailure(rateLimiter, clientKey) {
-  if (rateLimiter) {
-    rateLimiter.recordFailure(clientKey);
-  }
-}
-
-function resetLoginFailures(rateLimiter, clientKey) {
-  if (rateLimiter) {
-    rateLimiter.reset(clientKey);
-  }
 }
 
 function getClientKey(input, username) {
@@ -175,12 +154,6 @@ async function ensureActiveOwnerRemains(user, updatedFields, userRepository) {
   }
 }
 
-async function revokeSessionsIfInactive(userId, isActive, sessionRepository) {
-  if (!isActive) {
-    await sessionRepository.deleteByUserId(userId);
-  }
-}
-
 export function createGetAuthStatusUseCase(dependencies) {
   const userRepository = dependencies.userRepository;
 
@@ -241,11 +214,15 @@ export function createLoginUseCase(dependencies) {
 
     const user = await userRepository.findByUsername(validUsername);
     if (!isValidLogin(user, authCrypto, validPin)) {
-      recordLoginFailure(rateLimiter, clientKey);
+      if (rateLimiter) {
+        rateLimiter.recordFailure(clientKey);
+      }
       throw new UnauthorizedError("Invalid username or PIN");
     }
 
-    resetLoginFailures(rateLimiter, clientKey);
+    if (rateLimiter) {
+      rateLimiter.reset(clientKey);
+    }
 
     return issueSession(dependencies, user, clock.nowIso());
   };
@@ -335,7 +312,9 @@ export function createUpdateUserUseCase(dependencies) {
 
       const updatedFields = resolveUpdatedUserFields(user, input, dependencies);
       await ensureActiveOwnerRemains(user, updatedFields, userRepository);
-      await revokeSessionsIfInactive(userId, updatedFields.is_active, sessionRepository);
+      if (!updatedFields.is_active) {
+        await sessionRepository.deleteByUserId(userId);
+      }
 
       const nowIso = clock.nowIso();
       const updated = await userRepository.updateUser(userId, {
@@ -357,11 +336,7 @@ export function createListUsersUseCase(dependencies) {
 
   return async function listUsers() {
     const users = await userRepository.listUsers();
-    const results = [];
-    for (let index = 0; index < users.length; index = index + 1) {
-      results.push(sanitizeUser(users[index]));
-    }
-    return results;
+    return users.map(sanitizeUser);
   };
 }
 
