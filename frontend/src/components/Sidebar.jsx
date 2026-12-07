@@ -153,7 +153,7 @@ export function Sidebar(props) {
       <button
         type="button"
         onClick={props.onOpenShiftModal}
-        className="flex w-full items-center justify-between rounded-lg bg-white/5 px-2.5 py-1.5 text-2xs font-medium text-[#A3A3A3] hover:bg-white/10 hover:text-white transition cursor-pointer"
+        className="flex w-full items-center justify-between rounded-lg bg-white/5 px-2.5 py-3.5 text-2xs font-medium text-[#A3A3A3] hover:bg-white/10 hover:text-white transition cursor-pointer"
         title="Cash Drawer & Shifts"
       >
         <div className="flex items-center gap-2">
@@ -180,6 +180,19 @@ export function Sidebar(props) {
     );
   }
 
+  let drawerElement = null;
+  if (cashDrawerButton) {
+    if (collapsed) {
+      drawerElement = (
+        <div className="flex justify-center pb-3">
+          {collapsedDrawerButton}
+        </div>
+      );
+    } else {
+      drawerElement = <div className="px-3 pb-3">{cashDrawerButton}</div>;
+    }
+  }
+
   let footerElement = null;
   if (collapsed) {
     footerElement = (
@@ -190,7 +203,6 @@ export function Sidebar(props) {
         >
           {initials}
         </div>
-        {collapsedDrawerButton}
         {fullscreenButton}
         {logoutButton}
         <div className="text-3xs text-[#777777]" title={"Version " + APP_VERSION}>
@@ -216,7 +228,6 @@ export function Sidebar(props) {
             {logoutButton}
           </div>
         </div>
-        {cashDrawerButton}
         <div className="pt-1 text-3xs text-[#777777]">Version {APP_VERSION}</div>
       </div>
     );
@@ -269,6 +280,7 @@ export function Sidebar(props) {
         })}
       </nav>
 
+      {drawerElement}
       {footerElement}
     </aside>
   );
