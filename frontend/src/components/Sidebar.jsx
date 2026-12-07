@@ -153,7 +153,7 @@ export function Sidebar(props) {
       <button
         type="button"
         onClick={props.onOpenShiftModal}
-        className="flex w-full items-center justify-between rounded-lg bg-white/5 px-2.5 py-3.5 text-2xs font-medium text-[#A3A3A3] hover:bg-white/10 hover:text-white transition cursor-pointer"
+        className="flex w-full items-center justify-between rounded-lg bg-white/5 px-2.5 py-3 text-2xs font-medium text-[#A3A3A3] hover:bg-white/10 hover:text-white transition cursor-pointer"
         title="Cash Drawer & Shifts"
       >
         <div className="flex items-center gap-2">
