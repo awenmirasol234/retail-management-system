@@ -107,7 +107,7 @@ describe("ESC/POS formatter & receipt builder", function () {
   it("builds 80mm test print bytes", function () {
     const bytes = buildTestPrintBytes({
       paperWidth: "80mm",
-      storeName: "Duane Store"
+      storeName: "Retail Store"
     });
     const text = decodeAscii(bytes);
     expect(text).toContain("ESC/POS PRINTER TEST");

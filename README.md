@@ -1,6 +1,6 @@
 # Store Management System
 
-Duane Store is a local-first point-of-sale (POS) and inventory management system
+Retail Store is a local-first point-of-sale (POS) and inventory management system
 for Philippine retail stores such as sari-sari stores and mini-groceries.
 
 Use this README for prerequisites, local setup, seeding, deployment entry points, and verification commands. Detailed rules belong in the linked architecture and domain documents.

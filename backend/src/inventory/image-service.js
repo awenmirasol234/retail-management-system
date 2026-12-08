@@ -187,7 +187,7 @@ async function downloadProductImageFromUrl(options) {
         signal: controller.signal,
         headers: {
           Accept: "image/jpeg,image/png,image/webp,image/*",
-          "User-Agent": "DuaneStore-POS/1.0"
+          "User-Agent": "RetailStore-POS/1.0"
         }
       });
     } catch (error) {

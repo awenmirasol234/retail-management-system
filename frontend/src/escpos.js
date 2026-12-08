@@ -213,7 +213,7 @@ export function buildReceiptEscPosBytes(options) {
   const cols = getPaperColumns(safeOptions.paperWidth);
   const divider = makeDivider(cols);
 
-  let storeName = "DUANE STORE";
+  let storeName = "RETAIL STORE";
   if (settings.store_name) {
     storeName = String(settings.store_name).toUpperCase();
   }
@@ -344,7 +344,7 @@ export function buildTestPrintBytes(options) {
   }
   const cols = getPaperColumns(safeOptions.paperWidth);
   const divider = makeDivider(cols);
-  let storeName = "DUANE STORE";
+  let storeName = "RETAIL STORE";
   if (safeOptions.storeName) {
     storeName = String(safeOptions.storeName).toUpperCase();
   }

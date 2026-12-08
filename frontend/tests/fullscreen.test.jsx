@@ -209,7 +209,7 @@ describe("Fullscreen functionality & useFullscreen hook", function () {
       role: "CASHIER"
     });
     vi.spyOn(api, "getSettings").mockResolvedValue({
-      store_name: "Duane Store",
+      store_name: "Retail Store",
       capabilities: {}
     });
 

@@ -1,6 +1,6 @@
 # Feature Configuration
 
-Duane Store starts in **multi-user mode**. The owner can use POS, inventory,
+Retail Store starts in **multi-user mode**. The owner can use POS, inventory,
 sales, transactions, reports, settings, and the dashboard. Authentication is
 still required by default.
 
