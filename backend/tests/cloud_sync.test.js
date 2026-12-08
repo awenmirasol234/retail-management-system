@@ -103,7 +103,7 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
         url: "https://backup.example.com/upload",
         filePath: tmpFile,
         filename: "storeflow-backup-2026-11-30.db",
-        storeName: "Retail Store",
+        storeName: "Retail Management System",
         syncedAt: "2026-11-30T10:00:00.000Z"
       });
 

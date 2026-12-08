@@ -115,7 +115,7 @@ describe("Settings Page & Navigation Integration", function () {
         sale: mockSale,
         items: [],
         storeSettings: {
-          store_name: "Retail Store",
+          store_name: "Retail Management System",
           show_cashier_on_receipt: 0
         }
       })
@@ -145,7 +145,7 @@ describe("Settings Page & Navigation Integration", function () {
         items: []
       })
     );
-    expect(html).toContain("RETAIL STORE");
+    expect(html).toContain("RETAIL MANAGEMENT SYSTEM");
     getSettingsSpy.mockRestore();
   });
 });

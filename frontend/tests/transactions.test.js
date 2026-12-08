@@ -111,7 +111,7 @@ describe("TransactionsPage receipt details modal", function () {
       },
       items: bulkItems
     });
-    vi.spyOn(api, "getSettings").mockResolvedValue({ store_name: "Retail Store" });
+    vi.spyOn(api, "getSettings").mockResolvedValue({ store_name: "Retail Management System" });
 
     await act(async function () {
       root.render(React.createElement(TransactionsPage));

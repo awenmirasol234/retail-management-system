@@ -45,7 +45,7 @@ const ExpensesPage = lazy(function loadExpensesPage() {
 });
 function reportStorageError(error) {
   if (import.meta.env.DEV && typeof console !== "undefined" && console.warn) {
-        console.warn("Retail Store local storage is unavailable.", error);
+        console.warn("Retail Management System local storage is unavailable.", error);
   }
 }
 
@@ -309,7 +309,7 @@ function AuthenticatedApp(props) {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#171717] text-[#B9F36B]">
             <Store className="h-5 w-5" />
           </div>
-          <div className="text-base font-bold">Retail Store</div>
+          <div className="text-base font-bold">Retail Management System</div>
         </div>
       </div>
     );
@@ -531,7 +531,7 @@ function AuthenticatedApp(props) {
             <Store className="h-4 w-4" />
           </div>
           <div>
-            <div className="text-xs font-bold leading-tight">Retail Store</div>
+            <div className="text-xs font-bold leading-tight">Retail Management</div>
             <div className="text-2xs text-[#A3A3A3]">{getPageTitle(activePage)}</div>
           </div>
         </div>

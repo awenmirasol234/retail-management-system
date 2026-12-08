@@ -44,7 +44,7 @@ export function ReceiptView(props) {
   }
 
   const settings = internalSettings;
-  let storeName = "RETAIL STORE";
+  let storeName = "RETAIL MANAGEMENT SYSTEM";
   if (settings && settings.store_name) {
     storeName = settings.store_name;
   }

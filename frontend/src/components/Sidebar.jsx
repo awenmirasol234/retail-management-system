@@ -86,11 +86,11 @@ export function Sidebar(props) {
       <div className={brandGroupClass}>
         <div
           className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#B9F36B] text-[#171717] shrink-0"
-          title="Retail Store"
+          title="Retail Management"
         >
           <Store className="h-5 w-5" />
         </div>
-        <div className={brandNameClass}>Retail Store</div>
+        <div className={brandNameClass}>Retail Management</div>
       </div>
       <button
         type="button"

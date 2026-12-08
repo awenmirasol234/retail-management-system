@@ -117,7 +117,7 @@ export function createSyncDatabaseToCloudUseCase(dependencies) {
         url: syncUrl,
         filePath: backup.path,
         filename: filename,
-        storeName: current.store_name || "Retail Store",
+        storeName: current.store_name || "Retail Management System",
         syncedAt: nowIso
       });
 

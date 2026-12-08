@@ -166,7 +166,7 @@ describe("Store Settings Module", function () {
       expect(response.status).toBe(200);
       const body = await response.json();
       expect(body.data).toBeDefined();
-      expect(body.data.store_name).toBe("Retail Store");
+      expect(body.data.store_name).toBe("Retail Management System");
     });
 
     it("PATCH /api/settings updates settings", async function () {
@@ -261,7 +261,7 @@ describe("Store Settings Module", function () {
       });
       expect(response.status).toBe(200);
       const body = await response.json();
-      expect(body.data.store_name).toBe("Retail Store");
+      expect(body.data.store_name).toBe("Retail Management System");
     });
 
     it("forbids cashier from updating settings", async function () {

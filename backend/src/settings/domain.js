@@ -26,7 +26,7 @@ export const VALID_CLOUD_SYNC_INTERVALS = ["OFF", "HOURLY", "DAILY"];
 
 export const DEFAULT_STORE_SETTINGS = {
   id: "default",
-  store_name: "Retail Store",
+  store_name: "Retail Management System",
   tagline: "Quality goods & daily essentials",
   address: "",
   phone: "",
