@@ -51,10 +51,30 @@ function mergeSettings(current, input, updatedAt) {
   return updated;
 }
 
+const CLOUD_SYNC_FIELDS = [
+  "cloud_sync_enabled",
+  "cloud_sync_url",
+  "cloud_sync_interval",
+  "cloud_sync_last_at",
+  "cloud_sync_last_status",
+  "cloud_sync_last_error"
+];
+
 export function createGetSettingsUseCase(dependencies) {
   const settingsRepository = dependencies.settingsRepository;
-  async function getSettings() {
-    return settingsRepository.getSettings();
+  async function getSettings(input) {
+    const settings = await settingsRepository.getSettings();
+    if (!input) {
+      return settings;
+    }
+    if (input.role === "OWNER") {
+      return settings;
+    }
+    const publicSettings = Object.assign({}, settings);
+    for (let index = 0; index < CLOUD_SYNC_FIELDS.length; index = index + 1) {
+      delete publicSettings[CLOUD_SYNC_FIELDS[index]];
+    }
+    return publicSettings;
   }
   return getSettings;
 }

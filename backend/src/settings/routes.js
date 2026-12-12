@@ -6,7 +6,11 @@ export function createSettingsRouter(dependencies) {
   const useCases = dependencies.useCases;
 
   router.get("/settings", async function getSettings(request, response) {
-    const settings = await useCases.getSettings();
+    let role = "";
+    if (request.user) {
+      role = request.user.role;
+    }
+    const settings = await useCases.getSettings({ role: role });
     response.json({ data: settings });
   });
 

@@ -258,7 +258,8 @@ export function createApp(options) {
     expenseRepository: expenseRepository,
     databaseBackupService: databaseBackupService,
     rateLimiter: rateLimiter,
-    features: features
+    features: features,
+    setupToken: config.setupToken || process.env.SETUP_TOKEN || ""
   };
 
   const inventoryUseCases = {
@@ -336,7 +337,8 @@ export function createApp(options) {
     changePin: createChangePinUseCase(sharedDeps)
   };
 
-  const cloudSyncUploader = config.cloudSyncUploader || createHttpCloudSyncUploader();
+  const cloudSyncUploader =
+    config.cloudSyncUploader || createHttpCloudSyncUploader({ dnsLookup: config.dnsLookup });
   const syncDatabaseToCloudUseCase = createSyncDatabaseToCloudUseCase({
     settingsRepository: settingsRepository,
     databaseBackupService: databaseBackupService,
@@ -371,6 +373,7 @@ export function createApp(options) {
   const authMiddleware = createAuthMiddleware(authUseCases);
 
   const app = express();
+  app.set("trust proxy", 1);
   app.use(createSecurityHeadersMiddleware());
   app.use(corsMiddleware);
   app.use(express.json({ limit: "1mb" }));
@@ -406,9 +409,26 @@ export function createApp(options) {
     }
   };
 
+  const requireOwnerForProductTransactions = function checkProductTransactions(request, response, next) {
+    let isTransactionsPath = false;
+    if (request.method === "GET") {
+      if (/^\/[^/]+\/transactions\/?$/.test(request.path)) {
+        isTransactionsPath = true;
+      }
+    }
+    if (!isTransactionsPath) {
+      next();
+      return;
+    }
+    authMiddleware.requireRole([ROLES.OWNER])(request, response, next);
+  };
+
   app.use("/api/reports", authMiddleware.requireRole([ROLES.OWNER]));
   app.use("/api/sales", authMiddleware.requireAuth);
   app.use("/api/customers", authMiddleware.requireAuth);
+  app.use("/api/products/export-csv", authMiddleware.requireRole([ROLES.OWNER]));
+  app.use("/api/products/export-xlsx", authMiddleware.requireRole([ROLES.OWNER]));
+  app.use("/api/products", requireOwnerForProductTransactions);
   app.use("/api/products", requireAuthOrOwnerForWrite);
   app.use("/api/inventory", authMiddleware.requireRole([ROLES.OWNER]));
   app.use("/api/categories", requireAuthOrOwnerForWrite);

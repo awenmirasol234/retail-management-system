@@ -119,10 +119,10 @@ function validateCloudSyncUrl(url) {
   try {
     parsedUrl = new URL(trimmedUrl);
   } catch {
-    throw new ValidationError("Cloud sync URL must be a valid http or https URL");
+    throw new ValidationError("Cloud sync URL must be a valid https URL");
   }
-  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-    throw new ValidationError("Cloud sync URL must use http or https");
+  if (parsedUrl.protocol !== "https:") {
+    throw new ValidationError("Cloud sync URL must use https");
   }
 }
 

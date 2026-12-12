@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from "../shared/errors.js";
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from "../shared/errors.js";
 import {
   DEFAULT_SESSION_DURATION_MS,
   ROLES,
@@ -178,6 +178,12 @@ export function createSetupInitialOwnerUseCase(dependencies) {
         throw new ConflictError("Initial setup has already been completed");
       }
 
+      if (dependencies.setupToken) {
+        if (input.setup_token !== dependencies.setupToken) {
+          throw new ForbiddenError("Invalid setup token");
+        }
+      }
+
       const fields = validateNewUserFields(input, false);
 
       const user = buildNewUserRecord(dependencies, {
@@ -312,7 +318,17 @@ export function createUpdateUserUseCase(dependencies) {
 
       const updatedFields = resolveUpdatedUserFields(user, input, dependencies);
       await ensureActiveOwnerRemains(user, updatedFields, userRepository);
+      let revokeSessions = false;
       if (!updatedFields.is_active) {
+        revokeSessions = true;
+      }
+      if (updatedFields.pin_hash !== user.pin_hash) {
+        revokeSessions = true;
+      }
+      if (updatedFields.role !== user.role) {
+        revokeSessions = true;
+      }
+      if (revokeSessions) {
         await sessionRepository.deleteByUserId(userId);
       }
 
@@ -342,6 +358,7 @@ export function createListUsersUseCase(dependencies) {
 
 export function createChangePinUseCase(dependencies) {
   const userRepository = dependencies.userRepository;
+  const sessionRepository = dependencies.sessionRepository;
   const authCrypto = dependencies.authCrypto;
   const clock = dependencies.clock;
 
@@ -375,6 +392,10 @@ export function createChangePinUseCase(dependencies) {
       is_active: user.is_active,
       updated_at: nowIso
     });
+
+    if (sessionRepository) {
+      await sessionRepository.deleteByUserId(userId);
+    }
 
     return { success: true };
   };

@@ -44,11 +44,16 @@ async function startSecurityTestServer(options) {
   };
 }
 
-async function requestJson(baseUrl, method, routePath, body, token) {
+async function requestJson(baseUrl, method, routePath, body, token, extraHeaders) {
   const options = {
     method: method,
     headers: {}
   };
+  if (extraHeaders) {
+    for (const headerName of Object.keys(extraHeaders)) {
+      options.headers[headerName] = extraHeaders[headerName];
+    }
+  }
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
@@ -278,5 +283,218 @@ describe("Security Features & Hardening", function () {
       cashierToken
     );
     expect(afterLogoutRes.status).toBe(401);
+  });
+
+  it("hides cloud sync settings from cashiers", async function () {
+    const server = await startSecurityTestServer();
+    const setupRes = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
+      username: "owner",
+      full_name: "Maria Santos",
+      pin: "1234"
+    });
+    const ownerToken = setupRes.body.data.token;
+
+    const cashierCreate = await requestJson(
+      server.baseUrl,
+      "POST",
+      "/api/users",
+      { username: "cashier1", full_name: "Juan Cashier", role: "CASHIER", pin: "5678" },
+      ownerToken
+    );
+    expect(cashierCreate.status).toBe(201);
+
+    const cashierLogin = await requestJson(server.baseUrl, "POST", "/api/auth/login", {
+      username: "cashier1",
+      pin: "5678"
+    });
+    const cashierToken = cashierLogin.body.data.token;
+
+    await requestJson(
+      server.baseUrl,
+      "PATCH",
+      "/api/settings",
+      { cloud_sync_url: "https://backup.example.com/upload" },
+      ownerToken
+    );
+
+    const cashierSettings = await requestJson(server.baseUrl, "GET", "/api/settings", undefined, cashierToken);
+    expect(cashierSettings.status).toBe(200);
+    expect(cashierSettings.body.data.store_name).toBeDefined();
+    expect(cashierSettings.body.data.cloud_sync_url).toBeUndefined();
+    expect(cashierSettings.body.data.cloud_sync_last_at).toBeUndefined();
+
+    const ownerSettings = await requestJson(server.baseUrl, "GET", "/api/settings", undefined, ownerToken);
+    expect(ownerSettings.body.data.cloud_sync_url).toBe("https://backup.example.com/upload");
+  });
+
+  it("restricts product exports and inventory transactions to owner", async function () {
+    const server = await startSecurityTestServer();
+    const setupRes = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
+      username: "owner",
+      full_name: "Maria Santos",
+      pin: "1234"
+    });
+    const ownerToken = setupRes.body.data.token;
+
+    await requestJson(
+      server.baseUrl,
+      "POST",
+      "/api/users",
+      { username: "cashier1", full_name: "Juan Cashier", role: "CASHIER", pin: "5678" },
+      ownerToken
+    );
+    const cashierLogin = await requestJson(server.baseUrl, "POST", "/api/auth/login", {
+      username: "cashier1",
+      pin: "5678"
+    });
+    const cashierToken = cashierLogin.body.data.token;
+
+    const anonExport = await requestJson(server.baseUrl, "GET", "/api/products/export-csv");
+    expect(anonExport.status).toBe(401);
+
+    const cashierCsv = await requestJson(server.baseUrl, "GET", "/api/products/export-csv", undefined, cashierToken);
+    expect(cashierCsv.status).toBe(403);
+
+    const cashierXlsx = await requestJson(server.baseUrl, "GET", "/api/products/export-xlsx", undefined, cashierToken);
+    expect(cashierXlsx.status).toBe(403);
+
+    const cashierTransactions = await requestJson(
+      server.baseUrl,
+      "GET",
+      "/api/products/missing-product/transactions",
+      undefined,
+      cashierToken
+    );
+    expect(cashierTransactions.status).toBe(403);
+
+    const ownerCsv = await fetch(server.baseUrl + "/api/products/export-csv", {
+      headers: { Authorization: "Bearer " + ownerToken }
+    });
+    expect(ownerCsv.status).toBe(200);
+
+    const ownerTransactions = await requestJson(
+      server.baseUrl,
+      "GET",
+      "/api/products/missing-product/transactions",
+      undefined,
+      ownerToken
+    );
+    expect(ownerTransactions.status).toBe(200);
+  });
+
+  it("requires the configured setup token for first-time setup", async function () {
+    const server = await startSecurityTestServer({ setupToken: "test-setup-secret" });
+
+    const missing = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
+      username: "owner",
+      full_name: "Maria Santos",
+      pin: "1234"
+    });
+    expect(missing.status).toBe(403);
+
+    const wrong = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
+      username: "owner",
+      full_name: "Maria Santos",
+      pin: "1234",
+      setup_token: "wrong"
+    });
+    expect(wrong.status).toBe(403);
+
+    const correct = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
+      username: "owner",
+      full_name: "Maria Santos",
+      pin: "1234",
+      setup_token: "test-setup-secret"
+    });
+    expect(correct.status).toBe(201);
+  });
+
+  it("revokes all sessions on PIN change and owner PIN reset", async function () {
+    const server = await startSecurityTestServer();
+    const setupRes = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
+      username: "owner",
+      full_name: "Maria Santos",
+      pin: "1234"
+    });
+    const ownerToken = setupRes.body.data.token;
+
+    const cashierCreate = await requestJson(
+      server.baseUrl,
+      "POST",
+      "/api/users",
+      { username: "cashier1", full_name: "Juan Cashier", role: "CASHIER", pin: "5678" },
+      ownerToken
+    );
+    const cashierId = cashierCreate.body.data.user_id;
+
+    const loginA = await requestJson(server.baseUrl, "POST", "/api/auth/login", {
+      username: "cashier1",
+      pin: "5678"
+    });
+    const loginB = await requestJson(server.baseUrl, "POST", "/api/auth/login", {
+      username: "cashier1",
+      pin: "5678"
+    });
+
+    const changeRes = await requestJson(
+      server.baseUrl,
+      "POST",
+      "/api/auth/change-pin",
+      { current_pin: "5678", new_pin: "8765" },
+      loginA.body.data.token
+    );
+    expect(changeRes.status).toBe(200);
+
+    const otherSession = await requestJson(server.baseUrl, "GET", "/api/auth/me", undefined, loginB.body.data.token);
+    expect(otherSession.status).toBe(401);
+
+    const relogin = await requestJson(server.baseUrl, "POST", "/api/auth/login", {
+      username: "cashier1",
+      pin: "8765"
+    });
+    expect(relogin.status).toBe(200);
+
+    const resetRes = await requestJson(
+      server.baseUrl,
+      "PATCH",
+      "/api/users/" + cashierId,
+      { pin: "9999" },
+      ownerToken
+    );
+    expect(resetRes.status).toBe(200);
+
+    const afterReset = await requestJson(server.baseUrl, "GET", "/api/auth/me", undefined, relogin.body.data.token);
+    expect(afterReset.status).toBe(401);
+  });
+
+  it("rate limits login per client IP forwarded by the proxy", async function () {
+    const server = await startSecurityTestServer();
+    await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
+      username: "owner",
+      full_name: "Maria Santos",
+      pin: "1234"
+    });
+
+    for (let index = 0; index < 5; index = index + 1) {
+      const failRes = await requestJson(
+        server.baseUrl,
+        "POST",
+        "/api/auth/login",
+        { username: "owner", pin: "0000" },
+        undefined,
+        { "X-Forwarded-For": "198.51.100.10" }
+      );
+      expect(failRes.status).toBe(401);
+    }
+
+    const otherIp = await requestJson(
+      server.baseUrl,
+      "POST",
+      "/api/auth/login",
+      { username: "owner", pin: "1234" },
+      undefined,
+      { "X-Forwarded-For": "198.51.100.11" }
+    );
+    expect(otherIp.status).toBe(200);
   });
 });

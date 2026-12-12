@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { validatePublicUrl } from "../shared/url-security.js";
 import { CloudSyncFailedError } from "./domain.js";
 
 const DEFAULT_UPLOAD_TIMEOUT_MS = 30000;
@@ -85,10 +86,15 @@ function getUploadError(error) {
   return new CloudSyncFailedError("Cloud sync upload failed");
 }
 
+function makeCloudSyncError(message) {
+  return new CloudSyncFailedError(message);
+}
+
 export function createHttpCloudSyncUploader(dependencies) {
   const safeDependencies = dependencies || {};
   const fetchImpl = resolveFetch(safeDependencies);
   const timeoutMs = resolveTimeout(safeDependencies);
+  const dnsLookup = safeDependencies.dnsLookup;
 
   return {
     async uploadBackup(options) {
@@ -97,30 +103,59 @@ export function createHttpCloudSyncUploader(dependencies) {
       }
       validateUploadOptions(options);
       const fileBuffer = await fs.promises.readFile(options.filePath);
-      const controller = new AbortController();
-      const timer = setTimeout(function abortUpload() {
-        controller.abort();
-      }, timeoutMs);
+      let currentUrl = options.url;
 
-      try {
-        const response = await fetchImpl(options.url, {
-          method: "POST",
-          headers: createUploadHeaders(options),
-          body: fileBuffer,
-          signal: controller.signal
+      for (let redirectCount = 0; redirectCount <= 3; redirectCount = redirectCount + 1) {
+        const parsedUrl = await validatePublicUrl(currentUrl, {
+          dnsLookup: dnsLookup,
+          allowedProtocols: ["https:"],
+          protocolErrorMessage: "Cloud sync URL must use https",
+          makeError: makeCloudSyncError
         });
+        const controller = new AbortController();
+        const timer = setTimeout(function abortUpload() {
+          controller.abort();
+        }, timeoutMs);
+
+        let response;
+        try {
+          response = await fetchImpl(parsedUrl.toString(), {
+            method: "POST",
+            headers: createUploadHeaders(options),
+            body: fileBuffer,
+            signal: controller.signal,
+            redirect: "manual"
+          });
+        } catch (error) {
+          throw getUploadError(error);
+        } finally {
+          clearTimeout(timer);
+        }
+
+        const status = response ? response.status : undefined;
+        if (status === 307 || status === 308) {
+          let location = null;
+          if (response.headers && typeof response.headers.get === "function") {
+            location = response.headers.get("location");
+          }
+          if (!location) {
+            throw new CloudSyncFailedError("Cloud sync endpoint returned HTTP " + String(status));
+          }
+          if (redirectCount === 3) {
+            throw new CloudSyncFailedError("Cloud sync URL redirected too many times");
+          }
+          currentUrl = new URL(location, parsedUrl).toString();
+          continue;
+        }
 
         if (!response || !response.ok) {
           let statusLabel = "unknown";
-          if (response && response.status !== undefined) {
-            statusLabel = String(response.status);
+          if (status !== undefined) {
+            statusLabel = String(status);
           }
           throw new CloudSyncFailedError("Cloud sync endpoint returned HTTP " + statusLabel);
         }
-      } catch (error) {
-        throw getUploadError(error);
-      } finally {
-        clearTimeout(timer);
+        return;
       }
     }
   };

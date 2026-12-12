@@ -10,6 +10,7 @@ export function SetupPage(props) {
   const [fullName, setFullName] = useState("");
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+  const [setupToken, setSetupToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorBanner, setErrorBanner] = useState("");
 
@@ -44,7 +45,8 @@ export function SetupPage(props) {
       const result = await api.setupInitialOwner({
         username: trimmedUsername,
         full_name: trimmedFullName,
-        pin: pin
+        pin: pin,
+        setup_token: setupToken.trim()
       });
       setAuthToken(result.token);
       if (props.onSetupSuccess) {
@@ -135,6 +137,17 @@ export function SetupPage(props) {
               required={true}
             />
           </div>
+
+          <Input
+            label="Setup Token (only if the administrator configured one)"
+            type="password"
+            value={setupToken}
+            onChange={function (e) {
+              setSetupToken(e.target.value);
+            }}
+            placeholder="Leave blank if not configured"
+            autoComplete="off"
+          />
 
           <div className="rounded-xl bg-[#EEEEED]/60 border border-[#E9E9E9] p-3.5 text-xs text-[#777777]">
             <div className="flex items-center gap-1.5 font-semibold text-[#171717] mb-1">

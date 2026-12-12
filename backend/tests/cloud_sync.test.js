@@ -27,11 +27,15 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
 
     expect(function () {
       validateStoreSettings({ cloud_sync_url: "ftp://invalid.example.com" });
-    }).toThrow("Cloud sync URL must use http or https");
+    }).toThrow("Cloud sync URL must use https");
+
+    expect(function () {
+      validateStoreSettings({ cloud_sync_url: "http://backup.example.com/upload" });
+    }).toThrow("Cloud sync URL must use https");
 
     expect(function () {
       validateStoreSettings({ cloud_sync_url: "not-a-url" });
-    }).toThrow("Cloud sync URL must be a valid http or https URL");
+    }).toThrow("Cloud sync URL must be a valid https URL");
 
     expect(function () {
       validateStoreSettings({ cloud_sync_interval: "WEEKLY" });
@@ -96,8 +100,11 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
     fs.writeFileSync(tmpFile, Buffer.from("SQLite format 3\0test"));
 
     try {
+      const publicDnsLookup = async function lookupPublicHost() {
+        return [{ address: "93.184.216.34" }];
+      };
       const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
-      const uploader = createHttpCloudSyncUploader({ fetchImpl: fetchMock });
+      const uploader = createHttpCloudSyncUploader({ fetchImpl: fetchMock, dnsLookup: publicDnsLookup });
 
       await uploader.uploadBackup({
         url: "https://backup.example.com/upload",
@@ -115,7 +122,8 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
       expect(Buffer.isBuffer(callArgs[1].body)).toBe(true);
 
       const failUploader = createHttpCloudSyncUploader({
-        fetchImpl: vi.fn().mockResolvedValue({ ok: false, status: 503 })
+        fetchImpl: vi.fn().mockResolvedValue({ ok: false, status: 503 }),
+        dnsLookup: publicDnsLookup
       });
       await expect(
         failUploader.uploadBackup({
@@ -126,7 +134,8 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
       ).rejects.toThrow(CloudSyncFailedError);
 
       const networkErrorUploader = createHttpCloudSyncUploader({
-        fetchImpl: vi.fn().mockRejectedValue(new Error("private path: /data/store.db"))
+        fetchImpl: vi.fn().mockRejectedValue(new Error("private path: /data/store.db")),
+        dnsLookup: publicDnsLookup
       });
       await expect(
         networkErrorUploader.uploadBackup({
@@ -135,6 +144,32 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
           filename: "test.db"
         })
       ).rejects.toThrow("Cloud sync upload failed");
+    } finally {
+      fs.unlinkSync(tmpFile);
+    }
+  });
+
+  it("rejects non-https and private cloud sync URLs without calling fetch", async function () {
+    const tmpFile = path.join(os.tmpdir(), "cloud-sync-test-" + Date.now() + ".db");
+    fs.writeFileSync(tmpFile, Buffer.from("SQLite format 3\0test"));
+
+    try {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+      const uploader = createHttpCloudSyncUploader({ fetchImpl: fetchMock });
+
+      await expect(
+        uploader.uploadBackup({ url: "http://backup.example.com/upload", filePath: tmpFile, filename: "test.db" })
+      ).rejects.toThrow(CloudSyncFailedError);
+
+      await expect(
+        uploader.uploadBackup({ url: "https://127.0.0.1/upload", filePath: tmpFile, filename: "test.db" })
+      ).rejects.toThrow(CloudSyncFailedError);
+
+      await expect(
+        uploader.uploadBackup({ url: "https://localhost/upload", filePath: tmpFile, filename: "test.db" })
+      ).rejects.toThrow(CloudSyncFailedError);
+
+      expect(fetchMock).not.toHaveBeenCalled();
     } finally {
       fs.unlinkSync(tmpFile);
     }

@@ -24,6 +24,7 @@ services:
       PORT: "3001"
       DATABASE_PATH: /data/store.db
       UPLOADS_DIR: /data/uploads
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
     volumes:
       - store_data:/data
     healthcheck:
