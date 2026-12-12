@@ -1,7 +1,7 @@
 services:
   frontend:
-    container_name: store-management-system-frontend
-    image: ghcr.io/awenmirasol234/store-management-system-frontend:${IMAGE_TAG:-latest}
+    container_name: retail-management-system-frontend
+    image: ghcr.io/awenmirasol234/retail-management-system-frontend:${IMAGE_TAG:-latest}
     build: ./frontend
     restart: unless-stopped
     ports:
@@ -16,8 +16,8 @@ services:
       retries: 5
 
   backend:
-    container_name: store-management-system-backend
-    image: ghcr.io/awenmirasol234/store-management-system-backend:${IMAGE_TAG:-latest}
+    container_name: retail-management-system-backend
+    image: ghcr.io/awenmirasol234/retail-management-system-backend:${IMAGE_TAG:-latest}
     build: ./backend
     restart: unless-stopped
     environment:
