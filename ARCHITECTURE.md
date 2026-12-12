@@ -124,7 +124,7 @@ All financial and inventory metrics are stored in SQLite as scaled integers to a
 
 ### Authentication & RBAC Rules
 
-1. Route-level security is enabled by default. Set `ENFORCE_AUTH=false` only for intentional local development exceptions.
+1. Route-level security is always enforced. There is no opt-out.
 2. `OWNER` role is required for user administration, product and catalog changes, manual stock changes, and financial reports.
 3. `CASHIER` role allows POS checkout, inventory browsing, recording customer utang payments, and opening/closing own shifts. The cashier dashboard shows inventory alerts.
 4. Session bearer tokens are hashed before storage in `user_sessions`; raw tokens are returned only in login or setup responses.

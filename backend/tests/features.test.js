@@ -52,7 +52,6 @@ describe("centralized feature configuration", function () {
   it("reports capabilities and blocks disabled routes", async function () {
     const runtime = createApp({
       databasePath: ":memory:",
-      enforceAuth: false,
       features: {
         customerCredit: false
       }

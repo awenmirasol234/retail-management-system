@@ -435,21 +435,33 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
   describe("Express REST API", function () {
     let server = null;
     let baseUrl = "";
+    let cashierId = "";
+    let cashierToken = "";
 
     async function startServer() {
       const appRoot = createApp({
         databasePath: ":memory:",
-        enforceAuth: false,
         features: { cashDrawer: true }
       });
 
-      // Seed a user
-      appRoot.database
-        .prepare(`
-          INSERT INTO users (user_id, username, full_name, role, pin_hash, pin_salt, created_at, updated_at)
-          VALUES ('user-api-1', 'pos_cashier', 'POS Cashier', 'CASHIER', 'hash', 'salt', '2026-11-22T00:00:00Z', '2026-11-22T00:00:00Z')
-        `)
-        .run();
+      // Seed a cashier and log in
+      await appRoot.useCases.auth.setupInitialOwner({
+        username: "owner",
+        full_name: "Test Owner",
+        pin: "123456"
+      });
+      const cashier = await appRoot.useCases.auth.createUser({
+        username: "pos_cashier",
+        full_name: "POS Cashier",
+        role: "CASHIER",
+        pin: "654321"
+      });
+      cashierId = cashier.user_id;
+      const cashierLogin = await appRoot.useCases.auth.login({
+        username: "pos_cashier",
+        pin: "654321"
+      });
+      cashierToken = cashierLogin.token;
 
       return new Promise(function (resolve) {
         server = appRoot.app.listen(0, function () {
@@ -474,9 +486,9 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         // 1. Open shift
         const openRes = await fetch(baseUrl + "/api/shifts/open", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { Authorization: "Bearer " + cashierToken, "Content-Type": "application/json" },
           body: JSON.stringify({
-            user_id: "user-api-1",
+            user_id: cashierId,
             opening_cash: 1500,
             notes: "Opening shift"
           })
@@ -488,7 +500,9 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         expect(openBody.data.status).toBe("OPEN");
 
         // 2. Query active shift
-        const activeRes = await fetch(baseUrl + "/api/shifts/active?user_id=user-api-1");
+        const activeRes = await fetch(baseUrl + "/api/shifts/active?user_id=" + cashierId, {
+          headers: { Authorization: "Bearer " + cashierToken }
+        });
         expect(activeRes.status).toBe(200);
         const activeBody = await activeRes.json();
         expect(activeBody.data.shift.shift_id).toBe(shiftId);
@@ -498,7 +512,7 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         // 3. Record cash movement (CASH_IN)
         const moveRes = await fetch(baseUrl + "/api/shifts/" + shiftId + "/movements", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { Authorization: "Bearer " + cashierToken, "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "CASH_IN",
             amount: 500,
@@ -513,7 +527,7 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         // 4. Close shift
         const closeRes = await fetch(baseUrl + "/api/shifts/" + shiftId + "/close", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { Authorization: "Bearer " + cashierToken, "Content-Type": "application/json" },
           body: JSON.stringify({
             actual_cash: 2000,
             notes: "End of shift count balanced"
@@ -527,14 +541,18 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         expect(closeBody.data.shift.variance).toBe(0);
 
         // 5. Query shift details
-        const getRes = await fetch(baseUrl + "/api/shifts/" + shiftId);
+        const getRes = await fetch(baseUrl + "/api/shifts/" + shiftId, {
+          headers: { Authorization: "Bearer " + cashierToken }
+        });
         expect(getRes.status).toBe(200);
         const getBody = await getRes.json();
         expect(getBody.data.shift.shift_id).toBe(shiftId);
         expect(getBody.data.movements.length).toBe(1);
 
         // 6. Active shift is now null
-        const emptyActiveRes = await fetch(baseUrl + "/api/shifts/active?user_id=user-api-1");
+        const emptyActiveRes = await fetch(baseUrl + "/api/shifts/active?user_id=" + cashierId, {
+          headers: { Authorization: "Bearer " + cashierToken }
+        });
         const emptyActiveBody = await emptyActiveRes.json();
         expect(emptyActiveBody.data).toBe(null);
       } finally {

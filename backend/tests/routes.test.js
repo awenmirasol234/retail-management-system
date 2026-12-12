@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 
 let activeServer = null;
 let activeDatabase = null;
+let ownerToken = null;
 
 afterEach(async function teardown() {
   if (activeServer) {
@@ -27,7 +28,6 @@ async function startTestServer(serverOptions) {
     const runtime = createApp({
       databasePath: ":memory:",
       uploadsDir: uploadsDir,
-      enforceAuth: false,
       fetch: options.fetch,
       dnsLookup: options.dnsLookup,
       features: { cashDrawer: options.cashDrawerEnabled !== false },
@@ -49,6 +49,13 @@ async function startTestServer(serverOptions) {
     activeServer = runtime.app.listen(0, "127.0.0.1", resolve);
   });
 
+  const setupResult = await runtime.useCases.auth.setupInitialOwner({
+    username: "owner",
+    full_name: "Test Owner",
+    pin: "123456"
+  });
+  ownerToken = setupResult.token;
+
   const address = activeServer.address();
   return "http://127.0.0.1:" + String(address.port);
 }
@@ -56,7 +63,7 @@ async function startTestServer(serverOptions) {
 async function requestJson(baseUrl, method, routePath, body) {
   const options = {
     method: method,
-    headers: {}
+    headers: { Authorization: "Bearer " + ownerToken }
   };
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
@@ -240,7 +247,7 @@ describe("Express REST API routes", function () {
 
     const malformedResponse = await fetch(baseUrl + "/api/products", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + ownerToken, "Content-Type": "application/json" },
       body: '{"product_name":'
     });
     const malformedBody = await malformedResponse.json();
@@ -471,6 +478,7 @@ describe("Express REST API routes", function () {
       baseUrl + "/api/products/" + productId + "/image",
       {
         method: "POST",
+        headers: { Authorization: "Bearer " + ownerToken },
         body: invalidUploadBody
       }
     );
@@ -490,7 +498,7 @@ describe("Express REST API routes", function () {
     const uploadBody = new FormData();
     uploadBody.append("image", new Blob([paddedJpeg], { type: "image/jpeg" }), "camera.jpg");
     const uploadResponse = await fetch(baseUrl + "/api/products/" + productId + "/image", {
-      method: "POST", body: uploadBody
+      method: "POST", headers: { Authorization: "Bearer " + ownerToken }, body: uploadBody
     });
     expect(uploadResponse.status).toBe(200);
     const uploadPayload = await uploadResponse.json();
@@ -501,7 +509,7 @@ describe("Express REST API routes", function () {
 
     uploadBody.set("image", new Blob([paddedJpeg, "x"], { type: "image/jpeg" }), "oversized.jpg");
     const oversizedUpload = await fetch(baseUrl + "/api/products/" + productId + "/image", {
-      method: "POST", body: uploadBody
+      method: "POST", headers: { Authorization: "Bearer " + ownerToken }, body: uploadBody
     });
     expect(oversizedUpload.status).toBe(400);
 
@@ -526,6 +534,7 @@ describe("Express REST API routes", function () {
 
     const importRes = await fetch(baseUrl + "/api/products/import", {
       method: "POST",
+      headers: { Authorization: "Bearer " + ownerToken },
       body: importForm
     });
     const importPayload = await importRes.json();
@@ -563,6 +572,7 @@ describe("Express REST API routes", function () {
     const response = await fetch(baseUrl + "/api/products/import", {
       method: "POST",
       headers: {
+        Authorization: "Bearer " + ownerToken,
         Accept: "application/x-ndjson"
       },
       body: importForm
@@ -606,6 +616,7 @@ describe("Express REST API routes", function () {
     const response = await fetch(baseUrl + "/api/products/import", {
       method: "POST",
       headers: {
+        Authorization: "Bearer " + ownerToken,
         Accept: "application/x-ndjson"
       },
       body: badForm

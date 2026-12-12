@@ -1,6 +1,6 @@
 import express from "express";
 import { ROLES } from "./domain.js";
-import { ForbiddenError, UnauthorizedError } from "../shared/errors.js";
+import { UnauthorizedError } from "../shared/errors.js";
 import { requireObjectBody, requireRouteParam } from "../shared/validation.js";
 
 export function createAuthRouter(authUseCases) {
@@ -66,18 +66,8 @@ export function createUsersRouter(dependencies) {
   const router = express.Router();
   const authUseCases = dependencies.useCases;
   const authMiddleware = dependencies.authMiddleware;
-  const enforceAuth = dependencies.enforceAuth;
 
-  if (enforceAuth) {
-    router.use(authMiddleware.requireRole([ROLES.OWNER]));
-  } else {
-    router.use(function optionalCheck(request, response, next) {
-      if (request.user && request.user.role !== ROLES.OWNER) {
-        throw new ForbiddenError("Only store owners can manage users");
-      }
-      next();
-    });
-  }
+  router.use(authMiddleware.requireRole([ROLES.OWNER]));
 
   router.get("/", async function listUsers(request, response) {
     const users = await authUseCases.listUsers();

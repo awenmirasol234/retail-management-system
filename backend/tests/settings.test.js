@@ -125,6 +125,7 @@ describe("Store Settings Module", function () {
   describe("Express REST API", function () {
     let server = null;
     let baseUrl = "";
+    let ownerToken = "";
     let tempDbFile = "";
     let activeDatabase = null;
 
@@ -132,10 +133,16 @@ describe("Store Settings Module", function () {
       tempDbFile = path.join(os.tmpdir(), "storeflow-test-" + Date.now() + ".db");
       const appRoot = createApp({
         databasePath: tempDbFile,
-        enforceAuth: false,
         features: { cashDrawer: true }
       });
       activeDatabase = appRoot.database;
+
+      const setupResult = await appRoot.useCases.auth.setupInitialOwner({
+        username: "testowner",
+        full_name: "Test Owner",
+        pin: "123456"
+      });
+      ownerToken = setupResult.token;
 
       await new Promise(function (resolve) {
         server = appRoot.app.listen(0, function () {
@@ -162,7 +169,9 @@ describe("Store Settings Module", function () {
     });
 
     it("GET /api/settings returns settings object", async function () {
-      const response = await fetch(baseUrl + "/api/settings");
+      const response = await fetch(baseUrl + "/api/settings", {
+        headers: { Authorization: "Bearer " + ownerToken }
+      });
       expect(response.status).toBe(200);
       const body = await response.json();
       expect(body.data).toBeDefined();
@@ -172,7 +181,10 @@ describe("Store Settings Module", function () {
     it("PATCH /api/settings updates settings", async function () {
       const response = await fetch(baseUrl + "/api/settings", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          Authorization: "Bearer " + ownerToken,
+          "Content-Type": "application/json"
+        },
         body: JSON.stringify({
           store_name: "Super Sari-Sari Mart",
           tax_number: "TIN-987-654-321"
@@ -184,13 +196,17 @@ describe("Store Settings Module", function () {
       expect(body.data.store_name).toBe("Super Sari-Sari Mart");
       expect(body.data.tax_number).toBe("TIN-987-654-321");
 
-      const verifyRes = await fetch(baseUrl + "/api/settings");
+      const verifyRes = await fetch(baseUrl + "/api/settings", {
+        headers: { Authorization: "Bearer " + ownerToken }
+      });
       const verifyBody = await verifyRes.json();
       expect(verifyBody.data.store_name).toBe("Super Sari-Sari Mart");
     });
 
     it("GET /api/settings/backup downloads sqlite database file", async function () {
-      const response = await fetch(baseUrl + "/api/settings/backup");
+      const response = await fetch(baseUrl + "/api/settings/backup", {
+        headers: { Authorization: "Bearer " + ownerToken }
+      });
       expect(response.status).toBe(200);
       const disposition = response.headers.get("content-disposition");
       expect(disposition).toContain("storeflow-backup-");
@@ -208,7 +224,6 @@ describe("Store Settings Module", function () {
     beforeEach(async function () {
       const appRoot = createApp({
         databasePath: ":memory:",
-        enforceAuth: true,
         features: { cashDrawer: true }
       });
 

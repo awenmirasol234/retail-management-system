@@ -4,6 +4,7 @@ import { createExpenseEntity, EXPENSE_CATEGORIES } from "../src/expenses/domain.
 
 let activeServer = null;
 let activeDatabase = null;
+let ownerToken = null;
 
 afterEach(async function closeTestResources() {
   if (activeServer) {
@@ -21,7 +22,6 @@ afterEach(async function closeTestResources() {
 async function startServer() {
   const runtime = createApp({
     databasePath: ":memory:",
-    enforceAuth: false,
     features: { cashDrawer: true },
     clock: {
       nowIso() {
@@ -33,11 +33,17 @@ async function startServer() {
   await new Promise(function listen(resolve) {
     activeServer = runtime.app.listen(0, "127.0.0.1", resolve);
   });
+  const setupResult = await runtime.useCases.auth.setupInitialOwner({
+    username: "expenses_owner",
+    full_name: "Test Owner",
+    pin: "123456"
+  });
+  ownerToken = setupResult.token;
   return "http://127.0.0.1:" + String(activeServer.address().port);
 }
 
 async function requestJson(baseUrl, method, routePath, body) {
-  const options = { method: method, headers: {} };
+  const options = { method: method, headers: { Authorization: "Bearer " + ownerToken } };
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);

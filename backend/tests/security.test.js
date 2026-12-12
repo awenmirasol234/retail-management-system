@@ -25,7 +25,6 @@ async function startSecurityTestServer(options) {
     {
       databasePath: ":memory:",
       uploadsDir: uploadsDir,
-      enforceAuth: true,
       features: { cashDrawer: true }
     },
     options
@@ -68,8 +67,8 @@ async function requestJson(baseUrl, method, routePath, body, token) {
 }
 
 describe("Security Features & Hardening", function () {
-  it("requires authentication by default when no override is supplied", async function () {
-    const server = await startSecurityTestServer({ enforceAuth: undefined });
+  it("requires authentication unconditionally", async function () {
+    const server = await startSecurityTestServer();
     const response = await requestJson(server.baseUrl, "GET", "/api/sales");
 
     expect(response.status).toBe(401);
@@ -110,13 +109,6 @@ describe("Security Features & Hardening", function () {
   });
 
   it("rejects unsafe configuration values", function () {
-    expect(function () {
-      createApp({
-        databasePath: ":memory:",
-        enforceAuth: "false"
-      });
-    }).toThrow("enforceAuth must be a boolean");
-
     expect(function () {
       createApp({
         databasePath: ":memory:",
@@ -183,7 +175,7 @@ describe("Security Features & Hardening", function () {
   });
 
   it("enforces Role-Based Access Control (RBAC) across endpoints", async function () {
-    const server = await startSecurityTestServer({ enforceAuth: true });
+    const server = await startSecurityTestServer();
 
     // 1. Initial owner setup
     const setupRes = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {

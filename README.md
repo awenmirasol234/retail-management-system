@@ -73,7 +73,7 @@ from the repository root. It builds the frontend, starts the backend on port
 1. Open `http://localhost:5173` in a browser.
 2. Complete the setup wizard to create the initial `OWNER` account and PIN.
 3. Use the created PIN to sign in.
-4. Route-level authentication and role checks are enabled by default. Set `ENFORCE_AUTH=false` only for local development when unauthenticated route access is intentional.
+4. Route-level authentication and role checks are always enforced.
 
 ---
 

@@ -1,7 +1,7 @@
 import path from "node:path";
 import express from "express";
 import multer from "multer";
-import { DomainError, ValidationError } from "./shared/errors.js";
+import { DomainError } from "./shared/errors.js";
 import { createSecurityHeadersMiddleware } from "./shared/security-headers.js";
 import { createCorsMiddleware } from "./shared/cors.js";
 import { createDefaultIdGenerator, createSystemClock } from "./shared/ports.js";
@@ -181,27 +181,6 @@ function createErrorHandler() {
   };
 }
 
-function resolveEnforceAuth(config) {
-  if (config.enforceAuth !== undefined) {
-    if (typeof config.enforceAuth !== "boolean") {
-      throw new ValidationError("enforceAuth must be a boolean");
-    }
-    return config.enforceAuth;
-  }
-
-  const environmentValue = process.env.ENFORCE_AUTH;
-  if (environmentValue === undefined || environmentValue === "") {
-    return true;
-  }
-  if (environmentValue === "true" || environmentValue === "1") {
-    return true;
-  }
-  if (environmentValue === "false" || environmentValue === "0") {
-    return false;
-  }
-  throw new ValidationError("ENFORCE_AUTH must use true or false (or 1 or 0) values");
-}
-
 function resolveCorsOrigin(config) {
   if (config.corsOrigin !== undefined) {
     return config.corsOrigin;
@@ -215,7 +194,6 @@ export function createApp(options) {
     config = {};
   }
 
-  const enforceAuth = resolveEnforceAuth(config);
   const corsMiddleware = createCorsMiddleware({
     origins: resolveCorsOrigin(config)
   });
@@ -412,8 +390,7 @@ export function createApp(options) {
     requireFeature(features, "staffManagement"),
     createUsersRouter({
       useCases: authUseCases,
-      authMiddleware: authMiddleware,
-      enforceAuth: enforceAuth
+      authMiddleware: authMiddleware
     })
   );
   app.use("/api/customers", requireFeature(features, "customerCredit"));
@@ -421,28 +398,26 @@ export function createApp(options) {
   app.use("/api/settings/backup", requireFeature(features, "databaseBackup"));
   app.use("/api/settings/cloud-sync", requireFeature(features, "databaseBackup"));
 
-  if (enforceAuth) {
-    const requireAuthOrOwnerForWrite = function checkAuth(request, response, next) {
-      if (request.method === "GET") {
-        authMiddleware.requireAuth(request, response, next);
-      } else {
-        authMiddleware.requireRole([ROLES.OWNER])(request, response, next);
-      }
-    };
+  const requireAuthOrOwnerForWrite = function checkAuth(request, response, next) {
+    if (request.method === "GET") {
+      authMiddleware.requireAuth(request, response, next);
+    } else {
+      authMiddleware.requireRole([ROLES.OWNER])(request, response, next);
+    }
+  };
 
-    app.use("/api/reports", authMiddleware.requireRole([ROLES.OWNER]));
-    app.use("/api/sales", authMiddleware.requireAuth);
-    app.use("/api/customers", authMiddleware.requireAuth);
-    app.use("/api/products", requireAuthOrOwnerForWrite);
-    app.use("/api/inventory", authMiddleware.requireRole([ROLES.OWNER]));
-    app.use("/api/categories", requireAuthOrOwnerForWrite);
-    app.use("/api/suppliers", requireAuthOrOwnerForWrite);
-    app.use("/api/units", authMiddleware.requireAuth);
-    app.use("/api/shifts", authMiddleware.requireAuth);
-    app.use("/api/expenses", requireAuthOrOwnerForWrite);
-    app.use("/api/settings/backup", authMiddleware.requireRole([ROLES.OWNER]));
-    app.use("/api/settings", requireAuthOrOwnerForWrite);
-  }
+  app.use("/api/reports", authMiddleware.requireRole([ROLES.OWNER]));
+  app.use("/api/sales", authMiddleware.requireAuth);
+  app.use("/api/customers", authMiddleware.requireAuth);
+  app.use("/api/products", requireAuthOrOwnerForWrite);
+  app.use("/api/inventory", authMiddleware.requireRole([ROLES.OWNER]));
+  app.use("/api/categories", requireAuthOrOwnerForWrite);
+  app.use("/api/suppliers", requireAuthOrOwnerForWrite);
+  app.use("/api/units", authMiddleware.requireAuth);
+  app.use("/api/shifts", authMiddleware.requireAuth);
+  app.use("/api/expenses", requireAuthOrOwnerForWrite);
+  app.use("/api/settings/backup", authMiddleware.requireRole([ROLES.OWNER]));
+  app.use("/api/settings", requireAuthOrOwnerForWrite);
 
   app.use(
     "/api",
