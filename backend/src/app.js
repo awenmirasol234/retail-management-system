@@ -390,7 +390,6 @@ export function createApp(options) {
   app.use("/api/auth", createAuthRouter(authUseCases));
   app.use(
     "/api/users",
-    requireFeature(features, "staffManagement"),
     createUsersRouter({
       useCases: authUseCases,
       authMiddleware: authMiddleware

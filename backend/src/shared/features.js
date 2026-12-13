@@ -41,15 +41,6 @@ export function createFeatureConfig(options) {
     config = {};
   }
 
-  let operationMode = config.operationMode;
-  if (operationMode === undefined) {
-    operationMode = process.env.STORE_OPERATION_MODE || "multi_user";
-  }
-  if (operationMode !== "single_user" && operationMode !== "multi_user") {
-    throw new ValidationError("STORE_OPERATION_MODE must be single_user or multi_user");
-  }
-
-  const multiUserEnabled = operationMode === "multi_user";
   const customerCredit = readFeature(
     config,
     "customerCredit",
@@ -94,9 +85,6 @@ export function createFeatureConfig(options) {
   );
 
   return {
-    mode: operationMode,
-    staffManagement: multiUserEnabled,
-    roles: multiUserEnabled,
     cashDrawer: cashDrawer,
     customerCredit: customerCredit,
     sellingOptions: sellingOptions,
@@ -118,9 +106,6 @@ export function requireFeature(features, featureName) {
 
 export function getFeatureCapabilities(features) {
   return {
-    mode: features.mode,
-    staff_management: features.staffManagement,
-    roles: features.roles,
     cash_drawer: features.cashDrawer,
     customer_credit: features.customerCredit,
     selling_options: features.sellingOptions,

@@ -67,8 +67,6 @@ export const NAV_ITEMS = [
 ];
 
 export const DEFAULT_CAPABILITIES = {
-  staff_management: true,
-  roles: true,
   cash_drawer: true,
   customer_credit: true,
   selling_options: true,

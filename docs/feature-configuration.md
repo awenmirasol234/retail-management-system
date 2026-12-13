@@ -1,7 +1,8 @@
 # Feature Configuration
 
-Retail Management System starts in **multi-user mode**. The owner can use POS, inventory,
-sales, transactions, reports, settings, and the dashboard. Authentication is
+Retail Management System always runs with staff management and the `OWNER`
+and `CASHIER` roles enabled. The owner can use POS, inventory, sales,
+transactions, reports, settings, and the dashboard. Authentication is
 always required.
 
 ## Optional features
@@ -9,7 +10,6 @@ always required.
 Set these environment variables before starting the backend:
 
 ```text
-STORE_OPERATION_MODE=multi_user
 CORS_ORIGIN=
 ENABLE_CASH_DRAWER=true
 ENABLE_CUSTOMER_CREDIT=true
@@ -24,12 +24,9 @@ The application also requires `PORT`, `DATABASE_PATH`, and `UPLOADS_DIR` when
 started through `backend/src/server.js`. See the root README for local and
 Docker examples.
 
-Use `STORE_OPERATION_MODE=multi_user` to enable staff management and the
-`OWNER` and `CASHIER` roles.
 Cash drawer management is independent and must also be enabled:
 
 ```text
-STORE_OPERATION_MODE=multi_user
 ENABLE_CASH_DRAWER=true
 ```
 
@@ -47,7 +44,7 @@ The current defaults are:
 | Product images | Enabled |
 | Database backup | Enabled |
 | Cash drawer | Enabled |
-| Staff management and roles | Enabled in `multi_user` mode |
+| Staff management and roles | Always enabled |
 
 To see the active configuration, request:
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Removed
+
+- Removed the `STORE_OPERATION_MODE` setting. Staff management and
+  `OWNER`/`CASHIER` roles are now always enabled, and `GET /api/capabilities`
+  no longer returns `mode`, `staff_management`, or `roles`.
+
 ### Documentation
 
 - Refreshed project, architecture, deployment, feature configuration, domain,

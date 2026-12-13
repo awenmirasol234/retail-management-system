@@ -460,12 +460,9 @@ function AuthenticatedApp(props) {
     mobileShiftTitle = "Cash Drawer (Shift Open)";
   }
 
-  let openUserHandler = null;
-  if (activeCapabilities.staff_management) {
-    openUserHandler = function openUserManagement() {
-      setUserModalOpen(true);
-    };
-  }
+  const openUserHandler = function openUserManagement() {
+    setUserModalOpen(true);
+  };
 
   let mobileDrawerElement = null;
   if (activeCapabilities.cash_drawer) {
@@ -494,18 +491,15 @@ function AuthenticatedApp(props) {
     fullscreenIcon = <Minimize className="h-4 w-4" />;
   }
 
-  let userModalElement = null;
-  if (activeCapabilities.staff_management) {
-    userModalElement = (
-      <UserManagementModal
-        open={userModalOpen}
-        onClose={function closeUsers() {
-          setUserModalOpen(false);
-        }}
-        currentUser={currentUser}
-      />
-    );
-  }
+  const userModalElement = (
+    <UserManagementModal
+      open={userModalOpen}
+      onClose={function closeUsers() {
+        setUserModalOpen(false);
+      }}
+      currentUser={currentUser}
+    />
+  );
 
   let shiftModalElement = null;
   if (activeCapabilities.cash_drawer) {

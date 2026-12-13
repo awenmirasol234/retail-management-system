@@ -19,12 +19,9 @@ afterEach(async function teardown() {
 });
 
 describe("centralized feature configuration", function () {
-  it("defaults to multi-user mode with all capabilities enabled", function () {
+  it("defaults to all capabilities enabled", function () {
     const features = createFeatureConfig({ features: {} });
 
-    expect(features.mode).toBe("multi_user");
-    expect(features.staffManagement).toBe(true);
-    expect(features.roles).toBe(true);
     expect(features.cashDrawer).toBe(true);
     expect(features.customerCredit).toBe(true);
     expect(features.sellingOptions).toBe(true);
@@ -34,19 +31,31 @@ describe("centralized feature configuration", function () {
     expect(features.databaseBackup).toBe(true);
   });
 
-  it("enables staff and independently configured features in multi-user mode", function () {
+  it("enables independently configured features", function () {
     const features = createFeatureConfig({
-      operationMode: "multi_user",
       features: {
         cashDrawer: true,
         customerCredit: false
       }
     });
 
-    expect(features.staffManagement).toBe(true);
-    expect(features.roles).toBe(true);
     expect(features.cashDrawer).toBe(true);
     expect(features.customerCredit).toBe(false);
+  });
+
+  it("ignores the removed STORE_OPERATION_MODE setting", function () {
+    process.env.STORE_OPERATION_MODE = "single_user";
+    try {
+      const fromEnv = createFeatureConfig({ features: {} });
+      expect(fromEnv.mode).toBeUndefined();
+      expect(fromEnv.cashDrawer).toBe(true);
+
+      const fromOption = createFeatureConfig({ operationMode: "bogus", features: {} });
+      expect(fromOption.mode).toBeUndefined();
+      expect(fromOption.cashDrawer).toBe(true);
+    } finally {
+      delete process.env.STORE_OPERATION_MODE;
+    }
   });
 
   it("reports capabilities and blocks disabled routes", async function () {
@@ -66,12 +75,19 @@ describe("centralized feature configuration", function () {
     const baseUrl = "http://127.0.0.1:" + String(address.port);
     const capabilitiesResponse = await fetch(baseUrl + "/api/capabilities");
     const capabilitiesBody = await capabilitiesResponse.json();
-    expect(capabilitiesBody.data.mode).toBe("multi_user");
     expect(capabilitiesBody.data.customer_credit).toBe(false);
+    expect(capabilitiesBody.data.mode).toBeUndefined();
+    expect(capabilitiesBody.data.staff_management).toBeUndefined();
+    expect(capabilitiesBody.data.roles).toBeUndefined();
 
     const disabledResponse = await fetch(baseUrl + "/api/customers");
     const disabledBody = await disabledResponse.json();
     expect(disabledResponse.status).toBe(404);
     expect(disabledBody.error.code).toBe("FEATURE_DISABLED");
+
+    const usersResponse = await fetch(baseUrl + "/api/users");
+    const usersBody = await usersResponse.json();
+    expect(usersResponse.status).toBe(401);
+    expect(usersBody.error.code).toBe("UNAUTHORIZED");
   });
 });
