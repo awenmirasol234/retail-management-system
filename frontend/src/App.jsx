@@ -105,6 +105,7 @@ function AuthenticatedApp(props) {
   });
 
   const [posProductsCache, setPosProductsCache] = useState(undefined);
+  const [customersCache, setCustomersCache] = useState(undefined);
 
   useEffect(
     function persistCart() {
@@ -293,6 +294,7 @@ function AuthenticatedApp(props) {
     setPosCartItems([]);
     setPosOrderDiscount(0);
     setPosProductsCache(undefined);
+    setCustomersCache(undefined);
     if (typeof window !== "undefined" && window.localStorage) {
       try {
         window.localStorage.removeItem("storeflow_pos_cart");
@@ -345,6 +347,12 @@ function AuthenticatedApp(props) {
     }
   }
 
+  function cacheCustomersList(loadedCustomers) {
+    if (sessionToken === getAuthToken()) {
+      setCustomersCache(loadedCustomers);
+    }
+  }
+
   let pageElement = null;
   if (activePage === "dashboard") {
     pageElement = <DashboardPage onNavigate={handleNavigate} currentUser={currentUser} />;
@@ -385,7 +393,13 @@ function AuthenticatedApp(props) {
     );
   } else if (activePage === "customers") {
     if (isPageEnabled("customers", activeCapabilities)) {
-      pageElement = <CustomersPage currentUser={currentUser} />;
+      pageElement = (
+        <CustomersPage
+          currentUser={currentUser}
+          initialCustomers={customersCache}
+          onCustomersLoaded={cacheCustomersList}
+        />
+      );
     } else {
       pageElement = (
         <NotFoundPage
