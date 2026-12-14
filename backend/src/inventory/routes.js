@@ -2,7 +2,13 @@ import express from "express";
 import multer from "multer";
 import { DomainError, ValidationError } from "../shared/errors.js";
 import { requireFeature } from "../shared/features.js";
-import { requireNonEmptyText, requireObjectBody, requireRouteParam } from "../shared/validation.js";
+import {
+  parseNonNegativeOffset,
+  parsePositiveLimit,
+  requireNonEmptyText,
+  requireObjectBody,
+  requireRouteParam
+} from "../shared/validation.js";
 import { getRequestActor } from "../auth/middleware.js";
 import { createProductImageUpload } from "./image-upload.js";
 
@@ -70,7 +76,10 @@ export function createInventoryRouter(dependencies) {
   }
 
   router.get("/products", async function listProducts(request, response) {
-    const products = await dependencies.useCases.listProducts();
+    const products = await dependencies.useCases.listProducts({
+      limit: parsePositiveLimit(request.query.limit, undefined, "limit"),
+      offset: parseNonNegativeOffset(request.query.offset, undefined, "offset")
+    });
     response.json({ data: products });
   });
 

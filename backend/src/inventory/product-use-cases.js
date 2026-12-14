@@ -1,5 +1,10 @@
 import { ConflictError, NotFoundError, ValidationError } from "../shared/errors.js";
-import { normalizeOptionalText, requireNonEmptyText } from "../shared/validation.js";
+import {
+  normalizeOptionalText,
+  parseNonNegativeOffset,
+  parsePositiveLimit,
+  requireNonEmptyText
+} from "../shared/validation.js";
 import { runInUnitOfWork } from "../shared/ports.js";
 import {
   INVENTORY_TRANSACTION_TYPES,
@@ -269,8 +274,11 @@ export function createSaveSellingOptionUseCase(dependencies) {
 }
 
 export function createListProductsUseCase(dependencies) {
-  return async function execute() {
-    return dependencies.productRepository.listAll();
+  return async function execute(input) {
+    const safeInput = input || {};
+    const limit = parsePositiveLimit(safeInput.limit, undefined, "limit");
+    const offset = parseNonNegativeOffset(safeInput.offset, undefined, "offset");
+    return dependencies.productRepository.listAll({ limit: limit, offset: offset });
   };
 }
 

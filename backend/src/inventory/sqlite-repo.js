@@ -93,7 +93,7 @@ export function createSqliteProductRepository(database) {
     "SELECT * FROM products WHERE barcode = ? AND deleted_at IS NULL"
   );
   const listAllStmt = database.prepare(
-    "SELECT * FROM products WHERE deleted_at IS NULL ORDER BY product_name ASC"
+    "SELECT * FROM products WHERE deleted_at IS NULL ORDER BY product_name ASC, product_id ASC LIMIT ? OFFSET ?"
   );
   const upsertStmt = database.prepare(`
     INSERT INTO products (
@@ -129,8 +129,18 @@ export function createSqliteProductRepository(database) {
     async findByBarcode(barcode) {
       return mapProductRow(findByBarcodeStmt.get(barcode));
     },
-    async listAll() {
-      return mapRows(listAllStmt.all(), mapProductRow);
+    async listAll(filters) {
+      const safeFilters = filters || {};
+      // LIMIT -1 means no limit in SQLite, so listAll() callers without paging still get every product.
+      let limit = -1;
+      if (Number.isInteger(safeFilters.limit) && safeFilters.limit > 0) {
+        limit = safeFilters.limit;
+      }
+      let offset = 0;
+      if (Number.isInteger(safeFilters.offset) && safeFilters.offset > 0) {
+        offset = safeFilters.offset;
+      }
+      return mapRows(listAllStmt.all(limit, offset), mapProductRow);
     },
     async save(product) {
       upsertStmt.run({

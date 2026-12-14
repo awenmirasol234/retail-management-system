@@ -205,6 +205,57 @@ describe("Express REST API routes", function () {
     expect(updateCustomerRes.body.data.credit_limit).toBe(2000);
   });
 
+  it("paginates GET /api/products with limit and offset, and rejects invalid paging values", async function () {
+    const baseUrl = await startTestServer({ cashDrawerEnabled: false });
+
+    // Create products out of name order to prove results are ordered by product_name.
+    const namesToCreate = ["Pag Product C", "Pag Product A", "Pag Product B"];
+    for (let index = 0; index < namesToCreate.length; index = index + 1) {
+      const created = await requestJson(baseUrl, "POST", "/api/products", {
+        product_name: namesToCreate[index],
+        barcode: "PAG-" + String(index),
+        base_unit: "piece",
+        current_stock: 1,
+        cost_price: 1,
+        selling_price: 2,
+        reorder_level: 0
+      });
+      expect(created.status).toBe(201);
+    }
+
+    function productNames(products) {
+      const names = [];
+      for (let index = 0; index < products.length; index = index + 1) {
+        names.push(products[index].product_name);
+      }
+      return names;
+    }
+
+    const allRes = await requestJson(baseUrl, "GET", "/api/products");
+    expect(allRes.status).toBe(200);
+    expect(productNames(allRes.body.data)).toEqual(["Pag Product A", "Pag Product B", "Pag Product C"]);
+
+    const firstPage = await requestJson(baseUrl, "GET", "/api/products?limit=2&offset=0");
+    expect(firstPage.status).toBe(200);
+    expect(productNames(firstPage.body.data)).toEqual(["Pag Product A", "Pag Product B"]);
+
+    const secondPage = await requestJson(baseUrl, "GET", "/api/products?limit=2&offset=2");
+    expect(secondPage.status).toBe(200);
+    expect(productNames(secondPage.body.data)).toEqual(["Pag Product C"]);
+
+    const offsetOnly = await requestJson(baseUrl, "GET", "/api/products?offset=2");
+    expect(offsetOnly.status).toBe(200);
+    expect(productNames(offsetOnly.body.data)).toEqual(["Pag Product C"]);
+
+    const invalidLimit = await requestJson(baseUrl, "GET", "/api/products?limit=0");
+    expect(invalidLimit.status).toBe(400);
+    expect(invalidLimit.body.error.code).toBe("VALIDATION_ERROR");
+
+    const invalidOffset = await requestJson(baseUrl, "GET", "/api/products?offset=-1");
+    expect(invalidOffset.status).toBe(400);
+    expect(invalidOffset.body.error.code).toBe("VALIDATION_ERROR");
+  });
+
   it("returns consistent JSON error envelope for validation and not-found errors", async function () {
     const baseUrl = await startTestServer();
 
