@@ -132,7 +132,10 @@ export function createHttpCloudSyncUploader(dependencies) {
           clearTimeout(timer);
         }
 
-        const status = response ? response.status : undefined;
+        let status;
+        if (response) {
+          status = response.status;
+        }
         if (status === 307 || status === 308) {
           let location = null;
           if (response.headers && typeof response.headers.get === "function") {

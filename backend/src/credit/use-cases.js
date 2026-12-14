@@ -10,6 +10,7 @@ import {
   createCreditTransactionEntity,
   createCustomerEntity
 } from "./domain.js";
+import { runInUnitOfWork } from "../shared/ports.js";
 
 function normalizeInput(input) {
   if (!input) {
@@ -186,7 +187,7 @@ export function createListCustomersUseCase(dependencies) {
 export function createRecordPaymentUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = normalizeInput(input);
-    return dependencies.unitOfWork.run(async function runRecordPayment() {
+    return runInUnitOfWork(dependencies.unitOfWork, async function runRecordPayment() {
       const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
       requireNonEmptyText(safeInput.created_by, "created_by");
       const shiftId = await validatePaymentShift(dependencies, safeInput);

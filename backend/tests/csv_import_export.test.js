@@ -8,11 +8,11 @@ import {
   validateProductCsvRows,
   PRODUCT_CSV_COLUMNS,
   REQUIRED_PRODUCT_CSV_COLUMNS
-} from "../src/inventory/domain.js";
+} from "../src/inventory/csv-import-domain.js";
 import {
   createImportProductsFromCsvUseCase,
   createExportProductsToCsvUseCase
-} from "../src/inventory/use-cases.js";
+} from "../src/inventory/import-export-use-cases.js";
 import { createApp } from "../src/app.js";
 
 let activeServer = null;

@@ -1,15 +1,17 @@
-import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from "../shared/errors.js";
+import { ConflictError, ForbiddenError, UnauthorizedError, ValidationError } from "../shared/errors.js";
 import {
   DEFAULT_SESSION_DURATION_MS,
   ROLES,
   sanitizeUser,
-  validateFullName,
   validatePin,
-  validateRole,
   validateUsername
 } from "./domain.js";
-import { normalizeBoolean } from "../shared/validation.js";
 import { runInUnitOfWork } from "../shared/ports.js";
+import {
+  buildNewUserRecord,
+  requireInput,
+  validateNewUserFields
+} from "./user-helpers.js";
 
 function createSessionExpiry(nowIso) {
   const nowMilliseconds = Date.parse(nowIso);
@@ -17,37 +19,6 @@ function createSessionExpiry(nowIso) {
     throw new ValidationError("System clock returned an invalid timestamp");
   }
   return new Date(nowMilliseconds + DEFAULT_SESSION_DURATION_MS).toISOString();
-}
-
-function requireInput(input) {
-  if (!input) {
-    throw new ValidationError("Input is required");
-  }
-}
-
-function buildUserCredentials(authCrypto, pin) {
-  const salt = authCrypto.generateSalt();
-  return {
-    pin_hash: authCrypto.hashPin(pin, salt),
-    pin_salt: salt
-  };
-}
-
-function buildNewUserRecord(dependencies, fields) {
-  const credentials = buildUserCredentials(dependencies.authCrypto, fields.pin);
-  const nowIso = dependencies.clock.nowIso();
-
-  return {
-    user_id: dependencies.idGenerator.nextId(),
-    username: fields.username,
-    full_name: fields.full_name,
-    role: fields.role,
-    pin_hash: credentials.pin_hash,
-    pin_salt: credentials.pin_salt,
-    is_active: 1,
-    created_at: nowIso,
-    updated_at: nowIso
-  };
 }
 
 async function issueSession(dependencies, user, nowIso) {
@@ -70,18 +41,6 @@ async function issueSession(dependencies, user, nowIso) {
   };
 }
 
-function validateNewUserFields(input, roleRequired) {
-  const fields = {
-    username: validateUsername(input.username),
-    full_name: validateFullName(input.full_name),
-    pin: validatePin(input.pin)
-  };
-  if (roleRequired) {
-    fields.role = validateRole(input.role);
-  }
-  return fields;
-}
-
 function isValidLogin(user, authCrypto, pin) {
   if (!user || !user.is_active) {
     return false;
@@ -94,64 +53,6 @@ function getClientKey(input, username) {
     return input.clientKey;
   }
   return username;
-}
-
-function validateUserId(userId) {
-  if (!userId || typeof userId !== "string") {
-    throw new ValidationError("User ID is required");
-  }
-}
-
-function resolveUpdatedUserFields(user, input, dependencies) {
-  let fullName = user.full_name;
-  if (input.full_name !== undefined) {
-    fullName = validateFullName(input.full_name);
-  }
-
-  let role = user.role;
-  if (input.role !== undefined) {
-    role = validateRole(input.role);
-  }
-
-  let isActive = user.is_active;
-  if (input.is_active !== undefined) {
-    isActive = normalizeBoolean(input.is_active, user.is_active, "is_active");
-  }
-
-  const credentials = resolveUpdatedCredentials(user, input, dependencies.authCrypto);
-  return {
-    full_name: fullName,
-    role: role,
-    pin_hash: credentials.pin_hash,
-    pin_salt: credentials.pin_salt,
-    is_active: isActive
-  };
-}
-
-function resolveUpdatedCredentials(user, input, authCrypto) {
-  if (input.pin === undefined || input.pin === "") {
-    return {
-      pin_hash: user.pin_hash,
-      pin_salt: user.pin_salt
-    };
-  }
-
-  const validPin = validatePin(input.pin);
-  return buildUserCredentials(authCrypto, validPin);
-}
-
-async function ensureActiveOwnerRemains(user, updatedFields, userRepository) {
-  const removingActiveOwner =
-    user.role === ROLES.OWNER &&
-    user.is_active &&
-    (updatedFields.role !== ROLES.OWNER || !updatedFields.is_active);
-
-  if (removingActiveOwner && userRepository.countActiveOwners) {
-    const activeOwnerCount = await userRepository.countActiveOwners();
-    if (activeOwnerCount <= 1) {
-      throw new ConflictError("At least one active owner account is required");
-    }
-  }
 }
 
 export function createGetAuthStatusUseCase(dependencies) {
@@ -273,130 +174,5 @@ export function createGetCurrentUserUseCase(dependencies) {
     }
 
     return sanitizeUser(user);
-  };
-}
-
-export function createCreateUserUseCase(dependencies) {
-  const userRepository = dependencies.userRepository;
-
-  return async function createUser(input) {
-    requireInput(input);
-
-    const fields = validateNewUserFields(input, true);
-
-    const existing = await userRepository.findByUsername(fields.username);
-    if (existing) {
-      throw new ConflictError("Username already exists");
-    }
-
-    const user = buildNewUserRecord(dependencies, {
-      username: fields.username,
-      full_name: fields.full_name,
-      role: fields.role,
-      pin: fields.pin
-    });
-
-    await userRepository.createUser(user);
-    return sanitizeUser(user);
-  };
-}
-
-export function createUpdateUserUseCase(dependencies) {
-  const userRepository = dependencies.userRepository;
-  const sessionRepository = dependencies.sessionRepository;
-  const clock = dependencies.clock;
-
-  return async function updateUser(userId, input) {
-    return runInUnitOfWork(dependencies.unitOfWork, async function updateUserInTransaction() {
-      validateUserId(userId);
-      requireInput(input);
-
-      const user = await userRepository.findById(userId);
-      if (!user) {
-        throw new NotFoundError("User not found");
-      }
-
-      const updatedFields = resolveUpdatedUserFields(user, input, dependencies);
-      await ensureActiveOwnerRemains(user, updatedFields, userRepository);
-      let revokeSessions = false;
-      if (!updatedFields.is_active) {
-        revokeSessions = true;
-      }
-      if (updatedFields.pin_hash !== user.pin_hash) {
-        revokeSessions = true;
-      }
-      if (updatedFields.role !== user.role) {
-        revokeSessions = true;
-      }
-      if (revokeSessions) {
-        await sessionRepository.deleteByUserId(userId);
-      }
-
-      const nowIso = clock.nowIso();
-      const updated = await userRepository.updateUser(userId, {
-        full_name: updatedFields.full_name,
-        role: updatedFields.role,
-        pin_hash: updatedFields.pin_hash,
-        pin_salt: updatedFields.pin_salt,
-        is_active: updatedFields.is_active,
-        updated_at: nowIso
-      });
-
-      return sanitizeUser(updated);
-    });
-  };
-}
-
-export function createListUsersUseCase(dependencies) {
-  const userRepository = dependencies.userRepository;
-
-  return async function listUsers() {
-    const users = await userRepository.listUsers();
-    return users.map(sanitizeUser);
-  };
-}
-
-export function createChangePinUseCase(dependencies) {
-  const userRepository = dependencies.userRepository;
-  const sessionRepository = dependencies.sessionRepository;
-  const authCrypto = dependencies.authCrypto;
-  const clock = dependencies.clock;
-
-  return async function changePin(input) {
-    requireInput(input);
-
-    const userId = input.user_id;
-    validateUserId(userId);
-
-    const currentPin = validatePin(input.current_pin);
-    const newPin = validatePin(input.new_pin);
-
-    const user = await userRepository.findById(userId);
-    if (!user) {
-      throw new NotFoundError("User not found");
-    }
-
-    if (!authCrypto.verifyPin(currentPin, user.pin_salt, user.pin_hash)) {
-      throw new UnauthorizedError("Current PIN is incorrect");
-    }
-
-    const newSalt = authCrypto.generateSalt();
-    const newHash = authCrypto.hashPin(newPin, newSalt);
-    const nowIso = clock.nowIso();
-
-    await userRepository.updateUser(userId, {
-      full_name: user.full_name,
-      role: user.role,
-      pin_hash: newHash,
-      pin_salt: newSalt,
-      is_active: user.is_active,
-      updated_at: nowIso
-    });
-
-    if (sessionRepository) {
-      await sessionRepository.deleteByUserId(userId);
-    }
-
-    return { success: true };
   };
 }

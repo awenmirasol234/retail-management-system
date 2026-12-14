@@ -1,23 +1,5 @@
 import { fromMoneyInt, toMoneyInt } from "../shared/decimal.js";
-
-function toSqliteBool(booleanValue) {
-  if (booleanValue) {
-    return 1;
-  }
-  return 0;
-}
-
-function fromSqliteBool(intValue) {
-  return intValue === 1;
-}
-
-function mapRows(rows, mapper) {
-  const list = [];
-  for (let index = 0; index < rows.length; index++) {
-    list.push(mapper(rows[index]));
-  }
-  return list;
-}
+import { fromSqliteBool, mapRows, toSqliteBool } from "../db/sqlite-mapping.js";
 
 function toNullableMoneyInt(value, fieldName) {
   if (value === null || value === undefined) {

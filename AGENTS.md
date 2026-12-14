@@ -113,7 +113,7 @@ backend/
 │   ├── db/                      # SQLite connection, schema, and unit of work
 │   ├── <module>/                # auth, inventory, sales, credit, shifts, or reports
 │   │   ├── domain.js            # Entities, rules, errors, and port contracts
-│   │   ├── use-cases.js         # Application workflows
+│   │   ├── use-cases.js         # Application workflows (flat sibling files when a module grows)
 │   │   ├── sqlite-repo.js       # SQLite adapter
 │   │   └── routes.js            # Express routes
 │   ├── app.js                   # Composition root and middleware

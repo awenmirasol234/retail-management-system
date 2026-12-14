@@ -7,6 +7,7 @@ import {
   requireObjectBody,
   requireRouteParam
 } from "../shared/validation.js";
+import { getRequestActor } from "../auth/middleware.js";
 
 export function createExpensesRouter(dependencies) {
   const router = express.Router();
@@ -25,10 +26,7 @@ export function createExpensesRouter(dependencies) {
 
   router.post("/expenses", async function createExpense(request, response) {
     const body = requireObjectBody(request.body);
-    let createdBy = body.created_by || "system";
-    if (request.user && request.user.username) {
-      createdBy = request.user.username;
-    }
+    const createdBy = getRequestActor(request, body.created_by || "system").created_by;
     const expense = await dependencies.useCases.createExpense(
       Object.assign({}, body, { created_by: createdBy })
     );

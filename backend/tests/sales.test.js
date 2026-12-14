@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../src/shared/errors.js";
-import { createCreateProductUseCase, createSaveSellingOptionUseCase } from "../src/inventory/use-cases.js";
+import { createCreateProductUseCase, createSaveSellingOptionUseCase } from "../src/inventory/product-use-cases.js";
 import {
   calculateItemProfit,
   calculateReturnRefundSplit,

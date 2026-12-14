@@ -22,16 +22,18 @@ import {
 } from "../src/auth/sqlite-repo.js";
 import { createInMemoryRateLimiter } from "../src/auth/rate-limiter.js";
 import {
-  createChangePinUseCase,
-  createCreateUserUseCase,
   createGetAuthStatusUseCase,
   createGetCurrentUserUseCase,
-  createListUsersUseCase,
   createLoginUseCase,
   createLogoutUseCase,
-  createSetupInitialOwnerUseCase,
-  createUpdateUserUseCase
+  createSetupInitialOwnerUseCase
 } from "../src/auth/use-cases.js";
+import {
+  createChangePinUseCase,
+  createCreateUserUseCase,
+  createListUsersUseCase,
+  createUpdateUserUseCase
+} from "../src/auth/user-use-cases.js";
 
 describe("Auth Domain", function () {
   it("bounds failed-login rate limiter records", function () {

@@ -38,6 +38,8 @@ Dependencies must strictly point inward:
    - Frontend UI (`frontend/src/pages/` and `frontend/src/components/`) renders views and delegates API operations to `frontend/src/api.js`.
    - Routes and UI components must never execute database queries or implement core business rules.
 
+Oversized modules use flat sibling files by responsibility, not subfolders. `inventory/` splits use cases into `product-use-cases.js`, `stock-use-cases.js`, `catalog-use-cases.js`, and `import-export-use-cases.js`; CSV row/header validation lives in `csv-import-domain.js`; the product image upload factory lives in `image-upload.js`. `auth/` splits user management factories into `user-use-cases.js` with shared credential/user-field helpers in `user-helpers.js`.
+
 Authentication use cases and the session repository receive the same auth-crypto adapter from `app.js`. Keep PIN hashing, token creation, and token hashing out of the auth domain module.
 
 ---
@@ -48,10 +50,10 @@ The project uses a flat, single-level module structure:
 
 ```text
 backend/src/
-├── shared/                  # Decimal helpers, errors, base validation, ID and clock ports
-├── db/                      # SQLite connection, schema.sql, UnitOfWork, seed execution
-├── auth/                    # PIN hashing (scrypt), sessions, RBAC middleware, user routes
-├── inventory/               # Products, selling options, categories, suppliers, stock movements
+├── shared/                  # Decimal helpers, errors, base validation, ID and clock ports, HTTP error handler
+├── db/                      # SQLite connection, schema.sql, UnitOfWork, seed execution, shared row-mapping helpers
+├── auth/                    # PIN hashing (scrypt), sessions, RBAC middleware, user routes, user management use cases
+├── inventory/               # Products, selling options, categories, suppliers, stock movements, CSV/XLSX import-export
 ├── sales/                   # POS checkout, sales items, returns, receipt sequencing
 ├── credit/                  # Customers, credit limit enforcement, utang ledgers
 ├── shifts/                  # Cashier shifts, cash movements, drawer reconciliation

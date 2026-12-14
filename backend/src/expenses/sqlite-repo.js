@@ -1,4 +1,5 @@
 import { fromMoneyInt, toMoneyInt } from "../shared/decimal.js";
+import { mapRows } from "../db/sqlite-mapping.js";
 
 function mapExpenseRow(row) {
   if (!row) {
@@ -20,11 +21,7 @@ function mapExpenseRow(row) {
 }
 
 function mapExpenseRows(rows) {
-  const result = [];
-  for (let index = 0; index < rows.length; index = index + 1) {
-    result.push(mapExpenseRow(rows[index]));
-  }
-  return result;
+  return mapRows(rows, mapExpenseRow);
 }
 
 function buildExpenseValues(expense) {

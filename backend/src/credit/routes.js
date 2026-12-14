@@ -5,19 +5,15 @@ import {
   requireObjectBody,
   requireRouteParam
 } from "../shared/validation.js";
+import { getRequestActor } from "../auth/middleware.js";
 
 function buildPaymentPayload(request, body) {
-  let createdBy = body.created_by;
-  let actorUserId = null;
-  if (request.user && request.user.username) {
-    createdBy = request.user.username;
-    actorUserId = request.user.user_id;
-  }
+  const actor = getRequestActor(request, body.created_by);
 
   return Object.assign({}, body, {
     customer_id: requireRouteParam(request.params, "customerId"),
-    created_by: createdBy,
-    actor_user_id: actorUserId
+    created_by: actor.created_by,
+    actor_user_id: actor.actor_user_id
   });
 }
 

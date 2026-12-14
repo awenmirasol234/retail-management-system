@@ -9,7 +9,7 @@ import {
   createExportProductsToXlsxUseCase,
   createGenerateProductXlsxTemplateUseCase,
   createImportProductsFromCsvUseCase
-} from "../src/inventory/use-cases.js";
+} from "../src/inventory/import-export-use-cases.js";
 
 function createInMemoryDeps() {
   const products = new Map();

@@ -6,7 +6,7 @@ import {
   createSqliteProductRepository,
   createSqliteSellingOptionRepository
 } from "../src/inventory/sqlite-repo.js";
-import { createCreateProductUseCase } from "../src/inventory/use-cases.js";
+import { createCreateProductUseCase } from "../src/inventory/product-use-cases.js";
 import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
 import { PAYMENT_METHODS } from "../src/sales/domain.js";
 import {

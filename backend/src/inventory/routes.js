@@ -3,29 +3,11 @@ import multer from "multer";
 import { DomainError, ValidationError } from "../shared/errors.js";
 import { requireFeature } from "../shared/features.js";
 import { requireNonEmptyText, requireObjectBody, requireRouteParam } from "../shared/validation.js";
-import { MAX_PRODUCT_IMAGE_SIZE_BYTES } from "./image-constants.js";
-
-const ALLOWED_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-function createProductImageUpload() {
-  return multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_PRODUCT_IMAGE_SIZE_BYTES },
-    fileFilter(request, file, callback) {
-      if (!ALLOWED_IMAGE_MIMES.has(file.mimetype)) {
-        callback(new ValidationError("Only JPEG, PNG, and WebP images are allowed"));
-        return;
-      }
-      callback(null, true);
-    }
-  });
-}
+import { getRequestActor } from "../auth/middleware.js";
+import { createProductImageUpload } from "./image-upload.js";
 
 function getCreatedBy(request, fallback) {
-  if (request.user && request.user.username) {
-    return request.user.username;
-  }
-  return fallback;
+  return getRequestActor(request, fallback).created_by;
 }
 
 function isRemoteImageUrl(imageUrl) {
@@ -364,10 +346,7 @@ export function createInventoryRouter(dependencies) {
 
   router.post("/inventory/adjust", async function adjustStock(request, response) {
     const body = requireObjectBody(request.body);
-    let createdBy = body.created_by || "system";
-    if (request.user && request.user.username) {
-      createdBy = request.user.username;
-    }
+    const createdBy = getCreatedBy(request, body.created_by || "system");
     const result = await dependencies.useCases.adjustStock(
       Object.assign({}, body, { created_by: createdBy })
     );

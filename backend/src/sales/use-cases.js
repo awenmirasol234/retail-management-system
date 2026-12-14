@@ -28,6 +28,7 @@ import {
   formatReceiptNumber,
   validatePaymentBreakdown
 } from "./domain.js";
+import { runInUnitOfWork } from "../shared/ports.js";
 
 async function resolveCartLines(dependencies, cartItems) {
   if (!Array.isArray(cartItems) || cartItems.length === 0) {
@@ -354,7 +355,7 @@ async function recordCustomerCreditCharge(dependencies, creditContext, chargeInp
 export function createProcessSaleUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
-    return dependencies.unitOfWork.run(async function runProcessSale() {
+    return runInUnitOfWork(dependencies.unitOfWork, async function runProcessSale() {
       const createdBy = requireNonEmptyText(safeInput.created_by, "created_by");
       const shiftId = normalizeOptionalText(safeInput.shift_id, "shift_id");
       await validateActivityShift(dependencies, shiftId, safeInput.actor_user_id);
@@ -527,7 +528,7 @@ async function resolveReturnSale(dependencies, saleId) {
 export function createProcessReturnUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
-    return dependencies.unitOfWork.run(async function runProcessReturn() {
+    return runInUnitOfWork(dependencies.unitOfWork, async function runProcessReturn() {
       const createdBy = requireNonEmptyText(safeInput.created_by, "created_by");
       const remarks = requireNonEmptyText(safeInput.remarks, "remarks");
       const saleId = requireNonEmptyText(safeInput.sale_id, "sale_id");

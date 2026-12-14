@@ -1,8 +1,7 @@
 import path from "node:path";
 import express from "express";
-import multer from "multer";
-import { DomainError } from "./shared/errors.js";
 import { createSecurityHeadersMiddleware } from "./shared/security-headers.js";
+import { createErrorHandler } from "./shared/http-error-handler.js";
 import { createCorsMiddleware } from "./shared/cors.js";
 import { createDefaultIdGenerator, createSystemClock } from "./shared/ports.js";
 import { createFeatureConfig, getFeatureCapabilities, requireFeature } from "./shared/features.js";
@@ -16,29 +15,35 @@ import {
   createSqliteUnitRepository
 } from "./inventory/sqlite-repo.js";
 import {
+  createCreateProductUseCase,
+  createDeleteProductUseCase,
+  createGetProductUseCase,
+  createListProductsUseCase,
+  createListSellingOptionsUseCase,
+  createLookupBarcodeUseCase,
+  createSaveProductImageUseCase,
+  createSaveSellingOptionUseCase,
+  createUpdateProductUseCase
+} from "./inventory/product-use-cases.js";
+import {
   createAdjustStockUseCase,
+  createGetLowStockProductsUseCase,
+  createListInventoryTransactionsUseCase,
+  createStockInUseCase
+} from "./inventory/stock-use-cases.js";
+import {
+  createCreateCategoryUseCase,
+  createCreateSupplierUseCase,
+  createListCategoriesUseCase,
+  createListSuppliersUseCase,
+  createListUnitsUseCase
+} from "./inventory/catalog-use-cases.js";
+import {
   createExportProductsToCsvUseCase,
   createExportProductsToXlsxUseCase,
   createGenerateProductXlsxTemplateUseCase,
-  createImportProductsFromCsvUseCase,
-  createCreateCategoryUseCase,
-  createCreateSupplierUseCase,
-  createDeleteProductUseCase,
-  createGetLowStockProductsUseCase,
-  createGetProductUseCase,
-  createListCategoriesUseCase,
-  createListInventoryTransactionsUseCase,
-  createListProductsUseCase,
-  createListSellingOptionsUseCase,
-  createListSuppliersUseCase,
-  createListUnitsUseCase,
-  createLookupBarcodeUseCase,
-  createCreateProductUseCase,
-  createSaveProductImageUseCase,
-  createSaveSellingOptionUseCase,
-  createStockInUseCase,
-  createUpdateProductUseCase
-} from "./inventory/use-cases.js";
+  createImportProductsFromCsvUseCase
+} from "./inventory/import-export-use-cases.js";
 import { createInventoryRouter } from "./inventory/routes.js";
 import { createProductImageService } from "./inventory/image-service.js";
 import { createSqliteSalesRepository } from "./sales/sqlite-repo.js";
@@ -78,18 +83,22 @@ import {
   createSqliteUserRepository
 } from "./auth/sqlite-repo.js";
 import {
-  createChangePinUseCase,
-  createCreateUserUseCase,
   createGetAuthStatusUseCase,
   createGetCurrentUserUseCase,
-  createListUsersUseCase,
   createLoginUseCase,
   createLogoutUseCase,
-  createSetupInitialOwnerUseCase,
-  createUpdateUserUseCase
+  createSetupInitialOwnerUseCase
 } from "./auth/use-cases.js";
 import {
-  createAuthMiddleware
+  createChangePinUseCase,
+  createCreateUserUseCase,
+  createListUsersUseCase,
+  createUpdateUserUseCase
+} from "./auth/user-use-cases.js";
+import {
+  createAuthMiddleware,
+  createRequireAuthOrOwnerForWrite,
+  createRequireOwnerForProductTransactions
 } from "./auth/middleware.js";
 import { createInMemoryRateLimiter } from "./auth/rate-limiter.js";
 import {
@@ -133,53 +142,6 @@ import {
   createUpdateExpenseUseCase
 } from "./expenses/use-cases.js";
 import { createExpensesRouter } from "./expenses/routes.js";
-
-function createErrorHandler() {
-  return function handleError(error, request, response, next) {
-    if (response.headersSent) {
-      next(error);
-      return;
-    }
-
-    if (error instanceof DomainError) {
-      response.status(error.statusCode).json({
-        error: {
-          code: error.code,
-          message: error.message
-        }
-      });
-      return;
-    }
-
-    if (error instanceof multer.MulterError) {
-      response.status(400).json({
-        error: {
-          code: "UPLOAD_ERROR",
-          message: error.message
-        }
-      });
-      return;
-    }
-
-    if (error instanceof SyntaxError && error.type === "entity.parse.failed") {
-      response.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Request body must contain valid JSON"
-        }
-      });
-      return;
-    }
-
-    console.error("Unhandled backend error", error);
-    response.status(500).json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Internal server error"
-      }
-    });
-  };
-}
 
 function resolveCorsOrigin(config) {
   if (config.corsOrigin !== undefined) {
@@ -400,27 +362,9 @@ export function createApp(options) {
   app.use("/api/settings/backup", requireFeature(features, "databaseBackup"));
   app.use("/api/settings/cloud-sync", requireFeature(features, "databaseBackup"));
 
-  const requireAuthOrOwnerForWrite = function checkAuth(request, response, next) {
-    if (request.method === "GET") {
-      authMiddleware.requireAuth(request, response, next);
-    } else {
-      authMiddleware.requireRole([ROLES.OWNER])(request, response, next);
-    }
-  };
-
-  const requireOwnerForProductTransactions = function checkProductTransactions(request, response, next) {
-    let isTransactionsPath = false;
-    if (request.method === "GET") {
-      if (/^\/[^/]+\/transactions\/?$/.test(request.path)) {
-        isTransactionsPath = true;
-      }
-    }
-    if (!isTransactionsPath) {
-      next();
-      return;
-    }
-    authMiddleware.requireRole([ROLES.OWNER])(request, response, next);
-  };
+  const requireAuthOrOwnerForWrite = createRequireAuthOrOwnerForWrite(authMiddleware);
+  const requireOwnerForProductTransactions =
+    createRequireOwnerForProductTransactions(authMiddleware);
 
   app.use("/api/reports", authMiddleware.requireRole([ROLES.OWNER]));
   app.use("/api/sales", authMiddleware.requireAuth);

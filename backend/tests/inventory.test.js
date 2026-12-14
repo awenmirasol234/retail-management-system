@@ -9,13 +9,15 @@ import {
   isProductLowStock
 } from "../src/inventory/domain.js";
 import {
-  createAdjustStockUseCase,
   createDeleteProductUseCase,
-  createGetLowStockProductsUseCase,
   createCreateProductUseCase,
-  createSaveSellingOptionUseCase,
+  createSaveSellingOptionUseCase
+} from "../src/inventory/product-use-cases.js";
+import {
+  createAdjustStockUseCase,
+  createGetLowStockProductsUseCase,
   createStockInUseCase
-} from "../src/inventory/use-cases.js";
+} from "../src/inventory/stock-use-cases.js";
 
 function createInMemoryInventoryDeps() {
   const products = new Map();
