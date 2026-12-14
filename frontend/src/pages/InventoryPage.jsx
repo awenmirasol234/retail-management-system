@@ -55,6 +55,8 @@ import { InventoryAdjustModal } from "../components/InventoryAdjustModal.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
 import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
 
+const PRODUCT_PAGE_SIZE = 200;
+
 export const IMPORT_STAGE_LABELS = {
   reading: "Reading file",
   validating: "Validating data",
@@ -341,7 +343,7 @@ export function InventoryPage(props) {
         suppliersPromise = api.listSuppliers();
       }
       const results = await Promise.all([
-        api.listProducts(),
+        api.listProducts({ limit: PRODUCT_PAGE_SIZE, offset: 0 }),
         categoriesPromise,
         suppliersPromise,
         api.listUnits().catch(function handleUnitsError() {
@@ -351,7 +353,19 @@ export function InventoryPage(props) {
       if (!isMounted.current || currentLoad !== loadVersion.current) {
         return;
       }
-      setProducts(results[0]);
+      let allProducts = [];
+      let productPage = results[0];
+      let productOffset = 0;
+      while (productPage.length === PRODUCT_PAGE_SIZE) {
+        allProducts = allProducts.concat(productPage);
+        productOffset = productOffset + productPage.length;
+        productPage = await api.listProducts({ limit: PRODUCT_PAGE_SIZE, offset: productOffset });
+        if (!isMounted.current || currentLoad !== loadVersion.current) {
+          return;
+        }
+      }
+      allProducts = allProducts.concat(productPage);
+      setProducts(allProducts);
       setHasLoadedInventory(true);
       setCategories(results[1]);
       setSuppliers(results[2]);

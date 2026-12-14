@@ -42,7 +42,7 @@ beforeEach(function setup() {
     }
   });
   vi.stubGlobal("fetch", vi.fn(async function listData(url) {
-    if (url === "/api/products") {
+    if (url === "/api/products" || url.startsWith("/api/products?")) {
       return Response.json({ data: [product] });
     }
     return Response.json({ data: [] });
