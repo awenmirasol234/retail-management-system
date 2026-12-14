@@ -264,4 +264,42 @@ describe("POS cart stock quantity validation", function () {
     });
     expect(replenishedCheck.allowed).toBe(true);
   });
+
+  it("shows available stock on product card after cart usage", function () {
+    const productItem = {
+      product_id: "prod-display",
+      product_name: "Display Rice",
+      base_unit: "Piece (pc)",
+      current_stock: 10,
+      reorder_level: 1,
+      selling_price: 20,
+      is_active: true
+    };
+    const cartItem = {
+      key: "prod-display:base",
+      product_id: "prod-display",
+      product_name: "Display Rice",
+      quantity: 2,
+      unit_price: 20,
+      base_quantity_per_unit: 1
+    };
+
+    const withCartHtml = renderToString(
+      React.createElement(PosPage, {
+        initialProducts: [productItem],
+        cartItems: [cartItem],
+        orderDiscount: 0
+      })
+    );
+    expect(withCartHtml).toContain("Stock: 8");
+
+    const emptyCartHtml = renderToString(
+      React.createElement(PosPage, {
+        initialProducts: [productItem],
+        cartItems: [],
+        orderDiscount: 0
+      })
+    );
+    expect(emptyCartHtml).toContain("Stock: 10");
+  });
 });

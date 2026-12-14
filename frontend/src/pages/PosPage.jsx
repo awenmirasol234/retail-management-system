@@ -1127,6 +1127,12 @@ export function PosPage(props) {
             categoryName = product.category_name;
           }
 
+          const cartStockUsage = calculateProductCartStockUsage(cartItems, product.product_id);
+          let availableStock = Number(product.current_stock) - cartStockUsage;
+          availableStock = Math.round(availableStock * 10000) / 10000;
+          if (availableStock < 0) {
+            availableStock = 0;
+          }
           const isOut = getStockLevel(product) === STOCK_LEVELS.OUT;
           let stockBadge = null;
           if (isOut) {
@@ -1138,7 +1144,7 @@ export function PosPage(props) {
           } else {
             stockBadge = (
               <div className="absolute left-2 top-2 z-10 rounded-md bg-[#171717]/85 backdrop-blur-xs px-1.5 py-0.5 font-mono text-3xs sm:text-2xs font-medium text-white shadow-xs">
-                {"Stock: " + formatQuantity(product.current_stock)}
+                {"Stock: " + formatQuantity(availableStock)}
               </div>
             );
           }
