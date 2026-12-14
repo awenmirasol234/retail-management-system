@@ -292,6 +292,7 @@ function AuthenticatedApp(props) {
     clearSignedInState();
     setPosCartItems([]);
     setPosOrderDiscount(0);
+    setPosProductsCache(undefined);
     if (typeof window !== "undefined" && window.localStorage) {
       try {
         window.localStorage.removeItem("storeflow_pos_cart");
@@ -338,6 +339,12 @@ function AuthenticatedApp(props) {
     };
   }
 
+  function cacheCatalogProducts(loadedProducts) {
+    if (sessionToken === getAuthToken()) {
+      setPosProductsCache(loadedProducts);
+    }
+  }
+
   let pageElement = null;
   if (activePage === "dashboard") {
     pageElement = <DashboardPage onNavigate={handleNavigate} currentUser={currentUser} />;
@@ -364,15 +371,18 @@ function AuthenticatedApp(props) {
           }
         }}
         initialProducts={posProductsCache}
-        onCatalogLoaded={function cacheCatalog(loadedProducts) {
-          if (sessionToken === getAuthToken()) {
-            setPosProductsCache(loadedProducts);
-          }
-        }}
+        onCatalogLoaded={cacheCatalogProducts}
       />
     );
   } else if (activePage === "inventory") {
-    pageElement = <InventoryPage currentUser={currentUser} capabilities={activeCapabilities} />;
+    pageElement = (
+      <InventoryPage
+        currentUser={currentUser}
+        capabilities={activeCapabilities}
+        initialProducts={posProductsCache}
+        onCatalogLoaded={cacheCatalogProducts}
+      />
+    );
   } else if (activePage === "customers") {
     if (isPageEnabled("customers", activeCapabilities)) {
       pageElement = <CustomersPage currentUser={currentUser} />;
