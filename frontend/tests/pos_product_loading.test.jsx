@@ -32,6 +32,25 @@ describe("POS product catalog loading", function () {
     vi.restoreAllMocks();
   });
 
+  function makeProduct(index) {
+    return {
+      product_id: "prod-page-" + String(index),
+      product_name: "Page Product " + String(index),
+      base_unit: "piece",
+      current_stock: 12,
+      selling_price: 25,
+      is_active: true
+    };
+  }
+
+  function makeFullPage() {
+    const page = [];
+    for (let index = 0; index < 200; index = index + 1) {
+      page.push(makeProduct(index));
+    }
+    return page;
+  }
+
   function renderPosPage() {
     const props = {
       capabilities: {
@@ -107,5 +126,45 @@ describe("POS product catalog loading", function () {
     expect(container.textContent).toContain("Catalog unavailable");
     expect(container.textContent).not.toContain("No products found");
     expect(container.querySelector('[aria-label="Loading products"]')).toBeNull();
+  });
+
+  it("fetches every product page before showing the catalog", async function () {
+    const listProductsSpy = vi.spyOn(api, "listProducts").mockImplementation(function fetchPage(options) {
+      if (options.offset === 0) {
+        return Promise.resolve(makeFullPage());
+      }
+      return Promise.resolve([makeProduct(200)]);
+    });
+    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+
+    await act(async function () {
+      renderPosPage();
+    });
+
+    expect(listProductsSpy).toHaveBeenCalledTimes(2);
+    expect(listProductsSpy.mock.calls[0][0]).toEqual({ limit: 200, offset: 0 });
+    expect(listProductsSpy.mock.calls[1][0]).toEqual({ limit: 200, offset: 200 });
+    const gridText = container.querySelector(".pos-product-grid").textContent;
+    expect(gridText).toContain("Page Product 0");
+    expect(gridText).toContain("Page Product 199");
+    expect(gridText).toContain("Page Product 200");
+  });
+
+  it("shows a catalog error when a later product page fails", async function () {
+    vi.spyOn(api, "listProducts").mockImplementation(function fetchPage(options) {
+      if (options.offset === 0) {
+        return Promise.resolve(makeFullPage());
+      }
+      return Promise.reject(new Error("Page unavailable"));
+    });
+    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+
+    await act(async function () {
+      renderPosPage();
+    });
+
+    expect(container.textContent).toContain("Could not load products.");
+    expect(container.textContent).toContain("Page unavailable");
+    expect(container.textContent).not.toContain("Page Product 0");
   });
 });

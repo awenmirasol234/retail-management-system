@@ -39,6 +39,17 @@ describe("api client", function () {
     expect(fetchMock.mock.calls[1][0]).toBe("/api/products/barcode/ABC%2F123");
   });
 
+  it("adds limit and offset query params when listing products", async function () {
+    const fetchMock = stubFetchSuccess([]);
+
+    const products = await api.listProducts({ limit: 200, offset: 400 });
+    expect(products).toEqual([]);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/products?limit=200&offset=400");
+
+    await api.listProducts();
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/products");
+  });
+
   it("uses server error messages and a safe fallback", async function () {
     vi.stubGlobal(
       "fetch",

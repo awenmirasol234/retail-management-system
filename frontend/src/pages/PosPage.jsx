@@ -41,6 +41,8 @@ import { FlyToCartOverlay } from "../components/FlyToCartOverlay.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
 import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
 
+const PRODUCT_PAGE_SIZE = 200;
+
 function buildCartKey(productId, optionId, customAmount) {
   if (customAmount !== null && customAmount !== undefined) {
     return productId + ":custom:" + String(Date.now()) + ":" + String(Math.random());
@@ -429,17 +431,33 @@ export function PosPage(props) {
         categoriesPromise = api.listCategories();
       }
       const results = await Promise.all([
-        api.listProducts(),
+        api.listProducts({ limit: PRODUCT_PAGE_SIZE, offset: 0 }),
         categoriesPromise,
         api.listLowStockProducts()
       ]);
       if (!isMounted.current || currentRequest !== catalogRequestVersion.current) {
         return;
       }
+      const allProducts = [];
+      let productPage = results[0];
+      let productOffset = 0;
+      while (productPage.length === PRODUCT_PAGE_SIZE) {
+        for (let index = 0; index < productPage.length; index++) {
+          allProducts.push(productPage[index]);
+        }
+        productOffset = productOffset + productPage.length;
+        productPage = await api.listProducts({ limit: PRODUCT_PAGE_SIZE, offset: productOffset });
+        if (!isMounted.current || currentRequest !== catalogRequestVersion.current) {
+          return;
+        }
+      }
+      for (let index = 0; index < productPage.length; index++) {
+        allProducts.push(productPage[index]);
+      }
       const activeProducts = [];
-      for (let index = 0; index < results[0].length; index++) {
-        if (results[0][index].is_active) {
-          activeProducts.push(results[0][index]);
+      for (let index = 0; index < allProducts.length; index++) {
+        if (allProducts[index].is_active) {
+          activeProducts.push(allProducts[index]);
         }
       }
       setProducts(activeProducts);

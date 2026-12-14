@@ -112,8 +112,16 @@ export function resolveImageUrl(imageUrl) {
 }
 
 export const api = {
-  listProducts() {
-    return request("GET", "/api/products");
+  listProducts(options) {
+    const safeOptions = options || {};
+    const params = new URLSearchParams();
+    if (safeOptions.limit) {
+      params.set("limit", String(safeOptions.limit));
+    }
+    if (safeOptions.offset !== undefined && safeOptions.offset !== null) {
+      params.set("offset", String(safeOptions.offset));
+    }
+    return request("GET", "/api/products" + buildQuery(params));
   },
   listLowStockProducts() {
     return request("GET", "/api/products/low-stock");
