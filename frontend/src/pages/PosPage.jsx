@@ -449,6 +449,9 @@ export function PosPage(props) {
         }
       }
       setProducts(activeProducts);
+      if (props && typeof props.onCatalogLoaded === "function") {
+        props.onCatalogLoaded(activeProducts);
+      }
       setHasLoadedProducts(true);
       setCategories(results[1]);
       setLowStockProducts(results[2]);

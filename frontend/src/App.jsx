@@ -104,6 +104,8 @@ function AuthenticatedApp(props) {
     return 0;
   });
 
+  const [posProductsCache, setPosProductsCache] = useState(undefined);
+
   useEffect(
     function persistCart() {
       if (typeof window !== "undefined" && window.localStorage) {
@@ -359,6 +361,12 @@ function AuthenticatedApp(props) {
         onDiscountChange={function changeDiscount(discount) {
           if (sessionToken === getAuthToken()) {
             setPosOrderDiscount(discount);
+          }
+        }}
+        initialProducts={posProductsCache}
+        onCatalogLoaded={function cacheCatalog(loadedProducts) {
+          if (sessionToken === getAuthToken()) {
+            setPosProductsCache(loadedProducts);
           }
         }}
       />
