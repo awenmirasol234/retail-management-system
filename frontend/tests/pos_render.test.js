@@ -1,11 +1,56 @@
-import { describe, it, expect } from "vitest";
-import React from "react";
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from "vitest";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { ShoppingBag } from "lucide-react";
 import { PosPage } from "../src/pages/PosPage.jsx";
+import { api } from "../src/api.js";
 import { ProductThumb } from "../src/components/ProductThumb.jsx";
 
 describe("PosPage SSR test", function () {
+  let posContainer = null;
+  let posRoot = null;
+
+  async function renderPosWithProducts(productList, extraProps) {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    if (posRoot) {
+      await act(async function () {
+        posRoot.unmount();
+      });
+      posContainer.remove();
+      posRoot = null;
+      posContainer = null;
+    }
+    vi.spyOn(api, "listProducts").mockResolvedValue(productList);
+    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+    vi.spyOn(api, "listCategories").mockResolvedValue([]);
+    vi.spyOn(api, "listCustomers").mockResolvedValue([]);
+    posContainer = document.createElement("div");
+    document.body.appendChild(posContainer);
+    posRoot = createRoot(posContainer);
+    let renderProps = {};
+    if (extraProps) {
+      Object.assign(renderProps, extraProps);
+    }
+    await act(async function () {
+      posRoot.render(React.createElement(PosPage, renderProps));
+    });
+    return posContainer;
+  }
+
+  afterEach(async function () {
+    if (posRoot) {
+      await act(async function () {
+        posRoot.unmount();
+      });
+      posContainer.remove();
+      posRoot = null;
+      posContainer = null;
+    }
+    vi.restoreAllMocks();
+  });
+
   it("renders without throwing an error", function () {
     const html = renderToString(React.createElement(PosPage));
     expect(typeof html).toBe("string");
@@ -218,19 +263,17 @@ describe("PosPage SSR test", function () {
     expect(html).toContain("border-[#171717] bg-[#EEEEED]/40");
   });
 
-  it("renders product cards in the responsive catalog grid", function () {
+  it("renders product cards in the responsive catalog grid", async function () {
     const dummyProduct = {
       product_id: "prod-1",
       product_name: "Century Tuna 180g",
       base_unit: "Can",
       current_stock: 10,
-      selling_price: 45
+      selling_price: 45,
+      is_active: true
     };
-    const html = renderToString(
-      React.createElement(PosPage, {
-        initialProducts: [dummyProduct]
-      })
-    );
+    const container = await renderPosWithProducts([dummyProduct]);
+    const html = container.innerHTML;
     expect(html).toContain('class="pos-product-grid"');
     expect(html).not.toContain("grid-template-columns:");
     expect(html).toContain("h-30 w-full");
@@ -366,7 +409,7 @@ describe("PosPage SSR test", function () {
     expect(firstIndex).toBe(lastIndex);
   });
 
-  it("renders Out of Stock badge and disabled Out of Stock button when product stock is 0", function () {
+  it("renders Out of Stock badge and disabled Out of Stock button when product stock is 0", async function () {
     const oosProduct = {
       product_id: "prod-oos-1",
       product_name: "Magic Flakes Crackers",
@@ -386,11 +429,8 @@ describe("PosPage SSR test", function () {
       is_active: true
     };
 
-    const html = renderToString(
-      React.createElement(PosPage, {
-        initialProducts: [oosProduct, inStockProduct]
-      })
-    );
+    const container = await renderPosWithProducts([oosProduct, inStockProduct]);
+    const html = container.innerHTML;
 
     // OOS card assertions
     expect(html).toContain("Out of Stock");
@@ -437,7 +477,7 @@ describe("PosPage SSR test", function () {
     expect(html).not.toContain("Add Custom Amount");
   });
 
-  it("renders Add to Cart button micro-interaction states (idle, loading, success, error)", function () {
+  it("renders Add to Cart button micro-interaction states (idle, loading, success, error)", async function () {
     const testProduct = {
       product_id: "prod-micro-1",
       product_name: "Instant Coffee 25g",
@@ -448,38 +488,31 @@ describe("PosPage SSR test", function () {
     };
 
     // 1. Idle / Default state
-    const idleHtml = renderToString(
-      React.createElement(PosPage, {
-        initialProducts: [testProduct]
-      })
-    );
+    const idleContainer = await renderPosWithProducts([testProduct]);
+    const idleHtml = idleContainer.innerHTML;
     expect(idleHtml).toContain("Add to Cart");
     expect(idleHtml).not.toContain("Adding...");
     expect(idleHtml).not.toContain("Added");
     expect(idleHtml).not.toContain("Failed");
 
     // 2. Loading state
-    const loadingHtml = renderToString(
-      React.createElement(PosPage, {
-        initialProducts: [testProduct],
-        initialAddingStates: {
-          "prod-micro-1": "loading"
-        }
-      })
-    );
+    const loadingContainer = await renderPosWithProducts([testProduct], {
+      initialAddingStates: {
+        "prod-micro-1": "loading"
+      }
+    });
+    const loadingHtml = loadingContainer.innerHTML;
     expect(loadingHtml).toContain("Adding...");
     expect(loadingHtml).toContain("animate-spin");
     expect(loadingHtml).toContain("cursor-wait");
 
     // 3. Success state
-    const successHtml = renderToString(
-      React.createElement(PosPage, {
-        initialProducts: [testProduct],
-        initialAddingStates: {
-          "prod-micro-1": "success"
-        }
-      })
-    );
+    const successContainer = await renderPosWithProducts([testProduct], {
+      initialAddingStates: {
+        "prod-micro-1": "success"
+      }
+    });
+    const successHtml = successContainer.innerHTML;
     expect(successHtml).toContain("Added");
     expect(successHtml).toContain("bg-[#B9F36B]");
     expect(successHtml).toContain("border-[#9BD843]");
@@ -487,14 +520,12 @@ describe("PosPage SSR test", function () {
     expect(successHtml).toContain("py-2.5 text-xs");
 
     // 4. Error state
-    const errorHtml = renderToString(
-      React.createElement(PosPage, {
-        initialProducts: [testProduct],
-        initialAddingStates: {
-          "prod-micro-1": "error"
-        }
-      })
-    );
+    const errorContainer = await renderPosWithProducts([testProduct], {
+      initialAddingStates: {
+        "prod-micro-1": "error"
+      }
+    });
+    const errorHtml = errorContainer.innerHTML;
     expect(errorHtml).toContain("Failed");
     expect(errorHtml).toContain("bg-rose-50");
     expect(errorHtml).toContain("text-rose-700");
@@ -548,21 +579,18 @@ describe("PosPage SSR test", function () {
     expect(html).not.toContain("h-14 w-14 shrink-0 rounded-xl bg-white border border-[#E9E9E9]");
   });
 
-  it("renders product card with white background and bordered media container by default", function () {
-    const html = renderToString(
-      React.createElement(PosPage, {
-        initialProducts: [
-          {
-            product_id: "prod-white-bg",
-            product_name: "Century Tuna 180g",
-            base_unit: "Can",
-            current_stock: 12,
-            selling_price: 38,
-            is_active: true
-          }
-        ]
-      })
-    );
+  it("renders product card with white background and bordered media container by default", async function () {
+    const container = await renderPosWithProducts([
+      {
+        product_id: "prod-white-bg",
+        product_name: "Century Tuna 180g",
+        base_unit: "Can",
+        current_stock: 12,
+        selling_price: 38,
+        is_active: true
+      }
+    ]);
+    const html = container.innerHTML;
 
     expect(html).toContain("Century Tuna 180g");
     expect(html).toContain("bg-white border-b border-[#E9E9E9]");

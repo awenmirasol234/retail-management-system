@@ -191,14 +191,8 @@ export function InventoryPage(props) {
   const savedProductForm = useRef(null);
   const isMounted = useRef(false);
   const loadVersion = useRef(0);
-  let initialProductsList = [];
-  if (props && props.initialProducts) {
-    initialProductsList = props.initialProducts;
-  }
-  const [products, setProducts] = useState(initialProductsList);
-  const [hasLoadedInventory, setHasLoadedInventory] = useState(
-    Boolean(props && props.initialProducts !== undefined)
-  );
+  const [products, setProducts] = useState([]);
+  const [hasLoadedInventory, setHasLoadedInventory] = useState(false);
   const [inventoryLoadFailed, setInventoryLoadFailed] = useState(false);
   const inventoryIsLoading = !hasLoadedInventory && !inventoryLoadFailed;
   const showInventorySkeleton =
@@ -358,9 +352,6 @@ export function InventoryPage(props) {
         return;
       }
       setProducts(results[0]);
-      if (props && typeof props.onCatalogLoaded === "function") {
-        props.onCatalogLoaded(results[0]);
-      }
       setHasLoadedInventory(true);
       setCategories(results[1]);
       setSuppliers(results[2]);

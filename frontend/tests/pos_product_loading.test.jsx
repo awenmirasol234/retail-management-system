@@ -32,7 +32,7 @@ describe("POS product catalog loading", function () {
     vi.restoreAllMocks();
   });
 
-  function renderPosPage(initialProducts) {
+  function renderPosPage() {
     const props = {
       capabilities: {
         customer_credit: false,
@@ -41,9 +41,6 @@ describe("POS product catalog loading", function () {
         custom_amount_sales: false
       }
     };
-    if (initialProducts !== undefined) {
-      props.initialProducts = initialProducts;
-    }
     root.render(React.createElement(PosPage, props));
   }
 
@@ -96,29 +93,6 @@ describe("POS product catalog loading", function () {
 
     expect(container.querySelector('[aria-label="Loading products"]')).toBeNull();
     expect(container.textContent).toContain("No products found");
-  });
-
-  it("keeps previously loaded products visible during catalog refreshes", async function () {
-    vi.spyOn(api, "listProducts").mockReturnValue(new Promise(function () {}));
-    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
-    const existingProduct = {
-      product_id: "prod-existing",
-      product_name: "Existing Product",
-      base_unit: "Piece",
-      current_stock: 5,
-      selling_price: 10,
-      is_active: true
-    };
-
-    await act(async function () {
-      renderPosPage([existingProduct]);
-    });
-    await act(async function () {
-      vi.advanceTimersByTime(200);
-    });
-
-    expect(container.textContent).toContain("Existing Product");
-    expect(container.querySelector('[aria-label="Loading products"]')).toBeNull();
   });
 
   it("shows a catalog error instead of the empty state when the initial request fails", async function () {

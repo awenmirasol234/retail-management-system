@@ -340,9 +340,6 @@ describe("PosCheckoutModal two-column redesign", function () {
     await act(async function () {
       root.render(
         React.createElement(PosPage, {
-          initialProducts: [
-            { product_id: "p1", product_name: "Rice", base_unit: "Pack", current_stock: 5, selling_price: 50, is_active: true }
-          ],
           initialCartItems: [
             { key: "p1:base", product_id: "p1", product_name: "Rice", base_unit: "Pack", unit_price: 50, quantity: 1, base_quantity_per_unit: 1, custom_amount: null }
           ]
@@ -514,9 +511,6 @@ describe("PosCheckoutModal two-column redesign", function () {
       await act(async function () {
         root.render(
           React.createElement(PosPage, {
-            initialProducts: [
-              { product_id: "p1", product_name: "Rice", base_unit: "Pack", current_stock: 5, selling_price: 50, is_active: true }
-            ],
             initialCartItems: [
               { key: "p1:base", product_id: "p1", product_name: "Rice", base_unit: "Pack", unit_price: 50, quantity: 1, base_quantity_per_unit: 1, custom_amount: null }
             ]

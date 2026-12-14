@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { PosPage } from "../src/pages/PosPage.jsx";
+import { api } from "../src/api.js";
 
 describe("POS Add to Cart button micro-interactions", function () {
   let container = null;
@@ -39,6 +40,13 @@ describe("POS Add to Cart button micro-interactions", function () {
     vi.restoreAllMocks();
   });
 
+  function mockCatalog(productList) {
+    vi.spyOn(api, "listProducts").mockResolvedValue(productList);
+    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+    vi.spyOn(api, "listCategories").mockResolvedValue([]);
+    vi.spyOn(api, "listCustomers").mockResolvedValue([]);
+  }
+
   function findAddToCartButton(containerElement) {
     const buttons = containerElement.querySelectorAll("button");
     for (let i = 0; i < buttons.length; i++) {
@@ -71,10 +79,10 @@ describe("POS Add to Cart button micro-interactions", function () {
     };
 
     let latestCart = [];
+    mockCatalog([product]);
     await act(async function () {
       root.render(
         React.createElement(PosPage, {
-          initialProducts: [product],
           capabilities: {
             selling_options: false,
             custom_amount_sales: false
@@ -124,10 +132,10 @@ describe("POS Add to Cart button micro-interactions", function () {
     };
 
     let latestCart = [];
+    mockCatalog([product]);
     await act(async function () {
       root.render(
         React.createElement(PosPage, {
-          initialProducts: [product],
           capabilities: {
             selling_options: false,
             custom_amount_sales: false
@@ -191,10 +199,10 @@ describe("POS Add to Cart button micro-interactions", function () {
       }
     ];
 
+    mockCatalog(products);
     await act(async function () {
       root.render(
         React.createElement(PosPage, {
-          initialProducts: products,
           capabilities: {
             selling_options: false,
             custom_amount_sales: false
@@ -250,10 +258,10 @@ describe("POS Add to Cart button micro-interactions", function () {
       }
     ];
 
+    mockCatalog([product]);
     await act(async function () {
       root.render(
         React.createElement(PosPage, {
-          initialProducts: [product],
           initialCartItems: latestCart,
           capabilities: {
             selling_options: false,

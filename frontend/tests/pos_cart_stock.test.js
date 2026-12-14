@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
-import React from "react";
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from "vitest";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
+import { api } from "../src/api.js";
 import {
   canAddStockToCart,
   calculateProductCartStockUsage,
@@ -265,7 +268,8 @@ describe("POS cart stock quantity validation", function () {
     expect(replenishedCheck.allowed).toBe(true);
   });
 
-  it("shows available stock on product card after cart usage", function () {
+  it("shows available stock on product card after cart usage", async function () {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     const productItem = {
       product_id: "prod-display",
       product_name: "Display Rice",
@@ -284,22 +288,33 @@ describe("POS cart stock quantity validation", function () {
       base_quantity_per_unit: 1
     };
 
-    const withCartHtml = renderToString(
-      React.createElement(PosPage, {
-        initialProducts: [productItem],
-        cartItems: [cartItem],
-        orderDiscount: 0
-      })
-    );
-    expect(withCartHtml).toContain("Stock: 8");
+    vi.spyOn(api, "listProducts").mockResolvedValue([productItem]);
+    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+    vi.spyOn(api, "listCategories").mockResolvedValue([]);
+    vi.spyOn(api, "listCustomers").mockResolvedValue([]);
 
-    const emptyCartHtml = renderToString(
-      React.createElement(PosPage, {
-        initialProducts: [productItem],
-        cartItems: [],
-        orderDiscount: 0
-      })
-    );
-    expect(emptyCartHtml).toContain("Stock: 10");
+    async function renderCard(cartValue) {
+      const cardContainer = document.createElement("div");
+      document.body.appendChild(cardContainer);
+      const cardRoot = createRoot(cardContainer);
+      await act(async function () {
+        cardRoot.render(
+          React.createElement(PosPage, {
+            cartItems: cartValue,
+            orderDiscount: 0
+          })
+        );
+      });
+      const cardText = cardContainer.textContent;
+      await act(async function () {
+        cardRoot.unmount();
+      });
+      cardContainer.remove();
+      return cardText;
+    }
+
+    expect(await renderCard([cartItem])).toContain("Stock: 8");
+    expect(await renderCard([])).toContain("Stock: 10");
+    vi.restoreAllMocks();
   });
 });

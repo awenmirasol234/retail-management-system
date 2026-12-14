@@ -55,14 +55,8 @@ export function PosPage(props) {
   const searchInputRef = useRef(null);
   const capabilities = props.capabilities || DEFAULT_CAPABILITIES;
 
-  let initialProductsList = [];
-  if (props && props.initialProducts) {
-    initialProductsList = props.initialProducts;
-  }
-  const [products, setProducts] = useState(initialProductsList);
-  const [hasLoadedProducts, setHasLoadedProducts] = useState(
-    Boolean(props && props.initialProducts !== undefined)
-  );
+  const [products, setProducts] = useState([]);
+  const [hasLoadedProducts, setHasLoadedProducts] = useState(false);
   const [catalogLoadFailed, setCatalogLoadFailed] = useState(false);
   const showProductSkeleton = useDelayedSkeleton(!hasLoadedProducts && !catalogLoadFailed);
   const [categories, setCategories] = useState([]);
@@ -449,9 +443,6 @@ export function PosPage(props) {
         }
       }
       setProducts(activeProducts);
-      if (props && typeof props.onCatalogLoaded === "function") {
-        props.onCatalogLoaded(activeProducts);
-      }
       setHasLoadedProducts(true);
       setCategories(results[1]);
       setLowStockProducts(results[2]);

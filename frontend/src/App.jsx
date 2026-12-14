@@ -104,9 +104,6 @@ function AuthenticatedApp(props) {
     return 0;
   });
 
-  const [posProductsCache, setPosProductsCache] = useState(undefined);
-  const [customersCache, setCustomersCache] = useState(undefined);
-
   useEffect(
     function persistCart() {
       if (typeof window !== "undefined" && window.localStorage) {
@@ -293,8 +290,6 @@ function AuthenticatedApp(props) {
     clearSignedInState();
     setPosCartItems([]);
     setPosOrderDiscount(0);
-    setPosProductsCache(undefined);
-    setCustomersCache(undefined);
     if (typeof window !== "undefined" && window.localStorage) {
       try {
         window.localStorage.removeItem("storeflow_pos_cart");
@@ -341,18 +336,6 @@ function AuthenticatedApp(props) {
     };
   }
 
-  function cacheCatalogProducts(loadedProducts) {
-    if (sessionToken === getAuthToken()) {
-      setPosProductsCache(loadedProducts);
-    }
-  }
-
-  function cacheCustomersList(loadedCustomers) {
-    if (sessionToken === getAuthToken()) {
-      setCustomersCache(loadedCustomers);
-    }
-  }
-
   let pageElement = null;
   if (activePage === "dashboard") {
     pageElement = <DashboardPage onNavigate={handleNavigate} currentUser={currentUser} />;
@@ -378,8 +361,6 @@ function AuthenticatedApp(props) {
             setPosOrderDiscount(discount);
           }
         }}
-        initialProducts={posProductsCache}
-        onCatalogLoaded={cacheCatalogProducts}
       />
     );
   } else if (activePage === "inventory") {
@@ -387,8 +368,6 @@ function AuthenticatedApp(props) {
       <InventoryPage
         currentUser={currentUser}
         capabilities={activeCapabilities}
-        initialProducts={posProductsCache}
-        onCatalogLoaded={cacheCatalogProducts}
       />
     );
   } else if (activePage === "customers") {
@@ -396,8 +375,6 @@ function AuthenticatedApp(props) {
       pageElement = (
         <CustomersPage
           currentUser={currentUser}
-          initialCustomers={customersCache}
-          onCustomersLoaded={cacheCustomersList}
         />
       );
     } else {

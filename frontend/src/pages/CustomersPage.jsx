@@ -21,17 +21,11 @@ import { Skeleton } from "../components/Skeleton.jsx";
 import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
 
 export function CustomersPage(props) {
-  let initialCustomersList = [];
-  if (props && props.initialCustomers) {
-    initialCustomersList = props.initialCustomers;
-  }
-  const [customers, setCustomers] = useState(initialCustomersList);
+  const [customers, setCustomers] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
-  const [hasLoadedCustomers, setHasLoadedCustomers] = useState(
-    Boolean(props && props.initialCustomers !== undefined)
-  );
+  const [hasLoadedCustomers, setHasLoadedCustomers] = useState(false);
   const [customerLoadFailed, setCustomerLoadFailed] = useState(false);
   const customersAreLoading = loading && !hasLoadedCustomers && !customerLoadFailed;
   const showCustomerSkeleton =
@@ -60,9 +54,6 @@ export function CustomersPage(props) {
         return;
       }
       setCustomers(list || []);
-      if (!queryText && props && typeof props.onCustomersLoaded === "function") {
-        props.onCustomersLoaded(list || []);
-      }
       setHasLoadedCustomers(true);
     } catch (error) {
       if (currentRequest !== requestVersion.current) {
