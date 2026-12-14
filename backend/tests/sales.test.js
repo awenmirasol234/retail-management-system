@@ -11,9 +11,9 @@ import {
 } from "../src/sales/domain.js";
 import {
   createCalculateCartTotalsUseCase,
-  createProcessReturnUseCase,
   createProcessSaleUseCase
-} from "../src/sales/use-cases.js";
+} from "../src/sales/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
 
 function createInMemorySalesDeps() {
   const products = new Map();

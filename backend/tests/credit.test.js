@@ -26,7 +26,8 @@ import {
 } from "../src/inventory/sqlite-repo.js";
 import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
 import { createSqliteShiftRepository } from "../src/shifts/sqlite-repo.js";
-import { createProcessSaleUseCase, createProcessReturnUseCase } from "../src/sales/use-cases.js";
+import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
 
 function setupCreditTestEnv() {
   const database = openSqliteDatabase(":memory:");

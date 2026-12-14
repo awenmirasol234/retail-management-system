@@ -51,9 +51,9 @@ import {
   createCalculateCartTotalsUseCase,
   createGetSaleUseCase,
   createListSalesUseCase,
-  createProcessReturnUseCase,
   createProcessSaleUseCase
-} from "./sales/use-cases.js";
+} from "./sales/sale-use-cases.js";
+import { createProcessReturnUseCase } from "./sales/return-use-cases.js";
 import { createSalesRouter } from "./sales/routes.js";
 import { createSqliteReportsRepository } from "./reports/sqlite-repo.js";
 import {

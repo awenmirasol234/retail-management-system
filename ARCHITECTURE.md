@@ -54,7 +54,7 @@ backend/src/
 ├── db/                      # SQLite connection, schema.sql, UnitOfWork, seed execution, shared row-mapping helpers
 ├── auth/                    # PIN hashing (scrypt), sessions, RBAC middleware, user routes, user management use cases
 ├── inventory/               # Products, selling options, categories, suppliers, stock movements, CSV/XLSX import-export
-├── sales/                   # POS checkout, sales items, returns, receipt sequencing
+├── sales/                   # POS checkout (`sale-use-cases.js`), returns (`return-use-cases.js`), receipt sequencing
 ├── credit/                  # Customers, credit limit enforcement, utang ledgers
 ├── shifts/                  # Cashier shifts, cash movements, drawer reconciliation
 ├── reports/                 # Daily/monthly sales summaries, inventory valuation, profit metrics

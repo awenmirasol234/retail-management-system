@@ -80,10 +80,8 @@ import {
   createSqliteCreditTransactionRepository
 } from "../src/credit/sqlite-repo.js";
 import { createSqliteShiftRepository } from "../src/shifts/sqlite-repo.js";
-import {
-  createProcessReturnUseCase,
-  createProcessSaleUseCase
-} from "../src/sales/use-cases.js";
+import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
 import {
   createCreateCustomerUseCase,
   createRecordPaymentUseCase

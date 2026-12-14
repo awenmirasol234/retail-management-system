@@ -9,10 +9,8 @@ import {
 import { createCreateProductUseCase } from "../src/inventory/product-use-cases.js";
 import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
 import { PAYMENT_METHODS } from "../src/sales/domain.js";
-import {
-  createProcessReturnUseCase,
-  createProcessSaleUseCase
-} from "../src/sales/use-cases.js";
+import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
 import { createSqliteReportsRepository } from "../src/reports/sqlite-repo.js";
 import {
   createGetCategorySalesUseCase,
