@@ -189,3 +189,31 @@ export function buildRestockListRows(products) {
 
   return rows;
 }
+
+export const IMPORT_STAGE_LABELS = {
+  reading: "Reading file",
+  validating: "Validating data",
+  importing: "Importing products",
+  completed: "Import completed"
+};
+
+export function getImportStageLabel(stage) {
+  if (stage && IMPORT_STAGE_LABELS[stage]) {
+    return IMPORT_STAGE_LABELS[stage];
+  }
+  return "Reading file";
+}
+
+export function getImportFileTypeLabel(filename) {
+  if (!filename) {
+    return "FILE";
+  }
+  const lower = String(filename).toLowerCase();
+  if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
+    return "XLSX";
+  }
+  if (lower.endsWith(".csv")) {
+    return "CSV";
+  }
+  return "FILE";
+}

@@ -1,28 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertCircle,
   ArrowDownToLine,
   ArrowUpDown,
   ChevronDown,
   Download,
   FileSpreadsheet,
-  Globe,
   Layers,
-  Loader2,
   MoreVertical,
   Pencil,
   Plus,
   SlidersHorizontal,
   Trash2,
-  Upload,
-  X
+  Upload
 } from "lucide-react";
-import { api, resolveImageUrl } from "../api.js";
+import { api } from "../api.js";
 import { exportToCsv } from "../export.js";
 import { DEFAULT_CAPABILITIES } from "../navigation.js";
 import {
   formatPeso,
-  formatQuantity,
   formatQuantityWithUnit,
   getManilaIsoDateOffset
 } from "../format.js";
@@ -41,49 +36,25 @@ import { DataTable } from "../components/DataTable.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 import { FilterPill } from "../components/FilterPill.jsx";
-import { FormActions } from "../components/FormActions.jsx";
-import { Input } from "../components/Input.jsx";
+
 import { Modal } from "../components/Modal.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
 import { ProductThumb } from "../components/ProductThumb.jsx";
 import { SearchInput } from "../components/SearchInput.jsx";
-import { Select } from "../components/Select.jsx";
 import { TableEmptyRow } from "../components/TableEmptyRow.jsx";
 import { InventoryStockInModal } from "../components/InventoryStockInModal.jsx";
 import { InventoryAdjustModal } from "../components/InventoryAdjustModal.jsx";
+import { InventoryCategoryModal } from "../components/InventoryCategoryModal.jsx";
+import { InventoryDeleteModal } from "../components/InventoryDeleteModal.jsx";
+import { InventoryOptionsModal } from "../components/InventoryOptionsModal.jsx";
+import { InventoryProductModal } from "../components/InventoryProductModal.jsx";
+import { InventoryImportModal } from "../components/InventoryImportModal.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
 import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
 
 const PRODUCT_PAGE_SIZE = 200;
 
-export const IMPORT_STAGE_LABELS = {
-  reading: "Reading file",
-  validating: "Validating data",
-  importing: "Importing products",
-  completed: "Import completed"
-};
-
-export function getImportStageLabel(stage) {
-  if (stage && IMPORT_STAGE_LABELS[stage]) {
-    return IMPORT_STAGE_LABELS[stage];
-  }
-  return "Reading file";
-}
-
-export function getImportFileTypeLabel(filename) {
-  if (!filename) {
-    return "FILE";
-  }
-  const lower = String(filename).toLowerCase();
-  if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
-    return "XLSX";
-  }
-  if (lower.endsWith(".csv")) {
-    return "CSV";
-  }
-  return "FILE";
-}
 
 function createEmptyProductForm() {
   return {
@@ -233,14 +204,6 @@ export function InventoryPage(props) {
   }, [dataMenuOpen]);
 
   const [importModalOpen, setImportModalOpen] = useState(false);
-  const [importFile, setImportFile] = useState(null);
-  const [isDraggingFile, setIsDraggingFile] = useState(false);
-  const [importUpdateExisting, setImportUpdateExisting] = useState(false);
-  const [importError, setImportError] = useState("");
-  const [importSubmitting, setImportSubmitting] = useState(false);
-  const [importProgress, setImportProgress] = useState(null);
-  const [importResult, setImportResult] = useState(null);
-  const importInFlightRef = useRef(false);
   const [successBanner, setSuccessBanner] = useState("");
 
   // Add / Edit product modal
@@ -1198,473 +1161,6 @@ export function InventoryPage(props) {
     });
   }
 
-  let productModalTitle = "Add Product";
-  let initialStockField = null;
-  if (!productForm.product_id) {
-    initialStockField = (
-      <Input
-        label="Initial Stock (optional)"
-        type="number"
-        step="0.0001"
-        min="0"
-        placeholder="0"
-        helper="Starting quantity on hand"
-        value={productForm.current_stock}
-        error={fieldErrors.current_stock}
-        onChange={function onChange(event) {
-          handleProductFieldChange("current_stock", event.target.value);
-        }}
-        onBlur={function onBlur() {
-          handleProductFieldBlur("current_stock");
-        }}
-      />
-    );
-  }
-  if (productForm.product_id) {
-    productModalTitle = "Edit Product";
-  }
-
-  let optionsTitle = "Selling Options";
-  if (optionsModalProduct) {
-    optionsTitle = "Options — " + optionsModalProduct.product_name;
-  }
-
-  let optionsListContent = (
-    <div className="py-6 text-center text-xs text-[#777777]">
-      No extra selling options yet.
-    </div>
-  );
-  if (productOptions.length > 0 && optionsModalProduct) {
-    optionsListContent = (
-      <div className="divide-y divide-[#E9E9E9] rounded-xl border border-[#E9E9E9]">
-        {productOptions.map(function renderOpt(option) {
-          let inactiveBadge = null;
-          let toggleActionLabel = "Disable";
-          let rowTextClass = "text-sm font-medium text-[#171717]";
-          if (option.is_active === false) {
-            inactiveBadge = <Badge tone="neutral">Inactive</Badge>;
-            toggleActionLabel = "Enable";
-            rowTextClass = "text-sm font-medium text-[#777777]";
-          }
-          let barcodeSuffix = "";
-          if (option.barcode) {
-            barcodeSuffix = " · " + option.barcode;
-          }
-          return (
-            <div key={option.option_id} className="flex items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className={rowTextClass}>{option.option_name}</span>
-                  {inactiveBadge}
-                </div>
-                <div className="mt-0.5 font-mono text-xs text-[#777777]">
-                  {formatQuantityWithUnit(option.quantity, optionsModalProduct.base_unit)}
-                  {barcodeSuffix}
-                </div>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="font-mono text-sm font-bold text-[#171717]">
-                  {formatPeso(option.price)}
-                </div>
-                <button
-                  type="button"
-                  onClick={function toggleOpt() {
-                    handleToggleOptionActive(option);
-                  }}
-                  className="text-2xs font-medium text-[#777777] hover:text-[#171717] underline cursor-pointer transition-colors"
-                >
-                  {toggleActionLabel}
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
-  let profitPreviewElement = null;
-  const costNum = Number(productForm.cost_price);
-  const priceNum = Number(productForm.selling_price);
-  if (
-    productForm.selling_price !== "" &&
-    Number.isFinite(priceNum) &&
-    priceNum > 0 &&
-    Number.isFinite(costNum) &&
-    costNum >= 0
-  ) {
-    const profit = priceNum - costNum;
-    let marginPercent = 0;
-    if (priceNum > 0) {
-      marginPercent = Math.round((profit / priceNum) * 1000) / 10;
-    }
-
-    if (profit > 0) {
-      profitPreviewElement = (
-        <div className="flex items-center gap-2 rounded-xl bg-[#F4FBF0] border border-[#DCF7C5] px-3.5 py-2 text-xs text-[#245913]">
-          <span className="font-semibold">Est. Profit:</span>
-          <span className="font-mono font-medium">+{formatPeso(profit)}</span>
-          <span className="text-[#4E7E32]">({marginPercent}% margin)</span>
-        </div>
-      );
-    } else if (profit === 0) {
-      profitPreviewElement = (
-        <div className="flex items-center gap-2 rounded-xl bg-[#F6F6F5] border border-[#E9E9E9] px-3.5 py-2 text-xs text-[#777777]">
-          <span className="font-semibold">Est. Profit:</span>
-          <span className="font-mono font-medium">₱0.00</span>
-          <span>(Break-even)</span>
-        </div>
-      );
-    } else {
-      profitPreviewElement = (
-        <div className="flex items-center gap-2 rounded-xl bg-[#FEF3F2] border border-[#FECDCA] px-3.5 py-2 text-xs text-[#B42318]">
-          <span className="font-semibold">Selling Below Cost:</span>
-          <span className="font-mono font-medium">{formatPeso(profit)}</span>
-          <span>(Loss of {Math.abs(marginPercent)}%)</span>
-        </div>
-      );
-    }
-  }
-
-  let fileModeButtonClass =
-    "flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium cursor-pointer transition-colors ";
-  if (imageSourceMode === "file") {
-    fileModeButtonClass = fileModeButtonClass + "bg-[#171717] text-white shadow-xs font-semibold";
-  } else {
-    fileModeButtonClass = fileModeButtonClass + "text-[#777777] hover:text-[#171717]";
-  }
-
-  let urlModeButtonClass =
-    "flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium cursor-pointer transition-colors ";
-  if (imageSourceMode === "url") {
-    urlModeButtonClass = urlModeButtonClass + "bg-[#171717] text-white shadow-xs font-semibold";
-  } else {
-    urlModeButtonClass = urlModeButtonClass + "text-[#777777] hover:text-[#171717]";
-  }
-
-  const imageModeSelector = (
-    <div
-      role="tablist"
-      aria-label="Image source options"
-      className="inline-flex items-center gap-1 rounded-xl bg-[#EEEEED]/70 p-1 mb-2.5"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={imageSourceMode === "file"}
-        onClick={function chooseFileMode() {
-          setImageSourceMode("file");
-        }}
-        className={fileModeButtonClass}
-      >
-        <Upload className="h-3.5 w-3.5" />
-        <span>Upload File</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={imageSourceMode === "url"}
-        onClick={function chooseUrlMode() {
-          setImageSourceMode("url");
-        }}
-        className={urlModeButtonClass}
-      >
-        <Globe className="h-3.5 w-3.5" />
-        <span>Image URL</span>
-      </button>
-    </div>
-  );
-
-  let fileModeContent = null;
-  if (imageFile) {
-    let fileSizeLabel = "";
-    if (imageFile.size) {
-      const sizeKb = Math.round(imageFile.size / 1024);
-      if (sizeKb > 1024) {
-        fileSizeLabel = (Math.round((sizeKb / 1024) * 10) / 10) + " MB";
-      } else {
-        fileSizeLabel = sizeKb + " KB";
-      }
-    }
-
-    let thumbnailElement = (
-      <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0">
-        <Upload className="h-5 w-5 text-[#777777]" />
-      </div>
-    );
-    if (imagePreviewUrl) {
-      thumbnailElement = (
-        <img
-          src={imagePreviewUrl}
-          alt="Preview"
-          className="h-12 w-12 rounded-xs object-cover border border-[#E9E9E9] shrink-0"
-        />
-      );
-    }
-
-    fileModeContent = (
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E9E9E9] bg-white p-2.5">
-        <div className="flex items-center gap-3 min-w-0">
-          {thumbnailElement}
-          <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-[#171717]">{imageFile.name}</p>
-            {fileSizeLabel && <p className="text-2xs text-[#777777] font-mono">{fileSizeLabel}</p>}
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <label className="text-2xs font-medium text-[#171717] hover:underline cursor-pointer">
-            <span>Change</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleImageFileSelection}
-              className="hidden"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={function removeImage() {
-              setImageFile(null);
-            }}
-            className="text-2xs font-medium text-[#E0533C] hover:underline cursor-pointer"
-          >
-            Remove
-          </button>
-        </div>
-      </div>
-    );
-  } else if (existingImageUrl) {
-    const existingSrc = resolveImageUrl(existingImageUrl);
-    let existingImageElement = (
-      <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0">
-        <Upload className="h-5 w-5 text-[#777777]" />
-      </div>
-    );
-    if (existingSrc) {
-      existingImageElement = (
-        <img
-          src={existingSrc}
-          alt="Current product"
-          className="h-12 w-12 rounded-xs object-cover border border-[#E9E9E9] shrink-0"
-        />
-      );
-    }
-    fileModeContent = (
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E9E9E9] bg-white p-2.5">
-        <div className="flex items-center gap-3 min-w-0">
-          {existingImageElement}
-          <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-[#171717]">Current Image</p>
-            <p className="text-2xs text-[#777777] font-mono">Saved locally</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <label className="text-2xs font-medium text-[#171717] hover:underline cursor-pointer">
-            <span>Change</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleImageFileSelection}
-              className="hidden"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={function removeExistingImage() {
-              setExistingImageUrl(null);
-              setImageFile(null);
-            }}
-            className="text-2xs font-medium text-[#E0533C] hover:underline cursor-pointer"
-          >
-            Remove
-          </button>
-        </div>
-      </div>
-    );
-  } else {
-    fileModeContent = (
-      <label className="flex cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-dashed border-[#E9E9E9] bg-[#EEEEED]/30 px-4 py-3.5 text-xs text-[#171717] hover:border-[#171717] hover:bg-[#EEEEED]/50 transition-colors">
-        <Upload className="h-4 w-4 text-[#777777]" />
-        <span className="text-[#777777]">Upload JPEG, PNG, or WebP <span className="text-2xs text-[#999999]">(max 2MB)</span></span>
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={handleImageFileSelection}
-          className="hidden"
-        />
-      </label>
-    );
-  }
-
-  let urlPreviewCard = null;
-  const trimmedUrl = imageUrlInput.trim();
-  if (trimmedUrl.length > 0) {
-    let thumbnailElement = (
-      <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
-        <Globe className="h-5 w-5 text-[#777777]" />
-      </div>
-    );
-
-    if (imageUrlStatus === "loading") {
-      thumbnailElement = (
-        <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#171717] border-t-transparent" />
-        </div>
-      );
-    } else if (imageUrlStatus === "error") {
-      thumbnailElement = (
-        <div className="h-12 w-12 rounded-xs bg-rose-50 flex items-center justify-center shrink-0 border border-rose-200">
-          <AlertCircle className="h-5 w-5 text-rose-600" />
-        </div>
-      );
-    } else if (imageUrlStatus === "loaded") {
-      thumbnailElement = (
-        <img
-          src={trimmedUrl}
-          alt="Preview"
-          className="h-12 w-12 rounded-xs object-cover border border-[#E9E9E9] shrink-0"
-        />
-      );
-    }
-
-    let statusDescription = "Loading preview...";
-    let statusClass = "text-[#777777]";
-    if (imageUrlStatus === "loaded") {
-      statusDescription = "Preview ready · Will be saved locally on submit";
-      statusClass = "text-[#171717] font-medium";
-    } else if (imageUrlStatus === "error") {
-      statusDescription = imageUrlError || "Failed to load image";
-      statusClass = "text-rose-600 font-medium";
-    }
-
-    urlPreviewCard = (
-      <div className="space-y-2">
-        <img
-          src={trimmedUrl}
-          alt=""
-          aria-hidden="true"
-          className="hidden"
-          onLoad={function handleProbeLoad() {
-            setImageUrlStatus("loaded");
-            setImageUrlError("");
-          }}
-          onError={function handleProbeError() {
-            setImageUrlStatus("error");
-            setImageUrlError("Unable to load image. Please check the URL or try another link.");
-          }}
-        />
-
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E9E9E9] bg-white p-2.5">
-          <div className="flex items-center gap-3 min-w-0">
-            {thumbnailElement}
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-[#171717]">{trimmedUrl}</p>
-              <p className={"text-2xs truncate " + statusClass}>{statusDescription}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={function clearUrl() {
-                setImageUrlInput("");
-                setImageUrlStatus("idle");
-                setImageUrlError("");
-                setFieldErrors(function (prev) {
-                  const next = Object.assign({}, prev);
-                  delete next.image_url;
-                  return next;
-                });
-              }}
-              className="text-2xs font-medium text-[#E0533C] hover:underline cursor-pointer"
-            >
-              Clear
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const urlModeContent = (
-    <div className="space-y-3">
-      <Input
-        label="Image Web Address (URL)"
-        type="url"
-        placeholder="https://example.com/product-image.jpg"
-        value={imageUrlInput}
-        error={fieldErrors.image_url || imageUrlError}
-        helper="Paste a direct image link (JPEG, PNG, or WebP). It will be saved locally on your POS."
-        onChange={function onUrlChange(event) {
-          handleImageUrlChange(event.target.value);
-        }}
-        autoComplete="off"
-      />
-      {urlPreviewCard}
-    </div>
-  );
-
-  let selectedImageModeContent = urlModeContent;
-  if (imageSourceMode === "file") {
-    selectedImageModeContent = fileModeContent;
-  }
-
-  let imagePreviewSection = (
-    <div>
-      {imageModeSelector}
-      {selectedImageModeContent}
-    </div>
-  );
-
-  let confirmLabel = "Add Product";
-  if (productForm.product_id) {
-    if (savingProduct) {
-      confirmLabel = "Saving Changes...";
-    } else {
-      confirmLabel = "Save Changes";
-    }
-  } else {
-    if (savingProduct) {
-      confirmLabel = "Adding Product...";
-    } else {
-      confirmLabel = "Add Product";
-    }
-  }
-
-  let deleteProductName = "";
-  if (deleteConfirmProduct) {
-    deleteProductName = deleteConfirmProduct.product_name;
-  }
-
-  const unitOptions = [];
-  for (let unitIdx = 0; unitIdx < units.length; unitIdx = unitIdx + 1) {
-    unitOptions.push(units[unitIdx]);
-  }
-  if (productForm.base_unit && !unitOptions.includes(productForm.base_unit)) {
-    unitOptions.unshift(productForm.base_unit);
-  }
-
-  let activeProductToggle = null;
-  if (productForm.product_id) {
-    activeProductToggle = (
-      <label className="flex items-start gap-2.5 py-1.5 text-xs font-medium text-[#171717] cursor-pointer">
-        <input
-          type="checkbox"
-          checked={Boolean(productForm.is_active)}
-          onChange={function onActiveCheck(event) {
-            updateProductField("is_active", event.target.checked);
-          }}
-          className="mt-0.5 h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
-        />
-        <div>
-          <span>Active product (available on POS screen)</span>
-          <p className="text-2xs font-normal text-[#777777] mt-0.5">
-            Uncheck to archive or hide from sales without deleting history
-          </p>
-        </div>
-      </label>
-    );
-  }
-
   function handleExportCsv() {
     const headers = [
       { key: "product_name", label: "product_name" },
@@ -1740,244 +1236,6 @@ export function InventoryPage(props) {
     }
   }
 
-  async function handleDownloadTemplateXlsx() {
-    try {
-      await api.downloadFile("/api/products/template-xlsx", "product_import_template.xlsx");
-    } catch (err) {
-      setImportError("Could not download Excel template: " + err.message);
-    }
-  }
-
-  function handleDownloadTemplateCsv() {
-    const headers = [
-      { key: "product_name", label: "product_name" },
-      { key: "barcode", label: "barcode" },
-      { key: "category", label: "category" },
-      { key: "description", label: "description" },
-      { key: "image_url", label: "image_url" },
-      { key: "base_unit", label: "base_unit" },
-      { key: "cost_price", label: "cost_price" },
-      { key: "selling_price", label: "selling_price" },
-      { key: "current_stock", label: "current_stock" },
-      { key: "reorder_level", label: "reorder_level" },
-      { key: "allow_custom_amount", label: "allow_custom_amount" },
-      { key: "is_active", label: "is_active" }
-    ];
-
-    exportToCsv("product_import_template", headers, []);
-  }
-
-  function handleSelectImportFile(file) {
-    if (importSubmitting || importInFlightRef.current || !file) {
-      return;
-    }
-    setImportFile(file);
-    setImportError("");
-    setImportProgress(null);
-    setImportResult(null);
-  }
-
-  async function handleImportSubmit(event) {
-    event.preventDefault();
-    if (importInFlightRef.current || importSubmitting) {
-      return;
-    }
-    if (!importFile) {
-      setImportError("Please select an Excel (.xlsx) or CSV (.csv) file to import.");
-      return;
-    }
-    const lowerName = importFile.name.toLowerCase();
-    if (!lowerName.endsWith(".xlsx") && !lowerName.endsWith(".xls") && !lowerName.endsWith(".csv")) {
-      setImportError("Only Excel (.xlsx) and CSV (.csv) files are supported for product import.");
-      return;
-    }
-    importInFlightRef.current = true;
-    setImportError("");
-    setImportResult(null);
-    setImportSubmitting(true);
-    setImportProgress({
-      stage: "reading",
-      percent: 0,
-      processed: 0,
-      total: 0
-    });
-    try {
-      const result = await api.importProductsFile(
-        importFile,
-        importUpdateExisting,
-        function handleProgress(update) {
-          setImportProgress(update);
-        }
-      );
-      setImportProgress({
-        stage: "completed",
-        percent: 100,
-        processed: result.imported_count,
-        total: result.imported_count
-      });
-      setImportResult(result);
-      let msg = "Successfully imported " + result.imported_count + " products.";
-      if (result.created_count !== undefined && result.updated_count !== undefined) {
-        msg = "Successfully imported " + result.imported_count + " products (" + result.created_count + " created, " + result.updated_count + " updated).";
-      }
-      setSuccessBanner(msg);
-      await loadAll();
-    } catch (err) {
-      setImportProgress(null);
-      setImportError(err.message);
-    } finally {
-      importInFlightRef.current = false;
-      setImportSubmitting(false);
-    }
-  }
-
-  let importFileContent = null;
-  if (!importFile) {
-    let dropzoneClass =
-      "flex flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed p-6 text-center cursor-pointer transition-all ";
-    if (isDraggingFile) {
-      dropzoneClass = dropzoneClass + "border-[#171717] bg-[#B9F36B]/10";
-    } else {
-      dropzoneClass =
-        dropzoneClass +
-        "border-[#E9E9E9] bg-[#F5F5F4]/50 hover:border-[#171717] hover:bg-[#F5F5F4]";
-    }
-    importFileContent = (
-      <label
-        onDragOver={function (event) {
-          event.preventDefault();
-          if (!importSubmitting) {
-            setIsDraggingFile(true);
-          }
-        }}
-        onDragLeave={function () {
-          setIsDraggingFile(false);
-        }}
-        onDrop={function (event) {
-          event.preventDefault();
-          setIsDraggingFile(false);
-          if (event.dataTransfer.files && event.dataTransfer.files[0]) {
-            handleSelectImportFile(event.dataTransfer.files[0]);
-          }
-        }}
-        className={dropzoneClass}
-      >
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-[#E9E9E9] shadow-2xs">
-          <Upload className="h-5 w-5 text-[#171717]" />
-        </div>
-        <div>
-          <span className="block text-xs font-semibold text-[#171717]">
-            Choose spreadsheet or drag &amp; drop
-          </span>
-          <span className="block text-2xs text-[#777777] mt-0.5">
-            Supports Excel (.xlsx) and CSV (.csv)
-          </span>
-        </div>
-        <input
-          type="file"
-          accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-          disabled={importSubmitting}
-          onChange={function (event) {
-            if (event.target.files && event.target.files[0]) {
-              handleSelectImportFile(event.target.files[0]);
-            }
-          }}
-          className="hidden"
-        />
-      </label>
-    );
-  } else {
-    const fileTypeLabel = getImportFileTypeLabel(importFile.name);
-    let fileStatusText = "Ready to import";
-    if (importSubmitting) {
-      fileStatusText = "Processing...";
-    }
-    let changeLabelClass = "text-2xs font-semibold text-[#171717] hover:underline cursor-pointer px-2 py-1";
-    let removeBtnClass = "flex h-7 w-7 items-center justify-center rounded-xs text-[#777777] hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer";
-    if (importSubmitting) {
-      changeLabelClass = "text-2xs font-semibold text-[#777777] pointer-events-none opacity-40 px-2 py-1";
-      removeBtnClass = "flex h-7 w-7 items-center justify-center rounded-xs text-[#777777] opacity-40 pointer-events-none";
-    }
-    importFileContent = (
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 shadow-2xs transition-all">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100/80 border border-emerald-200 shrink-0">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-700" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <p className="truncate text-xs font-semibold text-[#171717]">{importFile.name}</p>
-              <span className="shrink-0 rounded-md bg-white border border-emerald-200 px-1.5 py-0.5 text-3xs font-semibold text-emerald-700">
-                {fileTypeLabel}
-              </span>
-            </div>
-            <p className="text-2xs text-[#777777] font-mono mt-0.5">
-              {(importFile.size / 1024).toFixed(1)} KB • {fileStatusText}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <label className={changeLabelClass}>
-            <span>Change</span>
-            <input
-              type="file"
-              accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-              disabled={importSubmitting}
-              onChange={function (event) {
-                if (event.target.files && event.target.files[0]) {
-                  handleSelectImportFile(event.target.files[0]);
-                }
-              }}
-              className="hidden"
-            />
-          </label>
-          <button
-            type="button"
-            disabled={importSubmitting}
-            onClick={function removeFile() {
-              if (importSubmitting) {
-                return;
-              }
-              setImportFile(null);
-              setImportError("");
-              setImportProgress(null);
-              setImportResult(null);
-            }}
-            className={removeBtnClass}
-            title="Remove file"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  let importConfirmLabel = "Import Products";
-  if (importSubmitting) {
-    importConfirmLabel = "Importing Products...";
-  } else if (importError) {
-    importConfirmLabel = "Retry Import";
-  }
-
-  let importResultUnit = "products";
-  let importResultBreakdown = "";
-  if (importResult) {
-    if (importResult.imported_count === 1) {
-      importResultUnit = "product";
-    }
-    if (
-      importResult.created_count !== undefined &&
-      importResult.updated_count !== undefined
-    ) {
-      importResultBreakdown =
-        " (" +
-        importResult.created_count +
-        " created, " +
-        importResult.updated_count +
-        " updated)";
-    }
-  }
 
   return (
     <PageLayout>
@@ -2164,324 +1422,74 @@ export function InventoryPage(props) {
       </div>
 
       {/* Add / Edit Product Modal */}
-      <Modal
+      <InventoryProductModal
         open={productModalOpen}
-        dismissDisabled={savingProduct}
-        size="3xl"
+        form={productForm}
+        fieldErrors={fieldErrors}
+        saving={savingProduct}
+        units={units}
+        categories={categories}
+        errorMessage={modalError}
+        imageSourceMode={imageSourceMode}
+        imageFile={imageFile}
+        imagePreviewUrl={imagePreviewUrl}
+        existingImageUrl={existingImageUrl}
+        imageUrlInput={imageUrlInput}
+        imageUrlStatus={imageUrlStatus}
+        imageUrlError={imageUrlError}
+        onFieldChange={handleProductFieldChange}
+        onFieldBlur={handleProductFieldBlur}
+        onUpdateField={updateProductField}
+        onImageFileSelection={handleImageFileSelection}
+        onImageUrlChange={handleImageUrlChange}
+        onImageSourceModeChange={setImageSourceMode}
+        onFieldErrorsChange={setFieldErrors}
+        onImageFileChange={setImageFile}
+        onExistingImageUrlChange={setExistingImageUrl}
+        onImageUrlInputChange={setImageUrlInput}
+        onImageUrlStatusChange={setImageUrlStatus}
+        onImageUrlErrorChange={setImageUrlError}
         onClose={function close() {
           setProductModalOpen(false);
           setFieldErrors({});
           setTouchedFields({});
         }}
-        title={productModalTitle}
-      >
-        <form onSubmit={handleSaveProduct}>
-          <ErrorBanner message={modalError} className="mb-4" />
-          <fieldset disabled={savingProduct} className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Left Column: Core Product Details */}
-              <div className="lg:col-span-7 space-y-6">
-                {/* Section 1: Basic Details */}
-            <div>
-              <div className="border-b border-[#E9E9E9] pb-1.5 mb-3">
-                <span className="text-2xs font-semibold tracking-wider text-[#777777] uppercase">
-                  Basic Details
-                </span>
-              </div>
-              <div className="space-y-4">
-                <Input
-                  label="Product Name *"
-                  placeholder="e.g., San Miguel Pale Pilsen 330ml"
-                  value={productForm.product_name}
-                  error={fieldErrors.product_name}
-                  onChange={function onChange(event) {
-                    handleProductFieldChange("product_name", event.target.value);
-                  }}
-                  onBlur={function onBlur() {
-                    handleProductFieldBlur("product_name");
-                  }}
-                  required={true}
-                />
+        onSubmit={handleSaveProduct}
+      />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Select
-                    label="Category (optional)"
-                    value={productForm.category_id}
-                    onChange={function onChange(event) {
-                      handleProductFieldChange("category_id", event.target.value);
-                    }}
-                  >
-                    <option value="">Uncategorized</option>
-                    {categories.map(function renderCatOption(category) {
-                      return (
-                        <option key={category.category_id} value={category.category_id}>
-                          {category.category_name}
-                        </option>
-                      );
-                    })}
-                  </Select>
-                  <Input
-                    label="Barcode (optional)"
-                    mono={true}
-                    placeholder="Scan or enter barcode"
-                    value={productForm.barcode}
-                    onChange={function onChange(event) {
-                      handleProductFieldChange("barcode", event.target.value);
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Section 2: Pricing & Unit */}
-            <div>
-              <div className="border-b border-[#E9E9E9] pb-1.5 mb-3">
-                <span className="text-2xs font-semibold tracking-wider text-[#777777] uppercase">
-                  Pricing & Unit
-                </span>
-              </div>
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Select
-                    label="Base Unit *"
-                    value={productForm.base_unit}
-                    error={fieldErrors.base_unit}
-                    onChange={function onChange(event) {
-                      handleProductFieldChange("base_unit", event.target.value);
-                    }}
-                    required={true}
-                  >
-                    {unitOptions.map(function renderUnitOption(unitName) {
-                      return (
-                        <option key={unitName} value={unitName}>
-                          {unitName}
-                        </option>
-                      );
-                    })}
-                  </Select>
-                  <Input
-                    label="Cost Price (₱) *"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    value={productForm.cost_price}
-                    error={fieldErrors.cost_price}
-                    onChange={function onChange(event) {
-                      handleProductFieldChange("cost_price", event.target.value);
-                    }}
-                    onBlur={function onBlur() {
-                      handleProductFieldBlur("cost_price");
-                    }}
-                    required={true}
-                  />
-                  <Input
-                    label="Selling Price (₱) *"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    placeholder="0.00"
-                    value={productForm.selling_price}
-                    error={fieldErrors.selling_price}
-                    onChange={function onChange(event) {
-                      handleProductFieldChange("selling_price", event.target.value);
-                    }}
-                    onBlur={function onBlur() {
-                      handleProductFieldBlur("selling_price");
-                    }}
-                    required={true}
-                  />
-                </div>
-                {profitPreviewElement}
-              </div>
-            </div>
-
-            {/* Section 3: Inventory & Stock Tracking */}
-            <div>
-              <div className="border-b border-[#E9E9E9] pb-1.5 mb-3">
-                <span className="text-2xs font-semibold tracking-wider text-[#777777] uppercase">
-                  Inventory Tracking
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {initialStockField}
-                <Input
-                  label="Reorder Level (optional)"
-                  type="number"
-                  step="0.0001"
-                  min="0"
-                  placeholder="5"
-                  helper="Alerts when stock reaches this level"
-                  value={productForm.reorder_level}
-                  error={fieldErrors.reorder_level}
-                  onChange={function onChange(event) {
-                    handleProductFieldChange("reorder_level", event.target.value);
-                  }}
-                  onBlur={function onBlur() {
-                    handleProductFieldBlur("reorder_level");
-                  }}
-                />
-              </div>
-            </div>
-
-              </div>
-
-              {/* Right Column: Media & Preferences */}
-              <div className="lg:col-span-5 space-y-6">
-                {/* Section 4: Media & Preferences */}
-            <div>
-              <div className="border-b border-[#E9E9E9] pb-1.5 mb-3">
-                <span className="text-2xs font-semibold tracking-wider text-[#777777] uppercase">
-                  Media & Preferences
-                </span>
-              </div>
-              <div className="space-y-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[#171717]">
-                    Product Image <span className="text-[#777777] font-normal text-2xs">(optional)</span>
-                  </label>
-                  {imagePreviewSection}
-                </div>
-
-                <div className="pt-1">
-                  <label className="flex items-start gap-2.5 py-1 text-xs font-medium text-[#171717] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={productForm.allow_custom_amount}
-                      onChange={function onCheck(event) {
-                        updateProductField("allow_custom_amount", event.target.checked);
-                      }}
-                      className="mt-0.5 h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
-                    />
-                    <div>
-                      <span>Allow custom peso amount ("Tingi")</span>
-                      <p className="text-2xs font-normal text-[#777777] mt-0.5">
-                        Permits selling partial or arbitrary peso amounts at checkout
-                      </p>
-                    </div>
-                  </label>
-
-                  {activeProductToggle}
-                </div>
-              </div>
-            </div>
-
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-[#E9E9E9]">
-              <FormActions
-              onCancel={function cancel() {
-                setProductModalOpen(false);
-                setFieldErrors({});
-                setTouchedFields({});
-              }}
-              confirmLabel={confirmLabel}
-              disabled={savingProduct}
-            />
-          </div>
-        </fieldset>
-        </form>
-      </Modal>
-
-      {/* Add Category Modal */}
-      <Modal
+            {/* Add Category Modal */}
+      <InventoryCategoryModal
         open={categoryModalOpen}
+        errorMessage={modalError}
+        name={categoryNameInput}
+        onNameChange={setCategoryNameInput}
         onClose={function close() {
           setCategoryModalOpen(false);
         }}
-        title="Add Category"
-        size="sm"
-      >
-        <form onSubmit={handleCreateCategory} className="space-y-5">
-          <ErrorBanner message={modalError} />
-          <Input
-            label="Category Name"
-            value={categoryNameInput}
-            onChange={function onChange(event) {
-              setCategoryNameInput(event.target.value);
-            }}
-            placeholder="e.g. Beverages"
-            required={true}
-          />
-          <FormActions
-            onCancel={function cancel() {
-              setCategoryModalOpen(false);
-            }}
-            confirmLabel="Save"
-            className="pt-1"
-          />
-        </form>
-      </Modal>
+        onSubmit={handleCreateCategory}
+      />
 
       {/* Selling Options Modal */}
-      <Modal
-        open={optionsModalProduct !== null}
+      <InventoryOptionsModal
+        product={optionsModalProduct}
+        errorMessage={modalError}
+        options={productOptions}
+        onToggleOption={handleToggleOptionActive}
+        optionName={optionName}
+        onOptionNameChange={setOptionName}
+        optionBarcode={optionBarcode}
+        onOptionBarcodeChange={setOptionBarcode}
+        optionQty={optionQty}
+        onOptionQtyChange={setOptionQty}
+        optionPrice={optionPrice}
+        onOptionPriceChange={setOptionPrice}
         onClose={function close() {
           setOptionsModalProduct(null);
         }}
-        title={optionsTitle}
-      >
-        <div className="space-y-5">
-          <ErrorBanner message={modalError} />
-          {optionsListContent}
+        onSubmit={handleAddOption}
+      />
 
-          <form onSubmit={handleAddOption} className="space-y-4 border-t border-[#E9E9E9] pt-4">
-            <div className="text-xs font-semibold text-[#171717]">Add Selling Option</div>
-            <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
-              <Input
-                label="Option Name"
-                value={optionName}
-                onChange={function onChange(event) {
-                  setOptionName(event.target.value);
-                }}
-                placeholder="e.g. 1 Pack (5 pcs)"
-                required={true}
-              />
-              <Input
-                label="Option Barcode"
-                mono={true}
-                value={optionBarcode}
-                onChange={function onChange(event) {
-                  setOptionBarcode(event.target.value);
-                }}
-                placeholder="Optional"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <Input
-                label="Base Quantity"
-                type="number"
-                step="0.0001"
-                min="0.0001"
-                value={optionQty}
-                onChange={function onChange(event) {
-                  setOptionQty(event.target.value);
-                }}
-                placeholder="e.g. 5 or 0.25"
-                required={true}
-              />
-              <Input
-                label="Option Price (₱)"
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={optionPrice}
-                onChange={function onChange(event) {
-                  setOptionPrice(event.target.value);
-                }}
-                placeholder="e.g. 70.00"
-                required={true}
-              />
-            </div>
-            <Button type="submit" variant="primary" className="w-full">
-              Add Option
-            </Button>
-          </form>
-        </div>
-      </Modal>
-
-      {/* Stock In Modal */}
+{/* Stock In Modal */}
       <InventoryStockInModal
         product={stockInProduct}
         saving={savingStock}
@@ -2521,37 +1529,19 @@ export function InventoryPage(props) {
         onSubmit={handleAdjustStock}
       />
 
-      {/* Delete Confirmation Modal */}
-      <Modal
-        open={deleteConfirmProduct !== null}
+            {/* Delete Confirmation Modal */}
+      <InventoryDeleteModal
+        product={deleteConfirmProduct}
         onClose={function closeDeleteConfirm() {
           setDeleteConfirmProduct(null);
         }}
-        title="Remove Product"
-        size="sm"
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-[#777777]">
-            Are you sure you want to remove{" "}
-            <span className="font-semibold text-[#171717]">{deleteProductName}</span>? This
-            product will be archived and will no longer appear on the POS screen.
-          </p>
-          <FormActions
-            onCancel={function cancel() {
-              setDeleteConfirmProduct(null);
-            }}
-            confirmType="button"
-            confirmVariant="danger"
-            confirmLabel="Remove Product"
-            onConfirm={function confirm() {
-              handleDeleteProduct(deleteConfirmProduct);
-              setDeleteConfirmProduct(null);
-            }}
-          />
-        </div>
-      </Modal>
+        onConfirm={function confirm(product) {
+          handleDeleteProduct(product);
+          setDeleteConfirmProduct(null);
+        }}
+      />
 
-      {/* Floating More Actions Dropdown */}
+{/* Floating More Actions Dropdown */}
       {actionMenu !== null && (
         <div
           className="fixed inset-0 z-50 select-none"
@@ -2627,185 +1617,16 @@ export function InventoryPage(props) {
           </div>
         </div>
       )}
-      {/* Import Products Modal */}
-      <Modal
+      <InventoryImportModal
         open={importModalOpen}
-        dismissDisabled={importSubmitting}
         onClose={function closeImport() {
-          if (!importSubmitting) {
-            setImportModalOpen(false);
-          }
+          setImportModalOpen(false);
         }}
-        title="Import Products"
-        size="md"
-      >
-        {importResult && (
-          <div className="space-y-4">
-            <div className="flex flex-col items-center text-center rounded-2xl border border-emerald-200 bg-emerald-50/40 px-5 py-6">
-              <div className="relative flex h-14 w-14 items-center justify-center">
-                <span className="payment-ring-pulse absolute inset-0 rounded-full bg-emerald-400/30" />
-                <div className="payment-pop-in flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-7 w-7"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 13l4 4L19 7" className="payment-check-draw" />
-                  </svg>
-                </div>
-              </div>
-              <h3 className="payment-fade-up mt-3.5 text-sm font-semibold text-[#171717]">
-                Import completed
-              </h3>
-              <p className="payment-fade-up mt-1 text-xs text-[#555555]">
-                Successfully imported{" "}
-                <strong className="font-semibold text-[#171717]">
-                  {importResult.imported_count}
-                </strong>{" "}
-                {importResultUnit}
-                {importResultBreakdown}.
-              </p>
-              <div className="payment-fade-up mt-4 w-full space-y-1.5 text-left">
-                <div className="flex items-center justify-between text-2xs font-medium text-[#555555]">
-                  <span>100%</span>
-                  <span>
-                    Products processed: {importResult.imported_count} /{" "}
-                    {importResult.imported_count}
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-emerald-100 overflow-hidden">
-                  <div className="h-full w-full rounded-full bg-emerald-600" />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-1">
-              <Button
-                type="button"
-                variant="primary"
-                onClick={function finishImport() {
-                  setImportModalOpen(false);
-                  setImportFile(null);
-                  setImportUpdateExisting(false);
-                  setImportProgress(null);
-                  setImportResult(null);
-                }}
-              >
-                Done
-              </Button>
-            </div>
-          </div>
-        )}
-        {!importResult && (
-          <form onSubmit={handleImportSubmit} className="space-y-4">
-            {importError && (
-              <div className="whitespace-pre-line">
-                <ErrorBanner message={importError} />
-              </div>
-            )}
-
-            {/* 1. PRIMARY HERO: File Upload Dropzone / File Card */}
-            <div>{importFileContent}</div>
-
-            {/* Live Progress Indicator */}
-            {importSubmitting && importProgress && (
-              <div
-                aria-live="polite"
-                className="rounded-xl border border-[#E9E9E9] bg-[#F5F5F4]/80 p-3.5 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 font-medium text-[#171717]">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#171717] shrink-0" />
-                    <span>{getImportStageLabel(importProgress.stage)}</span>
-                  </div>
-                  <span className="font-semibold text-[#171717] tabular-nums">
-                    {importProgress.percent}%
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-[#E9E9E9] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#171717] transition-[width] duration-200 ease-out"
-                    style={{ width: String(importProgress.percent) + "%" }}
-                  />
-                </div>
-                {importProgress.total > 0 && (
-                  <p className="text-2xs text-[#777777] tabular-nums">
-                    Products processed: {importProgress.processed} / {importProgress.total}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* 2. SECONDARY HELPER: Starter Template & Requirements */}
-            <div className="rounded-xl border border-[#E9E9E9] bg-[#F5F5F4] p-3 text-xs space-y-1.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-2xs font-medium text-[#777777]">
-                  Need a starter spreadsheet?
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={importSubmitting}
-                    onClick={handleDownloadTemplateXlsx}
-                    className="h-6 text-2xs px-2 rounded-lg"
-                    title="Download Excel template with dropdowns"
-                  >
-                    <Download className="h-3 w-3 mr-1" />
-                    <span>Excel (.xlsx)</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={importSubmitting}
-                    onClick={handleDownloadTemplateCsv}
-                    className="h-6 text-2xs px-2 rounded-lg"
-                    title="Download plain CSV template"
-                  >
-                    <span>CSV</span>
-                  </Button>
-                </div>
-              </div>
-              <p className="text-3xs text-[#777777]">
-                Required columns: <strong className="text-[#171717] font-medium">Product Name</strong>, <strong className="text-[#171717] font-medium">Base Unit</strong>, and <strong className="text-[#171717] font-medium">Selling Price</strong>.
-              </p>
-            </div>
-
-            {/* 3. SETTINGS: Overwrite Option */}
-            <div className="pt-2 border-t border-[#E9E9E9]">
-              <label className="flex items-center gap-2.5 text-xs text-[#171717] cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={importUpdateExisting}
-                  disabled={importSubmitting}
-                  onChange={function (e) {
-                    setImportUpdateExisting(e.target.checked);
-                  }}
-                  className="h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
-                />
-                <span className="font-medium">Update existing products with matching barcodes</span>
-              </label>
-            </div>
-
-            {/* 4. ACTIONS */}
-            <FormActions
-              onCancel={function () {
-                setImportModalOpen(false);
-              }}
-              confirmLabel={importConfirmLabel}
-              submitting={importSubmitting}
-              className="pt-1"
-            />
-          </form>
-        )}
-      </Modal>
+        onImported={async function handleImported(message) {
+          setSuccessBanner(message);
+          await loadAll();
+        }}
+      />
 
     </PageLayout>
   );

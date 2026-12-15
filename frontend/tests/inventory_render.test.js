@@ -2,12 +2,8 @@ import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { Globe, MoreVertical } from "lucide-react";
-import {
-  getImportFileTypeLabel,
-  getImportStageLabel,
-  InventoryPage,
-  validateProductImageFile
-} from "../src/pages/InventoryPage.jsx";
+import { InventoryPage, validateProductImageFile } from "../src/pages/InventoryPage.jsx";
+import { getImportFileTypeLabel, getImportStageLabel } from "../src/products.js";
 import { Badge } from "../src/components/Badge.jsx";
 import { Button } from "../src/components/Button.jsx";
 import { ProductThumb } from "../src/components/ProductThumb.jsx";

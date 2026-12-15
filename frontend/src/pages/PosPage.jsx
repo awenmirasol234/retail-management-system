@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Bell,
@@ -37,9 +37,11 @@ import { QuantitySelector } from "../components/QuantitySelector.jsx";
 import { ReceiptView } from "../components/ReceiptView.jsx";
 import { SearchInput } from "../components/SearchInput.jsx";
 import { PosCheckoutModal } from "../components/PosCheckoutModal.jsx";
+import { PosOptionPickerModal } from "../components/PosOptionPickerModal.jsx";
 import { FlyToCartOverlay } from "../components/FlyToCartOverlay.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
 import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
+import { usePosAnimation } from "../use-pos-animation.js";
 
 const PRODUCT_PAGE_SIZE = 200;
 
@@ -157,259 +159,31 @@ export function PosPage(props) {
   }
   const [cartCollapsed, setCartCollapsed] = useState(defaultCollapsed);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const {
+    activeFlyers,
+    cartBadgeBumping,
+    pendingSourceRect,
+    setPendingSourceRect,
+    addingStates,
+    setProductAddingState,
+    triggerFlyAnimation,
+    triggerCartBadgeBump,
+    handleFlyerComplete,
+    playCheckoutSound
+  } = usePosAnimation({
+    cartCollapsed: cartCollapsed,
+    initialAddingStates: props.initialAddingStates
+  });
+
   const [amountPaidInput, setAmountPaidInput] = useState("");
   const [customerIdInput, setCustomerIdInput] = useState("");
   const [submittingSale, setSubmittingSale] = useState(false);
   const submittingSaleRef = useRef(false);
   const [paymentStage, setPaymentStage] = useState("idle");
   const [pendingReceipt, setPendingReceipt] = useState(null);
-  const soundEnabledRef = useRef(true);
-  const checkoutAudioRef = useRef(null);
-
   const [completedReceipt, setCompletedReceipt] = useState(null);
 
-  const [animationQueue, setAnimationQueue] = useState([]);
-  const [activeFlyers, setActiveFlyers] = useState([]);
-  const [cartBadgeBumping, setCartBadgeBumping] = useState(false);
-  const [pendingSourceRect, setPendingSourceRect] = useState(null);
-  const cartBadgeTimerRef = useRef(null);
   const catalogRequestVersion = useRef(0);
-
-  let initialAdding = {};
-  if (props && props.initialAddingStates) {
-    initialAdding = props.initialAddingStates;
-  }
-  const [addingStates, setAddingStates] = useState(initialAdding);
-  const addingTimersRef = useRef({});
-
-  useEffect(function cleanupAddingTimers() {
-    return function cleanup() {
-      const timers = addingTimersRef.current;
-      for (const id in timers) {
-        if (timers[id]) {
-          clearTimeout(timers[id]);
-        }
-      }
-      if (cartBadgeTimerRef.current) {
-        clearTimeout(cartBadgeTimerRef.current);
-        cartBadgeTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(function loadSoundPreference() {
-    if (typeof Audio === "function" && !checkoutAudioRef.current) {
-      try {
-        const preloaded = new Audio("/sounds/checkout.mp3");
-        preloaded.preload = "auto";
-        if (typeof preloaded.load === "function") {
-          preloaded.load();
-        }
-        checkoutAudioRef.current = preloaded;
-      } catch (error) {
-        // Ignore audio preload errors
-      }
-    }
-    try {
-      if (typeof window !== "undefined" && window.localStorage) {
-        const savedSound = window.localStorage.getItem("storeflow_sound_enabled");
-        if (savedSound === "0") {
-          soundEnabledRef.current = false;
-        } else if (savedSound === "1") {
-          soundEnabledRef.current = true;
-        }
-      }
-    } catch (error) {
-      // Ignore storage access errors
-    }
-  }, []);
-
-  function playCheckoutSound() {
-    if (!soundEnabledRef.current || typeof Audio !== "function") {
-      return;
-    }
-    try {
-      let audio = checkoutAudioRef.current;
-      if (!audio) {
-        audio = new Audio("/sounds/checkout.mp3");
-        checkoutAudioRef.current = audio;
-      }
-      audio.currentTime = 0;
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(function ignoreAudioError() {});
-      }
-    } catch (error) {
-      // Ignore audio playback errors
-    }
-  }
-
-  function setProductAddingState(productId, state) {
-    if (addingTimersRef.current[productId]) {
-      clearTimeout(addingTimersRef.current[productId]);
-      delete addingTimersRef.current[productId];
-    }
-
-    setAddingStates(function updateAddingStates(previous) {
-      const next = Object.assign({}, previous);
-      if (state === "idle") {
-        delete next[productId];
-      } else {
-        next[productId] = state;
-      }
-      return next;
-    });
-
-    if (state === "success" || state === "error") {
-      addingTimersRef.current[productId] = setTimeout(function resetState() {
-        setAddingStates(function (previous) {
-          const next = Object.assign({}, previous);
-          delete next[productId];
-          return next;
-        });
-        delete addingTimersRef.current[productId];
-      }, 900);
-    }
-  }
-
-  function triggerFlyAnimation(product, sourceElementOrRect) {
-    if (!product || typeof window === "undefined") {
-      return;
-    }
-    let fromRect = null;
-    if (sourceElementOrRect) {
-      if (typeof sourceElementOrRect.getBoundingClientRect === "function") {
-        fromRect = sourceElementOrRect.getBoundingClientRect();
-      } else if (sourceElementOrRect.left !== undefined) {
-        fromRect = sourceElementOrRect;
-      }
-    }
-    if (!fromRect) {
-      fromRect = {
-        left: window.innerWidth / 2 - 22,
-        top: window.innerHeight / 2 - 22,
-        width: 44,
-        height: 44
-      };
-    }
-
-    const newItem = {
-      id: "flyer-" + String(Date.now()) + "-" + String(Math.random()),
-      product: product,
-      fromRect: {
-        left: fromRect.left,
-        top: fromRect.top,
-        width: fromRect.width,
-        height: fromRect.height
-      }
-    };
-
-    setAnimationQueue(function enqueue(previous) {
-      const next = [];
-      for (let i = 0; i < previous.length; i++) {
-        next.push(previous[i]);
-      }
-      next.push(newItem);
-      return next;
-    });
-  }
-
-  useEffect(
-    function processQueue() {
-      if (animationQueue.length === 0) {
-        return;
-      }
-
-      let toRect = null;
-      if (typeof document !== "undefined") {
-        const mobileTarget = document.querySelector('[data-cart-target="mobile-bar"]');
-        if (mobileTarget && window.innerWidth < 768) {
-          const rect = mobileTarget.getBoundingClientRect();
-          if (rect.width > 0 && rect.height > 0) {
-            toRect = rect;
-          }
-        }
-        if (!toRect && cartCollapsed) {
-          const collapsedTarget = document.querySelector('[data-cart-target="desktop-collapsed"]');
-          if (collapsedTarget) {
-            const rect = collapsedTarget.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0) {
-              toRect = rect;
-            }
-          }
-        }
-        if (!toRect) {
-          const expandedTarget = document.querySelector('[data-cart-target="desktop-expanded"]');
-          if (expandedTarget) {
-            const rect = expandedTarget.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0) {
-              toRect = rect;
-            }
-          }
-        }
-      }
-
-      if (!toRect && typeof window !== "undefined") {
-        toRect = {
-          left: window.innerWidth - 80,
-          top: 60,
-          width: 44,
-          height: 44
-        };
-      }
-
-      let duration = 650;
-      if (animationQueue.length > 3) {
-        duration = 360;
-      } else if (animationQueue.length > 1) {
-        duration = 480;
-      }
-
-      const nextFlyers = [];
-      for (let index = 0; index < animationQueue.length; index++) {
-        const nextItem = animationQueue[index];
-        nextFlyers.push({
-          id: nextItem.id,
-          product: nextItem.product,
-          fromRect: nextItem.fromRect,
-          toRect: toRect,
-          duration: duration
-        });
-      }
-
-      setAnimationQueue([]);
-      setActiveFlyers(function addActiveFlyers(previous) {
-        return previous.concat(nextFlyers);
-      });
-    },
-    [animationQueue, cartCollapsed]
-  );
-
-  const handleFlyerComplete = useCallback(function handleFlyerComplete(flyerId) {
-    setActiveFlyers(function removeActiveFlyer(previous) {
-      const remaining = [];
-      for (let index = 0; index < previous.length; index++) {
-        if (previous[index].id !== flyerId) {
-          remaining.push(previous[index]);
-        }
-      }
-      return remaining;
-    });
-    triggerCartBadgeBump();
-  }, []);
-
-  function triggerCartBadgeBump() {
-    if (cartBadgeTimerRef.current) {
-      clearTimeout(cartBadgeTimerRef.current);
-    }
-    setCartBadgeBumping(true);
-    if (typeof window !== "undefined") {
-      cartBadgeTimerRef.current = window.setTimeout(function resetBump() {
-        setCartBadgeBumping(false);
-        cartBadgeTimerRef.current = null;
-      }, 200);
-    }
-  }
 
   async function loadCatalog() {
     catalogRequestVersion.current = catalogRequestVersion.current + 1;
@@ -1353,269 +1127,6 @@ export function PosPage(props) {
     });
   }
 
-  let pickerTitle = "";
-  let pickerBody = null;
-  if (pickerState) {
-    pickerTitle = pickerState.product.product_name;
-    const isPickerProductOut = getStockLevel(pickerState.product) === STOCK_LEVELS.OUT;
-
-    let pickerStockBadge = null;
-    if (isPickerProductOut) {
-      pickerStockBadge = (
-        <div className="flex items-center gap-2">
-          <Badge tone="red">Out of Stock</Badge>
-        </div>
-      );
-    }
-
-    let pickerErrorBanner = null;
-    if (errorBanner) {
-      pickerErrorBanner = (
-        <ErrorBanner
-          message={errorBanner}
-          onDismiss={function dismissPickerError() {
-            setErrorBanner("");
-          }}
-          className="mb-4"
-        />
-      );
-    }
-
-    let tingiForm = null;
-    if (capabilities.custom_amount_sales && pickerState.product.allow_custom_amount) {
-      let customAmountButtonLabel = "Add Custom Amount";
-      if (isPickerProductOut) {
-        customAmountButtonLabel = "Out of Stock";
-      }
-      tingiForm = (
-        <form
-          onSubmit={function submitTingi(event) {
-            event.preventDefault();
-            const parsed = Number(customPesoInput);
-            if (!Number.isFinite(parsed) || parsed <= 0) {
-              return;
-            }
-            let sourceRect = pendingSourceRect;
-            if (event && event.target && typeof event.target.getBoundingClientRect === "function") {
-              sourceRect = event.target.getBoundingClientRect();
-            }
-            const added = addItemToCart(pickerState.product, null, parsed, sourceRect);
-            if (added) {
-              setPickerState(null);
-            }
-          }}
-          className="border-t border-[#E9E9E9] pt-4 space-y-4"
-        >
-          <Input
-            label="Custom Peso Amount (Tingi)"
-            type="number"
-            step="0.01"
-            min="0.01"
-            disabled={isPickerProductOut}
-            value={customPesoInput}
-            onChange={function onChange(event) {
-              setCustomPesoInput(event.target.value);
-              if (errorBanner) {
-                setErrorBanner("");
-              }
-            }}
-            placeholder="e.g. 10.00"
-          />
-          <Button type="submit" variant="primary" className="w-full" disabled={isPickerProductOut}>
-            {customAmountButtonLabel}
-          </Button>
-        </form>
-      );
-    }
-
-    const isBaseAvailable = !isPickerProductOut && isPickerOptionAvailable(pickerState.product, null, cartItems);
-    let selectedOptionObj = null;
-    let isSelectedOptionAvailable = false;
-    if (selectedOptionId === "base") {
-      isSelectedOptionAvailable = isBaseAvailable;
-    } else if (selectedOptionId) {
-      for (let i = 0; i < pickerState.options.length; i++) {
-        if (pickerState.options[i].option_id === selectedOptionId) {
-          selectedOptionObj = pickerState.options[i];
-          break;
-        }
-      }
-      if (selectedOptionObj) {
-        isSelectedOptionAvailable =
-          !isPickerProductOut && isPickerOptionAvailable(pickerState.product, selectedOptionObj, cartItems);
-      }
-    }
-
-    function handleConfirmOption() {
-      if (isPickerProductOut || !isSelectedOptionAvailable) {
-        return;
-      }
-      const added = addItemToCart(pickerState.product, selectedOptionObj, null, pendingSourceRect);
-      if (added) {
-        setPickerState(null);
-      }
-    }
-
-    const isBaseSelected = selectedOptionId === "base";
-    let optionConfirmLabel = "Add to Cart";
-    if (isPickerProductOut) {
-      optionConfirmLabel = "Out of Stock";
-    }
-    let baseCardClass =
-      "flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition-colors ";
-    let baseRadioClass = "h-4 w-4 accent-[#171717] cursor-pointer";
-    if (!isBaseAvailable) {
-      baseCardClass = baseCardClass + "border-[#E9E9E9] opacity-60 cursor-not-allowed";
-      baseRadioClass = "h-4 w-4 accent-[#171717] cursor-not-allowed";
-    } else if (isBaseSelected) {
-      baseCardClass = baseCardClass + "border-[#171717] bg-[#EEEEED]/40 shadow-2xs cursor-pointer";
-    } else {
-      baseCardClass = baseCardClass + "border-[#E9E9E9] hover:border-[#171717] hover:bg-[#EEEEED] cursor-pointer";
-    }
-
-    let baseStockWarning = null;
-    if (!isPickerProductOut && !isBaseAvailable) {
-      baseStockWarning = <span className="text-xs font-medium text-rose-600">Insufficient stock</span>;
-    }
-
-    pickerBody = (
-      <div className="space-y-5">
-        {pickerErrorBanner}
-        {pickerStockBadge}
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 auto-rows-fr gap-2.5">
-            <label
-              className={baseCardClass}
-              onDoubleClick={function directPickBase(event) {
-                if (!isBaseAvailable) {
-                  return;
-                }
-                let sourceRect = pendingSourceRect;
-                if (event && event.currentTarget && typeof event.currentTarget.getBoundingClientRect === "function") {
-                  sourceRect = event.currentTarget.getBoundingClientRect();
-                }
-                const added = addItemToCart(pickerState.product, null, null, sourceRect);
-                if (added) {
-                  setPickerState(null);
-                }
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <input
-                  type="radio"
-                  name="pos-selling-option"
-                  value="base"
-                  disabled={!isBaseAvailable}
-                  checked={isBaseSelected}
-                  onChange={function onSelectBase() {
-                    setSelectedOptionId("base");
-                    if (errorBanner) {
-                      setErrorBanner("");
-                    }
-                  }}
-                  className={baseRadioClass}
-                />
-                <span className="text-sm font-medium text-[#171717]">
-                  {"1 " + pickerState.product.base_unit + " (Default)"}
-                </span>
-              </div>
-              <div className="flex flex-col items-end shrink-0 text-right">
-                {baseStockWarning}
-                <span className="font-mono text-sm font-bold text-[#171717]">
-                  {formatPeso(pickerState.product.selling_price)}
-                </span>
-              </div>
-            </label>
-
-            {pickerState.options.map(function renderOption(option) {
-              const isOptionAvailable =
-                !isPickerProductOut && isPickerOptionAvailable(pickerState.product, option, cartItems);
-              const isOptionSelected = selectedOptionId === option.option_id;
-              let optionCardClass =
-                "flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition-colors ";
-              let optionRadioClass = "h-4 w-4 accent-[#171717] cursor-pointer";
-              if (!isOptionAvailable) {
-                optionCardClass = optionCardClass + "border-[#E9E9E9] opacity-60 cursor-not-allowed";
-                optionRadioClass = "h-4 w-4 accent-[#171717] cursor-not-allowed";
-              } else if (isOptionSelected) {
-                optionCardClass = optionCardClass + "border-[#171717] bg-[#EEEEED]/40 shadow-2xs cursor-pointer";
-              } else {
-                optionCardClass = optionCardClass + "border-[#E9E9E9] hover:border-[#171717] hover:bg-[#EEEEED] cursor-pointer";
-              }
-
-              let optionStockWarning = null;
-              if (!isPickerProductOut && !isOptionAvailable) {
-                optionStockWarning = (
-                  <span className="text-xs font-medium text-rose-600">Insufficient stock</span>
-                );
-              }
-
-              return (
-                <label
-                  key={option.option_id}
-                  className={optionCardClass}
-                  onDoubleClick={function directPickOption(event) {
-                    if (!isOptionAvailable) {
-                      return;
-                    }
-                    let sourceRect = pendingSourceRect;
-                    if (event && event.currentTarget && typeof event.currentTarget.getBoundingClientRect === "function") {
-                      sourceRect = event.currentTarget.getBoundingClientRect();
-                    }
-                    const added = addItemToCart(pickerState.product, option, null, sourceRect);
-                    if (added) {
-                      setPickerState(null);
-                    }
-                  }}
-                >
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="pos-selling-option"
-                      value={option.option_id}
-                      disabled={!isOptionAvailable}
-                      checked={isOptionSelected}
-                      onChange={function onSelectOption() {
-                        setSelectedOptionId(option.option_id);
-                        if (errorBanner) {
-                          setErrorBanner("");
-                        }
-                      }}
-                      className={optionRadioClass}
-                    />
-                    <div>
-                      <div className="text-sm font-medium text-[#171717]">{option.option_name}</div>
-                      <div className="mt-0.5 font-mono text-xs text-[#777777]">
-                        {formatQuantityWithUnit(option.quantity, pickerState.product.base_unit)}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end shrink-0 text-right">
-                    {optionStockWarning}
-                    <span className="font-mono text-sm font-bold text-[#171717]">
-                      {formatPeso(option.price)}
-                    </span>
-                  </div>
-                </label>
-              );
-            })}
-          </div>
-
-          <Button
-            type="button"
-            variant="primary"
-            className="w-full"
-            disabled={isPickerProductOut || !isSelectedOptionAvailable}
-            onClick={handleConfirmOption}
-          >
-            {optionConfirmLabel}
-          </Button>
-        </div>
-        {tingiForm}
-      </div>
-    );
-  }
-
   let lowStockBody = <EmptyState message="All products are stocked." padding="sm" />;
   if (lowStockProducts.length > 0) {
     lowStockBody = (
@@ -2008,17 +1519,24 @@ export function PosPage(props) {
       {mobileCartModal}
 
       {/* Selling Option / Tingi Picker Modal */}
-      <Modal
-        open={pickerState !== null}
+      <PosOptionPickerModal
+        pickerState={pickerState}
+        errorBanner={errorBanner}
+        capabilities={capabilities}
+        customPesoInput={customPesoInput}
+        cartItems={cartItems}
+        selectedOptionId={selectedOptionId}
+        pendingSourceRect={pendingSourceRect}
+        onErrorBannerChange={setErrorBanner}
+        onPickerStateChange={setPickerState}
+        onCustomPesoInputChange={setCustomPesoInput}
+        onSelectedOptionIdChange={setSelectedOptionId}
+        onAddItemToCart={addItemToCart}
+        onIsPickerOptionAvailable={isPickerOptionAvailable}
         onClose={function closePicker() {
           setPickerState(null);
-          setErrorBanner("");
         }}
-        title={pickerTitle}
-        size="sm"
-      >
-        {pickerBody}
-      </Modal>
+      />
 
       {/* Order Discount Modal */}
       <Modal

@@ -14,18 +14,17 @@ import {
 } from "lucide-react";
 import { api } from "../api.js";
 import {
-  getPrinterCapabilities,
   getPrinterPreferences,
   savePrinterPreferences,
   thermalPrinter
 } from "../printer.js";
 import { Button } from "../components/Button.jsx";
-import { FormActions } from "../components/FormActions.jsx";
 import { Input } from "../components/Input.jsx";
-import { Modal } from "../components/Modal.jsx";
 import { Select } from "../components/Select.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
+import { ChangePinModal } from "../components/ChangePinModal.jsx";
+import { PrinterSettingsSection } from "../components/PrinterSettingsSection.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
 import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
@@ -403,40 +402,7 @@ export function SettingsPage(props) {
     }
   }
 
-  let pinErrorBanner = null;
-  if (pinError) {
-    pinErrorBanner = (
-      <ErrorBanner
-        message={pinError}
-        onDismiss={function () {
-          setPinError("");
-        }}
-      />
-    );
-  }
 
-  let updatePinLabel = "Update PIN";
-  if (changingPin) {
-    updatePinLabel = "Updating...";
-  }
-
-  const printerCaps = getPrinterCapabilities();
-  let serialOptionLabel = "Web Serial (Unsupported)";
-  if (printerCaps.serialSupported) {
-    serialOptionLabel = "Web Serial";
-  }
-  let usbOptionLabel = "WebUSB (Unsupported)";
-  if (printerCaps.usbSupported) {
-    usbOptionLabel = "WebUSB";
-  }
-  let printerConnectionLabel = "Not connected";
-  if (printerStatus.connected) {
-    printerConnectionLabel = "Connected: " + (printerStatus.label || "Thermal Printer");
-  }
-  let connectPrinterButtonLabel = "Connect Printer";
-  if (printerStatus.connected) {
-    connectPrinterButtonLabel = "Disconnect";
-  }
 
   let syncNowLabel = "Sync Now";
   if (syncingCloud) {
@@ -961,146 +927,34 @@ export function SettingsPage(props) {
                   </div>
                 </div>
 
-                {/* Hardware ESC/POS Printer */}
-                <div className="border-t border-[#E9E9E9] pt-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#171717]">
-                      Hardware ESC/POS Printer
-                    </span>
-                    <span className="text-2xs font-medium text-[#777777]">
-                      {printerConnectionLabel}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Select
-                      label="Connection"
-                      size="sm"
-                      value={printerPrefs.transport}
-                      onChange={function (e) {
-                        handlePrinterPrefChange("transport", e.target.value);
-                      }}
-                      disabled={printerStatus.connected || printerBusy}
-                      options={[
-                        {
-                          value: "serial",
-                          label: serialOptionLabel
-                        },
-                        {
-                          value: "usb",
-                          label: usbOptionLabel
-                        }
-                      ]}
-                    />
-
-                    <Select
-                      label="Paper Width"
-                      size="sm"
-                      value={printerPrefs.paperWidth}
-                      onChange={function (e) {
-                        handlePrinterPrefChange("paperWidth", e.target.value);
-                      }}
-                      disabled={printerBusy}
-                      options={[
-                        { value: "58mm", label: "58mm (32 cols)" },
-                        { value: "80mm", label: "80mm (48 cols)" }
-                      ]}
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleTogglePrinterConnection}
-                      disabled={printerBusy}
-                    >
-                      <Printer className="h-4 w-4" />
-                      <span>{connectPrinterButtonLabel}</span>
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleTestThermalPrint}
-                      disabled={!printerStatus.connected || printerBusy}
-                    >
-                      <span>Test Print</span>
-                    </Button>
-                  </div>
-                </div>
+                <PrinterSettingsSection
+                  printerPrefs={printerPrefs}
+                  printerStatus={printerStatus}
+                  printerBusy={printerBusy}
+                  onPrinterPrefChange={handlePrinterPrefChange}
+                  onTogglePrinterConnection={handleTogglePrinterConnection}
+                  onTestThermalPrint={handleTestThermalPrint}
+                />
               </div>
             </div>
           </div>
         </div>
       </form>}
 
-      <Modal
+      <ChangePinModal
         open={isChangePinOpen}
+        pinError={pinError}
+        onPinErrorChange={setPinError}
+        currentPin={currentPin}
+        onCurrentPinChange={setCurrentPin}
+        newPin={newPin}
+        onNewPinChange={setNewPin}
+        confirmPin={confirmPin}
+        onConfirmPinChange={setConfirmPin}
+        changingPin={changingPin}
         onClose={closeChangePinModal}
-        title="Change PIN"
-        size="sm"
-      >
-        <form onSubmit={handleChangePinSubmit} className="space-y-4">
-          {pinErrorBanner}
-
-          <Input
-            label="Current PIN"
-            type="password"
-            inputMode="numeric"
-            maxLength={8}
-            autoComplete="current-password"
-            placeholder="Enter current PIN"
-            value={currentPin}
-            onChange={function (e) {
-              setPinError("");
-              setCurrentPin(e.target.value.replace(/\D/g, ""));
-            }}
-            disabled={changingPin}
-            required
-          />
-
-          <Input
-            label="New PIN (4-8 digits)"
-            type="password"
-            inputMode="numeric"
-            maxLength={8}
-            autoComplete="new-password"
-            placeholder="Enter new PIN"
-            value={newPin}
-            onChange={function (e) {
-              setPinError("");
-              setNewPin(e.target.value.replace(/\D/g, ""));
-            }}
-            disabled={changingPin}
-            required
-          />
-
-          <Input
-            label="Confirm New PIN"
-            type="password"
-            inputMode="numeric"
-            maxLength={8}
-            autoComplete="new-password"
-            placeholder="Re-enter new PIN"
-            value={confirmPin}
-            onChange={function (e) {
-              setPinError("");
-              setConfirmPin(e.target.value.replace(/\D/g, ""));
-            }}
-            disabled={changingPin}
-            required
-          />
-
-          <FormActions
-            onCancel={closeChangePinModal}
-            confirmLabel={updatePinLabel}
-            submitting={changingPin}
-          />
-        </form>
-      </Modal>
+        onSubmit={handleChangePinSubmit}
+      />
     </PageLayout>
   );
 }
