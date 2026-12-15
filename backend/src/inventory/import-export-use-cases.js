@@ -2,8 +2,8 @@ import { fromQuantityInt, toQuantityInt } from "../shared/decimal.js";
 import { ValidationError } from "../shared/errors.js";
 import { normalizeBoolean } from "../shared/validation.js";
 import { runInUnitOfWork } from "../shared/ports.js";
-import { generateCsv, parseCsv } from "../shared/csv.js";
-import { generateProductXlsxTemplate, generateProductsXlsx, parseXlsx } from "../shared/xlsx.js";
+import { parseCsv } from "../shared/csv.js";
+import { parseXlsx } from "../shared/xlsx.js";
 import {
   INVENTORY_TRANSACTION_TYPES,
   createCategoryEntity,
@@ -11,7 +11,6 @@ import {
   createProductEntity
 } from "./domain.js";
 import {
-  PRODUCT_CSV_COLUMNS,
   validateProductCsvHeaders,
   validateProductCsvRows
 } from "./csv-import-domain.js";
@@ -54,6 +53,52 @@ function emitImportProgress(onProgress, stage, percent, processed, total) {
     processed: processed,
     total: total
   });
+}
+
+function isRemoteImageUrl(imageUrl) {
+  return (
+    imageUrl &&
+    (imageUrl.startsWith("http://") || imageUrl.startsWith("https://"))
+  );
+}
+
+async function saveImportedProductImages(dependencies, result, onProgress) {
+  if (!dependencies.saveProductImage || !Array.isArray(result.products)) {
+    return;
+  }
+
+  const imageProducts = result.products.filter(function hasRemoteImage(product) {
+    return isRemoteImageUrl(product.image_url);
+  });
+
+  for (let index = 0; index < imageProducts.length; index = index + 1) {
+    const product = imageProducts[index];
+    try {
+      const updated = await dependencies.saveProductImage({
+        product_id: product.product_id,
+        url: product.image_url
+      });
+      product.image_url = updated.image_url;
+    } catch {
+      if (!Array.isArray(result.image_warnings)) {
+        result.image_warnings = [];
+      }
+      result.image_warnings.push({
+        product_id: product.product_id,
+        message: "Product image could not be downloaded"
+      });
+    }
+
+    if (imageProducts.length > 0) {
+      emitImportProgress(
+        onProgress,
+        "importing",
+        95 + Math.round(((index + 1) / imageProducts.length) * 4),
+        result.imported_count,
+        result.imported_count
+      );
+    }
+  }
 }
 
 async function loadAllSellingOptions(dependencies, products) {
@@ -333,73 +378,8 @@ export function createImportProductsFromCsvUseCase(dependencies) {
       };
     };
 
-    return runInUnitOfWork(dependencies.unitOfWork, performImport);
-  };
-}
-
-export function createExportProductsToCsvUseCase(dependencies) {
-  return async function execute() {
-    const [products, categories] = await Promise.all([
-      dependencies.productRepository.listAll(),
-      dependencies.categoryRepository.listAll()
-    ]);
-
-    const categoryMap = new Map();
-    for (let c = 0; c < categories.length; c = c + 1) {
-      const cat = categories[c];
-      categoryMap.set(cat.category_id, cat.category_name);
-    }
-
-    const rows = [];
-    for (let i = 0; i < products.length; i = i + 1) {
-      const p = products[i];
-      let catName = "";
-      if (p.category_id && categoryMap.has(p.category_id)) {
-        catName = categoryMap.get(p.category_id);
-      }
-      rows.push({
-        product_name: p.product_name,
-        barcode: p.barcode || "",
-        category: catName,
-        description: p.description || "",
-        image_url: p.image_url || "",
-        base_unit: p.base_unit,
-        cost_price: p.cost_price,
-        selling_price: p.selling_price,
-        current_stock: p.current_stock,
-        reorder_level: p.reorder_level,
-        allow_custom_amount: Boolean(p.allow_custom_amount),
-        is_active: Boolean(p.is_active)
-      });
-    }
-
-    return generateCsv(PRODUCT_CSV_COLUMNS, rows);
-  };
-}
-
-export function createGenerateProductXlsxTemplateUseCase(dependencies) {
-  return async function execute() {
-    const categories = await dependencies.categoryRepository.listAll();
-    let units = [];
-    if (dependencies.unitRepository) {
-      units = await dependencies.unitRepository.listAll();
-    }
-    return generateProductXlsxTemplate({ categories: categories, units: units });
-  };
-}
-
-export function createExportProductsToXlsxUseCase(dependencies) {
-  return async function execute() {
-    const products = await dependencies.productRepository.listAll();
-    const categories = await dependencies.categoryRepository.listAll();
-    let units = [];
-    if (dependencies.unitRepository) {
-      units = await dependencies.unitRepository.listAll();
-    }
-    return generateProductsXlsx({
-      products: products,
-      categories: categories,
-      units: units
-    });
+    const result = await runInUnitOfWork(dependencies.unitOfWork, performImport);
+    await saveImportedProductImages(dependencies, result, onProgress);
+    return result;
   };
 }

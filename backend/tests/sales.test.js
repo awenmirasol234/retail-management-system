@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { ValidationError } from "../src/shared/errors.js";
 import { createCreateProductUseCase, createSaveSellingOptionUseCase } from "../src/inventory/product-use-cases.js";
 import {
-  calculateItemProfit,
   calculateReturnRefundSplit,
   calculateSaleLine,
   formatReceiptNumber,
@@ -259,12 +258,10 @@ describe("sales domain and use cases", function () {
     // The ₱1 order discount is allocated as ₱0.59 to candy and ₱0.41 to oil.
     // Candy: 100 - (2 * 3) = 94; profit = 9.41 - (6 * 1) = 3.41
     expect(deps.products.get(candy.product_id).current_stock).toBe(94);
-    expect(calculateItemProfit(result.items[0])).toBe(3.41);
 
     // Oil: 1000 - (7 / 0.20 = 35 ml) = 965; profit = 6.59 - (35 * 0.15) = 1.34
     expect(deps.products.get(oil.product_id).current_stock).toBe(965);
     expect(result.items[1].option_name_snapshot).toBe("Custom Amount (₱7.00)");
-    expect(calculateItemProfit(result.items[1])).toBe(1.34);
   });
 
   it("blocks overselling when multiple lines share the same product", async function () {

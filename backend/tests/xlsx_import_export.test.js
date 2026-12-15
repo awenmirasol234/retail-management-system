@@ -5,11 +5,11 @@ import {
   generateProductsXlsx,
   parseXlsx
 } from "../src/shared/xlsx.js";
+import { createImportProductsFromCsvUseCase } from "../src/inventory/import-export-use-cases.js";
 import {
   createExportProductsToXlsxUseCase,
-  createGenerateProductXlsxTemplateUseCase,
-  createImportProductsFromCsvUseCase
-} from "../src/inventory/import-export-use-cases.js";
+  createGenerateProductXlsxTemplateUseCase
+} from "../src/inventory/export-use-cases.js";
 
 function createInMemoryDeps() {
   const products = new Map();

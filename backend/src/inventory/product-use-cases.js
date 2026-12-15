@@ -229,28 +229,23 @@ export function createSaveSellingOptionUseCase(dependencies) {
         optionId = dependencies.idGenerator.nextId();
       }
 
-      let optionName = safeInput.option_name;
-      let barcodeInput = safeInput.barcode;
-      let quantity = safeInput.quantity;
-      let price = safeInput.price;
-      let isActive = safeInput.is_active;
+      let fallbackOptionName = undefined;
+      let fallbackBarcode = undefined;
+      let fallbackQuantity = undefined;
+      let fallbackPrice = undefined;
+      let fallbackIsActive = undefined;
       if (existingOption) {
-        if (optionName === undefined) {
-          optionName = existingOption.option_name;
-        }
-        if (barcodeInput === undefined) {
-          barcodeInput = existingOption.barcode;
-        }
-        if (quantity === undefined) {
-          quantity = existingOption.quantity;
-        }
-        if (price === undefined) {
-          price = existingOption.price;
-        }
-        if (isActive === undefined) {
-          isActive = existingOption.is_active;
-        }
+        fallbackOptionName = existingOption.option_name;
+        fallbackBarcode = existingOption.barcode;
+        fallbackQuantity = existingOption.quantity;
+        fallbackPrice = existingOption.price;
+        fallbackIsActive = existingOption.is_active;
       }
+      const optionName = pickField(safeInput.option_name, fallbackOptionName);
+      const barcodeInput = pickField(safeInput.barcode, fallbackBarcode);
+      const quantity = pickField(safeInput.quantity, fallbackQuantity);
+      const price = pickField(safeInput.price, fallbackPrice);
+      const isActive = pickField(safeInput.is_active, fallbackIsActive);
 
       const barcode = normalizeOptionalText(barcodeInput, "barcode");
       await assertBarcodeAvailable(dependencies, barcode, null, optionId);

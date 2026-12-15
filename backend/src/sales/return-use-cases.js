@@ -15,6 +15,7 @@ import {
 import { SALE_STATUSES, calculateReturnRefundSplit } from "./domain.js";
 import { runInUnitOfWork } from "../shared/ports.js";
 import { validateActivityShift } from "./sale-use-cases.js";
+import { CREDIT_TRANSACTION_TYPES, createCreditTransactionEntity } from "../credit/domain.js";
 
 function calculateProportionalInt(totalInt, partQuantityInt, wholeQuantityInt) {
   if (partQuantityInt === wholeQuantityInt) {
@@ -116,6 +117,44 @@ async function resolveReturnSale(dependencies, saleId) {
   return { sale: existingSaleRecord.sale, itemsById: itemsById };
 }
 
+async function recordRefundCreditAdjustment(
+  dependencies,
+  refundCustomer,
+  creditRefundAmount,
+  saleId,
+  shiftId,
+  remarks,
+  createdBy,
+  now
+) {
+  if (creditRefundAmount <= 0 || !refundCustomer) {
+    return null;
+  }
+
+  const currentBalanceInt = toMoneyInt(refundCustomer.current_balance, "current_balance");
+  const adjustInt = toMoneyInt(creditRefundAmount, "credit_refund_amount");
+  const nextBalanceInt = currentBalanceInt - adjustInt;
+  await dependencies.customerRepository.save(
+    Object.assign({}, refundCustomer, {
+      current_balance: fromMoneyInt(nextBalanceInt),
+      updated_at: now
+    })
+  );
+  const creditAdjustment = createCreditTransactionEntity({
+    credit_tx_id: dependencies.idGenerator.nextId(),
+    customer_id: refundCustomer.customer_id,
+    sale_id: saleId,
+    shift_id: shiftId,
+    type: CREDIT_TRANSACTION_TYPES.RETURN_ADJUSTMENT,
+    amount: creditRefundAmount,
+    remarks: remarks,
+    created_by: createdBy,
+    created_at: now
+  });
+  await dependencies.creditTransactionRepository.save(creditAdjustment);
+  return creditAdjustment;
+}
+
 export function createProcessReturnUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
@@ -202,29 +241,16 @@ export function createProcessReturnUseCase(dependencies) {
         fromMoneyInt(remainingCreditInt)
       );
 
-      let creditAdjustment = null;
-      if (refundSplit.credit_refund_amount > 0 && refundCustomer) {
-        const currentBalanceInt = toMoneyInt(refundCustomer.current_balance, "current_balance");
-        const adjustInt = toMoneyInt(refundSplit.credit_refund_amount, "credit_refund_amount");
-        const nextBalanceInt = currentBalanceInt - adjustInt;
-        await dependencies.customerRepository.save(
-          Object.assign({}, refundCustomer, {
-            current_balance: fromMoneyInt(nextBalanceInt)
-          })
-        );
-        creditAdjustment = {
-          credit_tx_id: dependencies.idGenerator.nextId(),
-          customer_id: refundCustomer.customer_id,
-          sale_id: sale.sale_id,
-          shift_id: shiftId,
-          type: "RETURN_ADJUSTMENT",
-          amount: refundSplit.credit_refund_amount,
-          remarks: remarks,
-          created_by: createdBy,
-          created_at: now
-        };
-        await dependencies.creditTransactionRepository.save(creditAdjustment);
-      }
+      const creditAdjustment = await recordRefundCreditAdjustment(
+        dependencies,
+        refundCustomer,
+        refundSplit.credit_refund_amount,
+        sale.sale_id,
+        shiftId,
+        remarks,
+        createdBy,
+        now
+      );
 
       const returnRecord = {
         return_id: dependencies.idGenerator.nextId(),

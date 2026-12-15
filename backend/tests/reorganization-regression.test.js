@@ -39,12 +39,12 @@ import {
   createListSuppliersUseCase,
   createListUnitsUseCase
 } from "../src/inventory/catalog-use-cases.js";
+import { createImportProductsFromCsvUseCase } from "../src/inventory/import-export-use-cases.js";
 import {
   createExportProductsToCsvUseCase,
   createExportProductsToXlsxUseCase,
-  createGenerateProductXlsxTemplateUseCase,
-  createImportProductsFromCsvUseCase
-} from "../src/inventory/import-export-use-cases.js";
+  createGenerateProductXlsxTemplateUseCase
+} from "../src/inventory/export-use-cases.js";
 import {
   MAX_IMAGE_URL_LENGTH,
   isAllowedProductImageUrl

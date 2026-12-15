@@ -42,16 +42,6 @@ export function createShiftsRouter(dependencies) {
     return "CASHIER";
   }
 
-  function resolveClosedBy(request, body) {
-    if (request.user && request.user.user_id) {
-      return request.user.user_id;
-    }
-    if (body.closed_by) {
-      return body.closed_by;
-    }
-    return null;
-  }
-
   function ensureShiftAccess(request, shift) {
     if (!request.user || request.user.role === "OWNER") {
       return;
@@ -99,8 +89,7 @@ export function createShiftsRouter(dependencies) {
     const result = await useCases.closeShift({
       shift_id: shiftId,
       actual_cash: body.actual_cash,
-      notes: body.notes,
-      closed_by: resolveClosedBy(request, body)
+      notes: body.notes
     });
     response.json({ data: result });
   });

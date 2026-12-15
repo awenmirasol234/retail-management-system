@@ -38,7 +38,7 @@ Dependencies must strictly point inward:
    - Frontend UI (`frontend/src/pages/` and `frontend/src/components/`) renders views and delegates API operations to `frontend/src/api.js`.
    - Routes and UI components must never execute database queries or implement core business rules.
 
-Oversized modules use flat sibling files by responsibility, not subfolders. `inventory/` splits use cases into `product-use-cases.js`, `stock-use-cases.js`, `catalog-use-cases.js`, and `import-export-use-cases.js`; CSV row/header validation lives in `csv-import-domain.js`; the product image upload factory lives in `image-upload.js`. `auth/` splits user management factories into `user-use-cases.js` with shared credential/user-field helpers in `user-helpers.js`.
+Oversized modules use flat sibling files by responsibility, not subfolders. `inventory/` splits use cases into `product-use-cases.js`, `stock-use-cases.js`, `catalog-use-cases.js`, `import-export-use-cases.js`, and `export-use-cases.js`; CSV row/header validation lives in `csv-import-domain.js`; the product image upload factory lives in `image-upload.js`. `auth/` splits user management factories into `user-use-cases.js` with shared credential/user-field helpers in `user-helpers.js`.
 
 Authentication use cases and the session repository receive the same auth-crypto adapter from `app.js`. Keep PIN hashing, token creation, and token hashing out of the auth domain module.
 
@@ -57,6 +57,7 @@ backend/src/
 ├── sales/                   # POS checkout (`sale-use-cases.js`), returns (`return-use-cases.js`), receipt sequencing
 ├── credit/                  # Customers, credit limit enforcement, utang ledgers
 ├── shifts/                  # Cashier shifts, cash movements, drawer reconciliation
+├── expenses/                # Expense records and linked cash movements
 ├── reports/                 # Daily/monthly sales summaries, inventory valuation, profit metrics
 ├── settings/                # Store settings, receipt config, SQLite backup, cloud sync
 ├── app.js                   # Composition root: wires repos, use cases, middleware, routers

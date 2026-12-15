@@ -1,12 +1,12 @@
 import { ValidationError } from "./errors.js";
 
-export const MONEY_DECIMALS = 2;
-export const MONEY_SCALE = 100;
-export const MAX_MONEY_INT = 999999999999;
+const MONEY_DECIMALS = 2;
+const MONEY_SCALE = 100;
+const MAX_MONEY_INT = 999999999999;
 
-export const QUANTITY_DECIMALS = 4;
-export const QUANTITY_SCALE = 10000;
-export const MAX_QUANTITY_INT = 999999999999;
+const QUANTITY_DECIMALS = 4;
+const QUANTITY_SCALE = 10000;
+const MAX_QUANTITY_INT = 999999999999;
 
 function normalizeNumericString(value, fieldName) {
   if (typeof value === "number") {

@@ -1,3 +1,5 @@
+import { fromSqliteBool, mapRows, toSqliteBool } from "../db/sqlite-mapping.js";
+
 function mapUserRow(row) {
   if (!row) {
     return null;
@@ -9,7 +11,7 @@ function mapUserRow(row) {
     role: row.role,
     pin_hash: row.pin_hash,
     pin_salt: row.pin_salt,
-    is_active: row.is_active === 1,
+    is_active: fromSqliteBool(row.is_active),
     created_at: row.created_at,
     updated_at: row.updated_at
   };
@@ -64,10 +66,6 @@ export function createSqliteUserRepository(database) {
 
   return {
     async createUser(user) {
-      let activeInt = 0;
-      if (user.is_active) {
-        activeInt = 1;
-      }
       insertStmt.run(
         user.user_id,
         user.username,
@@ -75,7 +73,7 @@ export function createSqliteUserRepository(database) {
         user.role,
         user.pin_hash,
         user.pin_salt,
-        activeInt,
+        toSqliteBool(user.is_active),
         user.created_at,
         user.updated_at
       );
@@ -83,16 +81,12 @@ export function createSqliteUserRepository(database) {
     },
 
     async updateUser(userId, fields) {
-      let activeInt = 0;
-      if (fields.is_active) {
-        activeInt = 1;
-      }
       updateStmt.run(
         fields.full_name,
         fields.role,
         fields.pin_hash,
         fields.pin_salt,
-        activeInt,
+        toSqliteBool(fields.is_active),
         fields.updated_at,
         userId
       );
@@ -112,11 +106,7 @@ export function createSqliteUserRepository(database) {
 
     async listUsers() {
       const rows = listUsersStmt.all();
-      const users = [];
-      for (let index = 0; index < rows.length; index = index + 1) {
-        users.push(mapUserRow(rows[index]));
-      }
-      return users;
+      return mapRows(rows, mapUserRow);
     },
 
     async countUsers() {
@@ -178,10 +168,6 @@ export function createSqliteSessionRepository(database, authCrypto) {
     DELETE FROM user_sessions WHERE user_id = ?
   `);
 
-  const deleteExpiredStmt = database.prepare(`
-    DELETE FROM user_sessions WHERE expires_at <= ?
-  `);
-
   return {
     async createSession(session) {
       insertStmt.run(
@@ -206,11 +192,6 @@ export function createSqliteSessionRepository(database, authCrypto) {
 
     async deleteByUserId(userId) {
       deleteByUserIdStmt.run(userId);
-      return true;
-    },
-
-    async deleteExpiredSessions(nowIso) {
-      deleteExpiredStmt.run(nowIso);
       return true;
     }
   };

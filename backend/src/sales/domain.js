@@ -96,37 +96,20 @@ function calculateBaseUnitLine(product, soldQuantityRaw) {
   };
 }
 
-const SALE_LINE_STRATEGIES = {
-  customAmount: {
-    calculate(input) {
-      return calculateCustomAmountLine(input.product, input.custom_amount);
-    }
-  },
-  sellingOption: {
-    calculate(input) {
-      return calculateOptionLine(input.product, input.option, input.quantity);
-    }
-  },
-  baseUnit: {
-    calculate(input) {
-      return calculateBaseUnitLine(input.product, input.quantity);
-    }
-  }
-};
-
 export function calculateSaleLine(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new ValidationError("Sale line input must be an object");
   }
   validateSellableProduct(input.product);
 
-  let strategyName = "baseUnit";
+  let rawLine = null;
   if (input.custom_amount !== undefined && input.custom_amount !== null) {
-    strategyName = "customAmount";
+    rawLine = calculateCustomAmountLine(input.product, input.custom_amount);
   } else if (input.option !== undefined && input.option !== null) {
-    strategyName = "sellingOption";
+    rawLine = calculateOptionLine(input.product, input.option, input.quantity);
+  } else {
+    rawLine = calculateBaseUnitLine(input.product, input.quantity);
   }
-  const rawLine = SALE_LINE_STRATEGIES[strategyName].calculate(input);
 
   let rawDiscount = input.discount_amount;
   if (rawDiscount === undefined || rawDiscount === null) {
@@ -158,51 +141,14 @@ export function calculateSaleLine(input) {
   };
 }
 
-export function calculateItemProfit(salesItem) {
-  const subtotalInt = toMoneyInt(salesItem.subtotal, "subtotal");
-  const baseQuantityInt = toQuantityInt(salesItem.base_quantity, "base_quantity");
-  const unitCostInt = toMoneyInt(salesItem.unit_cost, "unit_cost");
-  const totalCostInt = multiplyMoneyByQuantityInt(unitCostInt, baseQuantityInt);
-  return fromMoneyInt(subtotalInt - totalCostInt);
-}
-
-const PAYMENT_STRATEGIES = {
-  [PAYMENT_METHODS.CASH]: {
-    calculate(input, totalInt) {
-      const amountPaidInt = toMoneyInt(input.amount_paid, "amount_paid");
-      if (amountPaidInt < totalInt) {
-        throw new ValidationError("amount_paid must be at least total_amount for CASH sale");
-      }
-      return {
-        cashInt: totalInt,
-        creditInt: 0,
-        amountPaidInt: amountPaidInt
-      };
-    }
-  },
-  [PAYMENT_METHODS.CREDIT]: {
-    calculate(input, totalInt, customerId) {
-      if (customerId === null) {
-        throw new ValidationError("customer_id is required for CREDIT sale");
-      }
-      return {
-        cashInt: 0,
-        creditInt: totalInt,
-        amountPaidInt: 0
-      };
-    }
-  }
-};
-
 export function validatePaymentBreakdown(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new ValidationError("Payment data must be an object");
   }
   const paymentMethod = requireNonEmptyText(input.payment_method, "payment_method");
-  if (!Object.hasOwn(PAYMENT_STRATEGIES, paymentMethod)) {
+  if (paymentMethod !== PAYMENT_METHODS.CASH && paymentMethod !== PAYMENT_METHODS.CREDIT) {
     throw new ValidationError("Invalid payment_method: " + paymentMethod);
   }
-  const strategy = PAYMENT_STRATEGIES[paymentMethod];
 
   const totalInt = toMoneyInt(input.total_amount, "total_amount");
   if (totalInt < 0) {
@@ -210,9 +156,24 @@ export function validatePaymentBreakdown(input) {
   }
 
   const customerId = normalizeOptionalText(input.customer_id, "customer_id");
-  const amounts = strategy.calculate(input, totalInt, customerId);
 
-  let changeInt = amounts.amountPaidInt - amounts.cashInt;
+  let cashInt = 0;
+  let creditInt = 0;
+  let amountPaidInt = 0;
+  if (paymentMethod === PAYMENT_METHODS.CREDIT) {
+    if (customerId === null) {
+      throw new ValidationError("customer_id is required for CREDIT sale");
+    }
+    creditInt = totalInt;
+  } else {
+    amountPaidInt = toMoneyInt(input.amount_paid, "amount_paid");
+    if (amountPaidInt < totalInt) {
+      throw new ValidationError("amount_paid must be at least total_amount for CASH sale");
+    }
+    cashInt = totalInt;
+  }
+
+  let changeInt = amountPaidInt - cashInt;
   if (changeInt < 0) {
     changeInt = 0;
   }
@@ -220,9 +181,9 @@ export function validatePaymentBreakdown(input) {
   return {
     payment_method: paymentMethod,
     customer_id: customerId,
-    cash_amount: fromMoneyInt(amounts.cashInt),
-    credit_amount: fromMoneyInt(amounts.creditInt),
-    amount_paid: fromMoneyInt(amounts.amountPaidInt),
+    cash_amount: fromMoneyInt(cashInt),
+    credit_amount: fromMoneyInt(creditInt),
+    amount_paid: fromMoneyInt(amountPaidInt),
     change_amount: fromMoneyInt(changeInt)
   };
 }

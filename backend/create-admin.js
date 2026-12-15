@@ -5,7 +5,7 @@ import { readHiddenInput } from "./admin-input.js";
 import { openSqliteDatabase } from "./src/db/sqlite.js";
 import { createAuthCrypto } from "./src/auth/crypto.js";
 import { createSqliteUserRepository } from "./src/auth/sqlite-repo.js";
-import { createCreateUserUseCase } from "./src/auth/use-cases.js";
+import { createCreateUserUseCase } from "./src/auth/user-use-cases.js";
 import { createDefaultIdGenerator, createSystemClock } from "./src/shared/ports.js";
 
 async function main() {

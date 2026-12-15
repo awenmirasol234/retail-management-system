@@ -131,7 +131,7 @@ export function parseCsv(csvText) {
   };
 }
 
-export function escapeCsvField(value) {
+function escapeCsvField(value) {
   if (value === null || value === undefined) {
     return '""';
   }

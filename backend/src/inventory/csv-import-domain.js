@@ -71,6 +71,14 @@ export function normalizeBaseUnit(rawUnit) {
   return trimmed;
 }
 
+function normalizeCsvHeaderKey(header) {
+  const normalized = String(header).trim().toLowerCase();
+  if (normalized === "category_name") {
+    return "category";
+  }
+  return normalized;
+}
+
 export function validateProductCsvHeaders(rawHeaders) {
   if (!Array.isArray(rawHeaders) || rawHeaders.length === 0) {
     throw new ValidationError("CSV file header is missing or empty");
@@ -78,11 +86,7 @@ export function validateProductCsvHeaders(rawHeaders) {
 
   const normalizedHeaders = new Set();
   for (let i = 0; i < rawHeaders.length; i = i + 1) {
-    let h = String(rawHeaders[i]).trim().toLowerCase();
-    if (h === "category_name") {
-      h = "category";
-    }
-    normalizedHeaders.add(h);
+    normalizedHeaders.add(normalizeCsvHeaderKey(rawHeaders[i]));
   }
 
   const missingColumns = [];
@@ -153,10 +157,7 @@ function normalizeCsvRowKeys(rawRow) {
   const keys = Object.keys(rawRow);
   for (let keyIndex = 0; keyIndex < keys.length; keyIndex = keyIndex + 1) {
     const key = keys[keyIndex];
-    let normalizedKey = key.trim().toLowerCase();
-    if (normalizedKey === "category_name") {
-      normalizedKey = "category";
-    }
+    const normalizedKey = normalizeCsvHeaderKey(key);
     row[normalizedKey] = rawRow[key];
   }
   return row;
@@ -356,7 +357,6 @@ export function validateProductCsvRows(parsedRows, existingProducts, existingOpt
     }
 
     validatedRecords.push({
-      row_number: rowNum,
       product_name: productName,
       barcode: barcode,
       category_name: category,

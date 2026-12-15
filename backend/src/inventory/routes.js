@@ -16,51 +16,6 @@ function getCreatedBy(request, fallback) {
   return getRequestActor(request, fallback).created_by;
 }
 
-function isRemoteImageUrl(imageUrl) {
-  return (
-    imageUrl &&
-    (imageUrl.startsWith("http://") || imageUrl.startsWith("https://"))
-  );
-}
-
-async function saveImportedProductImages(dependencies, result, onProgress) {
-  if (!dependencies.uploadsDir || !Array.isArray(result.products)) {
-    return;
-  }
-
-  const imageProducts = result.products.filter(function hasRemoteImage(product) {
-    return isRemoteImageUrl(product.image_url);
-  });
-
-  for (let index = 0; index < imageProducts.length; index = index + 1) {
-    const product = imageProducts[index];
-    try {
-      const updated = await dependencies.useCases.saveProductImage({
-        product_id: product.product_id,
-        url: product.image_url
-      });
-      product.image_url = updated.image_url;
-    } catch {
-      if (!Array.isArray(result.image_warnings)) {
-        result.image_warnings = [];
-      }
-      result.image_warnings.push({
-        product_id: product.product_id,
-        message: "Product image could not be downloaded"
-      });
-    }
-
-    if (typeof onProgress === "function" && imageProducts.length > 0) {
-      onProgress({
-        stage: "importing",
-        percent: 95 + Math.round(((index + 1) / imageProducts.length) * 4),
-        processed: result.imported_count,
-        total: result.imported_count
-      });
-    }
-  }
-}
-
 export function createInventoryRouter(dependencies) {
   const router = express.Router();
   const upload = createProductImageUpload();
@@ -186,12 +141,6 @@ export function createInventoryRouter(dependencies) {
             onProgress: onProgress
           });
         }
-
-        await saveImportedProductImages(dependencies, result, function reportImageProgress(progress) {
-          if (wantsStream) {
-            writeStreamEvent(Object.assign({ type: "progress" }, progress));
-          }
-        });
 
         if (wantsStream) {
           writeStreamEvent({

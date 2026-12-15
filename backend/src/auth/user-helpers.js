@@ -14,7 +14,7 @@ export function requireInput(input) {
   }
 }
 
-export function buildUserCredentials(authCrypto, pin) {
+function buildUserCredentials(authCrypto, pin) {
   const salt = authCrypto.generateSalt();
   return {
     pin_hash: authCrypto.hashPin(pin, salt),
@@ -83,7 +83,7 @@ export function resolveUpdatedUserFields(user, input, dependencies) {
   };
 }
 
-export function resolveUpdatedCredentials(user, input, authCrypto) {
+function resolveUpdatedCredentials(user, input, authCrypto) {
   if (input.pin === undefined || input.pin === "") {
     return {
       pin_hash: user.pin_hash,

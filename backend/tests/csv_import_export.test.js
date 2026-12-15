@@ -9,10 +9,8 @@ import {
   PRODUCT_CSV_COLUMNS,
   REQUIRED_PRODUCT_CSV_COLUMNS
 } from "../src/inventory/csv-import-domain.js";
-import {
-  createImportProductsFromCsvUseCase,
-  createExportProductsToCsvUseCase
-} from "../src/inventory/import-export-use-cases.js";
+import { createImportProductsFromCsvUseCase } from "../src/inventory/import-export-use-cases.js";
+import { createExportProductsToCsvUseCase } from "../src/inventory/export-use-cases.js";
 import { createApp } from "../src/app.js";
 
 let activeServer = null;

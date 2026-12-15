@@ -5,6 +5,7 @@ import { createErrorHandler } from "./shared/http-error-handler.js";
 import { createCorsMiddleware } from "./shared/cors.js";
 import { createDefaultIdGenerator, createSystemClock } from "./shared/ports.js";
 import { createFeatureConfig, getFeatureCapabilities, requireFeature } from "./shared/features.js";
+import { NotFoundError } from "./shared/errors.js";
 import { createSqliteUnitOfWork, openSqliteDatabase } from "./db/sqlite.js";
 import {
   createSqliteCategoryRepository,
@@ -38,12 +39,12 @@ import {
   createListSuppliersUseCase,
   createListUnitsUseCase
 } from "./inventory/catalog-use-cases.js";
+import { createImportProductsFromCsvUseCase } from "./inventory/import-export-use-cases.js";
 import {
   createExportProductsToCsvUseCase,
   createExportProductsToXlsxUseCase,
-  createGenerateProductXlsxTemplateUseCase,
-  createImportProductsFromCsvUseCase
-} from "./inventory/import-export-use-cases.js";
+  createGenerateProductXlsxTemplateUseCase
+} from "./inventory/export-use-cases.js";
 import { createInventoryRouter } from "./inventory/routes.js";
 import { createProductImageService } from "./inventory/image-service.js";
 import { createSqliteSalesRepository } from "./sales/sqlite-repo.js";
@@ -224,9 +225,18 @@ export function createApp(options) {
     setupToken: config.setupToken || process.env.SETUP_TOKEN || ""
   };
 
+  const updateProduct = createUpdateProductUseCase(sharedDeps);
+  const saveProductImage = createSaveProductImageUseCase({
+    imageService: productImageService,
+    updateProduct: updateProduct
+  });
+  const importProductsDeps = Object.assign({}, sharedDeps, {
+    saveProductImage: saveProductImage
+  });
+
   const inventoryUseCases = {
     createProduct: createCreateProductUseCase(sharedDeps),
-    updateProduct: createUpdateProductUseCase(sharedDeps),
+    updateProduct: updateProduct,
     deleteProduct: createDeleteProductUseCase(sharedDeps),
     saveSellingOption: createSaveSellingOptionUseCase(sharedDeps),
     stockIn: createStockInUseCase(sharedDeps),
@@ -245,12 +255,9 @@ export function createApp(options) {
     exportProductsToCsv: createExportProductsToCsvUseCase(sharedDeps),
     exportProductsToXlsx: createExportProductsToXlsxUseCase(sharedDeps),
     generateProductXlsxTemplate: createGenerateProductXlsxTemplateUseCase(sharedDeps),
-    importProductsFromCsv: createImportProductsFromCsvUseCase(sharedDeps)
+    importProductsFromCsv: createImportProductsFromCsvUseCase(importProductsDeps),
+    saveProductImage: saveProductImage
   };
-  inventoryUseCases.saveProductImage = createSaveProductImageUseCase({
-    imageService: productImageService,
-    updateProduct: inventoryUseCases.updateProduct
-  });
 
   const salesUseCases = {
     calculateCartTotals: createCalculateCartTotalsUseCase(sharedDeps),
@@ -385,7 +392,6 @@ export function createApp(options) {
   app.use(
     "/api",
     createInventoryRouter({
-      uploadsDir: uploadsDir,
       useCases: inventoryUseCases,
       fetch: config.fetch,
       dnsLookup: config.dnsLookup,
@@ -435,13 +441,8 @@ export function createApp(options) {
     })
   );
 
-  app.use(function handleNotFound(request, response) {
-    response.status(404).json({
-      error: {
-        code: "NOT_FOUND",
-        message: "Route not found"
-      }
-    });
+  app.use(function handleNotFound(request, response, next) {
+    next(new NotFoundError("Route not found"));
   });
 
   app.use(createErrorHandler());

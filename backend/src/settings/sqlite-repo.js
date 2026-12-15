@@ -52,30 +52,63 @@ export function createSqliteSettingsRepository(database, clock) {
     };
   }
 
+  const selectStmt = database.prepare(
+    "SELECT * FROM store_settings WHERE id = 'default' LIMIT 1"
+  );
+
+  const insertDefaultStmt = database.prepare(`
+    INSERT INTO store_settings (
+      id, store_name, tagline, address, phone, tax_number,
+      receipt_header, receipt_footer, default_low_stock_threshold,
+      sound_enabled, show_cashier_on_receipt,
+      cloud_sync_enabled, cloud_sync_url, cloud_sync_interval,
+      cloud_sync_last_at, cloud_sync_last_status, cloud_sync_last_error,
+      updated_at
+    ) VALUES (
+      'default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    )
+  `);
+
+  const upsertStmt = database.prepare(`
+    INSERT INTO store_settings (
+      id, store_name, tagline, address, phone, tax_number,
+      receipt_header, receipt_footer, default_low_stock_threshold,
+      sound_enabled, show_cashier_on_receipt,
+      cloud_sync_enabled, cloud_sync_url, cloud_sync_interval,
+      cloud_sync_last_at, cloud_sync_last_status, cloud_sync_last_error,
+      updated_at
+    ) VALUES (
+      'default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    )
+    ON CONFLICT(id) DO UPDATE SET
+      store_name = excluded.store_name,
+      tagline = excluded.tagline,
+      address = excluded.address,
+      phone = excluded.phone,
+      tax_number = excluded.tax_number,
+      receipt_header = excluded.receipt_header,
+      receipt_footer = excluded.receipt_footer,
+      default_low_stock_threshold = excluded.default_low_stock_threshold,
+      sound_enabled = excluded.sound_enabled,
+      show_cashier_on_receipt = excluded.show_cashier_on_receipt,
+      cloud_sync_enabled = excluded.cloud_sync_enabled,
+      cloud_sync_url = excluded.cloud_sync_url,
+      cloud_sync_interval = excluded.cloud_sync_interval,
+      cloud_sync_last_at = excluded.cloud_sync_last_at,
+      cloud_sync_last_status = excluded.cloud_sync_last_status,
+      cloud_sync_last_error = excluded.cloud_sync_last_error,
+      updated_at = excluded.updated_at
+  `);
+
   return {
     async getSettings() {
-      const statement = database.prepare(
-        "SELECT * FROM store_settings WHERE id = 'default' LIMIT 1"
-      );
-      const row = statement.get();
+      const row = selectStmt.get();
       if (row) {
         return mapRowToEntity(row);
       }
 
       const now = clock.nowIso();
-      const insert = database.prepare(`
-        INSERT INTO store_settings (
-          id, store_name, tagline, address, phone, tax_number,
-          receipt_header, receipt_footer, default_low_stock_threshold,
-          sound_enabled, show_cashier_on_receipt,
-          cloud_sync_enabled, cloud_sync_url, cloud_sync_interval,
-          cloud_sync_last_at, cloud_sync_last_status, cloud_sync_last_error,
-          updated_at
-        ) VALUES (
-          'default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-        )
-      `);
-      insert.run(
+      insertDefaultStmt.run(
         DEFAULT_STORE_SETTINGS.store_name,
         DEFAULT_STORE_SETTINGS.tagline,
         DEFAULT_STORE_SETTINGS.address,
@@ -95,42 +128,11 @@ export function createSqliteSettingsRepository(database, clock) {
         now
       );
 
-      return mapRowToEntity(statement.get());
+      return mapRowToEntity(selectStmt.get());
     },
 
     async saveSettings(settings) {
-      const update = database.prepare(`
-        INSERT INTO store_settings (
-          id, store_name, tagline, address, phone, tax_number,
-          receipt_header, receipt_footer, default_low_stock_threshold,
-          sound_enabled, show_cashier_on_receipt,
-          cloud_sync_enabled, cloud_sync_url, cloud_sync_interval,
-          cloud_sync_last_at, cloud_sync_last_status, cloud_sync_last_error,
-          updated_at
-        ) VALUES (
-          'default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-        )
-        ON CONFLICT(id) DO UPDATE SET
-          store_name = excluded.store_name,
-          tagline = excluded.tagline,
-          address = excluded.address,
-          phone = excluded.phone,
-          tax_number = excluded.tax_number,
-          receipt_header = excluded.receipt_header,
-          receipt_footer = excluded.receipt_footer,
-          default_low_stock_threshold = excluded.default_low_stock_threshold,
-          sound_enabled = excluded.sound_enabled,
-          show_cashier_on_receipt = excluded.show_cashier_on_receipt,
-          cloud_sync_enabled = excluded.cloud_sync_enabled,
-          cloud_sync_url = excluded.cloud_sync_url,
-          cloud_sync_interval = excluded.cloud_sync_interval,
-          cloud_sync_last_at = excluded.cloud_sync_last_at,
-          cloud_sync_last_status = excluded.cloud_sync_last_status,
-          cloud_sync_last_error = excluded.cloud_sync_last_error,
-          updated_at = excluded.updated_at
-      `);
-
-      update.run(
+      upsertStmt.run(
         settings.store_name,
         settings.tagline || "",
         settings.address || "",

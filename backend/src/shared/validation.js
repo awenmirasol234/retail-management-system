@@ -38,15 +38,28 @@ export function normalizeOptionalEnum(value, allowedValues, fieldName) {
   return normalized;
 }
 
-export function parseNonNegativeOffset(rawValue, fallbackValue, fieldName) {
+function parseQueryInteger(rawValue, fallbackValue, singleMessage, integerMessage) {
   if (rawValue === undefined || rawValue === null || String(rawValue).trim().length === 0) {
     return fallbackValue;
   }
   if (Array.isArray(rawValue)) {
-    throw new ValidationError(fieldName + " must be a single integer");
+    throw new ValidationError(singleMessage);
   }
   const parsed = Number(rawValue);
-  if (!Number.isInteger(parsed) || parsed < 0) {
+  if (!Number.isInteger(parsed)) {
+    throw new ValidationError(integerMessage);
+  }
+  return parsed;
+}
+
+export function parseNonNegativeOffset(rawValue, fallbackValue, fieldName) {
+  const parsed = parseQueryInteger(
+    rawValue,
+    fallbackValue,
+    fieldName + " must be a single integer",
+    fieldName + " must be a non-negative integer"
+  );
+  if (parsed < 0) {
     throw new ValidationError(fieldName + " must be a non-negative integer");
   }
   if (parsed > MAX_QUERY_OFFSET) {
@@ -87,14 +100,13 @@ export function normalizeBoolean(value, defaultValue, fieldName) {
 }
 
 export function parsePositiveLimit(rawValue, fallbackValue, fieldName) {
-  if (rawValue === undefined || rawValue === null || String(rawValue).trim().length === 0) {
-    return fallbackValue;
-  }
-  if (Array.isArray(rawValue)) {
-    throw new ValidationError(fieldName + " must be a single positive integer");
-  }
-  const parsed = Number(rawValue);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
+  const parsed = parseQueryInteger(
+    rawValue,
+    fallbackValue,
+    fieldName + " must be a single positive integer",
+    fieldName + " must be a positive integer"
+  );
+  if (parsed <= 0) {
     throw new ValidationError(fieldName + " must be a positive integer");
   }
   if (parsed > MAX_QUERY_LIMIT) {

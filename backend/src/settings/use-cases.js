@@ -51,6 +51,16 @@ function mergeSettings(current, input, updatedAt) {
   return updated;
 }
 
+async function saveSyncStatus(settingsRepository, current, nowIso, status, errorMessage) {
+  const updated = Object.assign({}, current, {
+    cloud_sync_last_at: nowIso,
+    cloud_sync_last_status: status,
+    cloud_sync_last_error: errorMessage,
+    updated_at: nowIso
+  });
+  await settingsRepository.saveSettings(updated);
+}
+
 const CLOUD_SYNC_FIELDS = [
   "cloud_sync_enabled",
   "cloud_sync_url",
@@ -141,13 +151,7 @@ export function createSyncDatabaseToCloudUseCase(dependencies) {
         syncedAt: nowIso
       });
 
-      const updatedSuccess = Object.assign({}, current, {
-        cloud_sync_last_at: nowIso,
-        cloud_sync_last_status: "SUCCESS",
-        cloud_sync_last_error: "",
-        updated_at: nowIso
-      });
-      await settingsRepository.saveSettings(updatedSuccess);
+      await saveSyncStatus(settingsRepository, current, nowIso, "SUCCESS", "");
 
       return {
         synced_at: nowIso,
@@ -159,13 +163,7 @@ export function createSyncDatabaseToCloudUseCase(dependencies) {
       if (error instanceof CloudSyncFailedError && error.message) {
         errorMessage = String(error.message).slice(0, 200);
       }
-      const updatedFailure = Object.assign({}, current, {
-        cloud_sync_last_at: nowIso,
-        cloud_sync_last_status: "FAILED",
-        cloud_sync_last_error: errorMessage,
-        updated_at: nowIso
-      });
-      await settingsRepository.saveSettings(updatedFailure);
+      await saveSyncStatus(settingsRepository, current, nowIso, "FAILED", errorMessage);
       if (error instanceof CloudSyncFailedError) {
         throw error;
       }

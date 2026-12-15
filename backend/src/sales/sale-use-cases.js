@@ -28,6 +28,7 @@ import {
   validatePaymentBreakdown
 } from "./domain.js";
 import { runInUnitOfWork } from "../shared/ports.js";
+import { CREDIT_TRANSACTION_TYPES, createCreditTransactionEntity } from "../credit/domain.js";
 
 async function resolveCartLines(dependencies, cartItems) {
   if (!Array.isArray(cartItems) || cartItems.length === 0) {
@@ -264,13 +265,25 @@ async function deductSaleStock(dependencies, productsById, requiredByProduct, re
   }
 }
 
+async function priceCart(dependencies, safeInput) {
+  const resolved = await resolveCartLines(dependencies, safeInput.items);
+  const totals = applyOrderDiscount(resolved.subtotal_int, safeInput.discount_amount);
+  resolved.lines = applyOrderDiscountToLines(resolved.lines, totals.discount_int);
+  const requiredByProduct = aggregateRequiredStockByProduct(resolved.lines);
+  return {
+    resolved: resolved,
+    totals: totals,
+    requiredByProduct: requiredByProduct
+  };
+}
+
 export function createCalculateCartTotalsUseCase(dependencies) {
   return async function execute(input) {
     const safeInput = input || {};
-    const resolved = await resolveCartLines(dependencies, safeInput.items);
-    const totals = applyOrderDiscount(resolved.subtotal_int, safeInput.discount_amount);
-    resolved.lines = applyOrderDiscountToLines(resolved.lines, totals.discount_int);
-    const requiredByProduct = aggregateRequiredStockByProduct(resolved.lines);
+    const priced = await priceCart(dependencies, safeInput);
+    const resolved = priced.resolved;
+    const totals = priced.totals;
+    const requiredByProduct = priced.requiredByProduct;
 
     const stockWarnings = [];
     for (const [productId, requiredInt] of requiredByProduct.entries()) {
@@ -330,24 +343,26 @@ async function recordCustomerCreditCharge(dependencies, creditContext, chargeInp
   if (!creditContext) {
     return null;
   }
+  const { customerRepository, creditTransactionRepository, idGenerator } = dependencies;
 
   const updatedCustomer = Object.assign({}, creditContext.customer, {
-    current_balance: creditContext.next_balance
+    current_balance: creditContext.next_balance,
+    updated_at: chargeInput.created_at
   });
-  const creditTransaction = {
-    credit_tx_id: dependencies.idGenerator.nextId(),
+  const creditTransaction = createCreditTransactionEntity({
+    credit_tx_id: idGenerator.nextId(),
     customer_id: creditContext.customer.customer_id,
     sale_id: chargeInput.sale_id,
     shift_id: chargeInput.shift_id,
-    type: "CHARGE",
+    type: CREDIT_TRANSACTION_TYPES.CHARGE,
     amount: chargeInput.credit_amount,
     remarks: "POS Credit Sale",
     created_by: chargeInput.created_by,
     created_at: chargeInput.created_at
-  };
+  });
 
-  await dependencies.customerRepository.save(updatedCustomer);
-  await dependencies.creditTransactionRepository.save(creditTransaction);
+  await customerRepository.save(updatedCustomer);
+  await creditTransactionRepository.save(creditTransaction);
   return creditTransaction;
 }
 
@@ -358,10 +373,10 @@ export function createProcessSaleUseCase(dependencies) {
       const createdBy = requireNonEmptyText(safeInput.created_by, "created_by");
       const shiftId = normalizeOptionalText(safeInput.shift_id, "shift_id");
       await validateActivityShift(dependencies, shiftId, safeInput.actor_user_id);
-      const resolved = await resolveCartLines(dependencies, safeInput.items);
-      const totals = applyOrderDiscount(resolved.subtotal_int, safeInput.discount_amount);
-      resolved.lines = applyOrderDiscountToLines(resolved.lines, totals.discount_int);
-      const requiredByProduct = aggregateRequiredStockByProduct(resolved.lines);
+      const priced = await priceCart(dependencies, safeInput);
+      const resolved = priced.resolved;
+      const totals = priced.totals;
+      const requiredByProduct = priced.requiredByProduct;
       validateRequiredStock(resolved.productsById, requiredByProduct);
 
       const payment = validatePaymentBreakdown({

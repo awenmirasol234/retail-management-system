@@ -1,6 +1,7 @@
 import { FeatureDisabledError, ValidationError } from "./errors.js";
 
 const DEFAULT_FEATURES = {
+  cashDrawer: true,
   customerCredit: true,
   sellingOptions: true,
   customAmountSales: true,
@@ -81,7 +82,7 @@ export function createFeatureConfig(options) {
     config,
     "cashDrawer",
     "ENABLE_CASH_DRAWER",
-    true
+    DEFAULT_FEATURES.cashDrawer
   );
 
   return {

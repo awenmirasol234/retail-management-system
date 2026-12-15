@@ -31,30 +31,6 @@ export const BASE_UNITS = [
   "Sheet"
 ];
 
-export const PRODUCT_CATEGORIES = [
-  "All",
-  "Beverages",
-  "Snacks",
-  "Biscuits & Crackers",
-  "Candies & Chocolates",
-  "Canned Goods",
-  "Instant Food",
-  "Rice & Grains",
-  "Condiments & Seasonings",
-  "Cooking Essentials",
-  "Bread & Bakery",
-  "Frozen Goods",
-  "Meat & Processed Foods",
-  "Personal Care",
-  "Laundry & Cleaning",
-  "Household Supplies",
-  "Kitchen Supplies",
-  "Baby Products",
-  "Health & Hygiene",
-  "School & Office Supplies",
-  "Cigarettes & Tobacco"
-];
-
 export const CATEGORIES = [
   {
     category_id: "cat_beverages",

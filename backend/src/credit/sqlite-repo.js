@@ -135,19 +135,9 @@ export function createSqliteCreditTransactionRepository(database) {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  const findByIdStmt = database.prepare(`
-    SELECT * FROM credit_transactions WHERE credit_tx_id = ?
-  `);
-
   const listByCustomerIdStmt = database.prepare(`
     SELECT * FROM credit_transactions
     WHERE customer_id = ?
-    ORDER BY created_at DESC
-    LIMIT ?
-  `);
-
-  const listRecentStmt = database.prepare(`
-    SELECT * FROM credit_transactions
     ORDER BY created_at DESC
     LIMIT ?
   `);
@@ -169,20 +159,9 @@ export function createSqliteCreditTransactionRepository(database) {
       return tx;
     },
 
-    async findById(txId) {
-      const row = findByIdStmt.get(txId);
-      return mapCreditTransactionRow(row);
-    },
-
     async listByCustomerId(customerId, limit) {
       const safeLimit = limit || 50;
       const rows = listByCustomerIdStmt.all(customerId, safeLimit);
-      return mapRows(rows, mapCreditTransactionRow);
-    },
-
-    async listRecent(limit) {
-      const safeLimit = limit || 50;
-      const rows = listRecentStmt.all(safeLimit);
       return mapRows(rows, mapCreditTransactionRow);
     }
   };
