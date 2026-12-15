@@ -205,29 +205,25 @@ export function PosPage(props) {
         categoriesPromise = api.listCategories();
       }
       const results = await Promise.all([
-        api.listProducts({ limit: PRODUCT_PAGE_SIZE, offset: 0 }),
+        api.listAllProducts({
+          pageSize: PRODUCT_PAGE_SIZE,
+          shouldContinue: function isRequestCurrent() {
+            if (!isMounted.current) {
+              return false;
+            }
+            return currentRequest === catalogRequestVersion.current;
+          }
+        }),
         categoriesPromise,
         api.listLowStockProducts()
       ]);
       if (!isMounted.current || currentRequest !== catalogRequestVersion.current) {
         return;
       }
-      const allProducts = [];
-      let productPage = results[0];
-      let productOffset = 0;
-      while (productPage.length === PRODUCT_PAGE_SIZE) {
-        for (let index = 0; index < productPage.length; index++) {
-          allProducts.push(productPage[index]);
-        }
-        productOffset = productOffset + productPage.length;
-        productPage = await api.listProducts({ limit: PRODUCT_PAGE_SIZE, offset: productOffset });
-        if (!isMounted.current || currentRequest !== catalogRequestVersion.current) {
-          return;
-        }
+      if (results[0] === null) {
+        return;
       }
-      for (let index = 0; index < productPage.length; index++) {
-        allProducts.push(productPage[index]);
-      }
+      const allProducts = results[0];
       const activeProducts = [];
       for (let index = 0; index < allProducts.length; index++) {
         if (allProducts[index].is_active) {

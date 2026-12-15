@@ -50,6 +50,86 @@ describe("api client", function () {
     expect(fetchMock.mock.calls[1][0]).toBe("/api/products");
   });
 
+  it("listAllProducts fetches every page until a partial page", async function () {
+    const allItems = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    const fetchMock = vi.fn(function mockFetch(url) {
+      const parsed = new URL(url, "http://localhost");
+      const limit = Number(parsed.searchParams.get("limit"));
+      const offset = Number(parsed.searchParams.get("offset"));
+      return Promise.resolve({
+        ok: true,
+        json: function readJson() {
+          return Promise.resolve({ data: allItems.slice(offset, offset + limit) });
+        }
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const products = await api.listAllProducts({ pageSize: 2 });
+    expect(products).toEqual(allItems);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/products?limit=2&offset=0");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/products?limit=2&offset=2");
+  });
+
+  it("listAllProducts fetches one extra empty page on an exact multiple", async function () {
+    const allItems = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+    const fetchMock = vi.fn(function mockFetch(url) {
+      const parsed = new URL(url, "http://localhost");
+      const limit = Number(parsed.searchParams.get("limit"));
+      const offset = Number(parsed.searchParams.get("offset"));
+      return Promise.resolve({
+        ok: true,
+        json: function readJson() {
+          return Promise.resolve({ data: allItems.slice(offset, offset + limit) });
+        }
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const products = await api.listAllProducts({ pageSize: 2 });
+    expect(products).toEqual(allItems);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("listAllProducts returns null and stops fetching when shouldContinue is false", async function () {
+    const fetchMock = stubFetchSuccess([{ id: 1 }, { id: 2 }]);
+
+    const products = await api.listAllProducts({
+      pageSize: 2,
+      shouldContinue: function isCurrent() {
+        return false;
+      }
+    });
+    expect(products).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("listAllProducts rejects when a later page fails", async function () {
+    let callCount = 0;
+    const fetchMock = vi.fn(function mockFetch() {
+      callCount = callCount + 1;
+      if (callCount === 1) {
+        return Promise.resolve({
+          ok: true,
+          json: function readJson() {
+            return Promise.resolve({ data: [{ id: 1 }, { id: 2 }] });
+          }
+        });
+      }
+      return Promise.resolve({
+        ok: false,
+        json: function readJson() {
+          return Promise.resolve({ error: { message: "Page failed" } });
+        }
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.listAllProducts({ pageSize: 2 })).rejects.toThrow("Page failed");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("uses server error messages and a safe fallback", async function () {
     vi.stubGlobal(
       "fetch",

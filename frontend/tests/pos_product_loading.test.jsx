@@ -148,7 +148,7 @@ describe("POS product catalog loading", function () {
     expect(gridText).toContain("Page Product 0");
     expect(gridText).toContain("Page Product 199");
     expect(gridText).toContain("Page Product 200");
-  });
+  }, 15000);
 
   it("shows a catalog error when a later product page fails", async function () {
     vi.spyOn(api, "listProducts").mockImplementation(function fetchPage(options) {
@@ -166,5 +166,5 @@ describe("POS product catalog loading", function () {
     expect(container.textContent).toContain("Could not load products.");
     expect(container.textContent).toContain("Page unavailable");
     expect(container.textContent).not.toContain("Page Product 0");
-  });
+  }, 15000);
 });

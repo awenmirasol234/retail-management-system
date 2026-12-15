@@ -123,6 +123,30 @@ export const api = {
     }
     return request("GET", "/api/products" + buildQuery(params));
   },
+  async listAllProducts(options) {
+    const safeOptions = options || {};
+    let pageSize = 200;
+    if (safeOptions.pageSize) {
+      pageSize = safeOptions.pageSize;
+    }
+    let shouldContinue = null;
+    if (typeof safeOptions.shouldContinue === "function") {
+      shouldContinue = safeOptions.shouldContinue;
+    }
+    let allProducts = [];
+    let offset = 0;
+    let page = await api.listProducts({ limit: pageSize, offset: offset });
+    while (page.length === pageSize) {
+      allProducts = allProducts.concat(page);
+      offset = offset + page.length;
+      if (shouldContinue && !shouldContinue()) {
+        return null;
+      }
+      page = await api.listProducts({ limit: pageSize, offset: offset });
+    }
+    allProducts = allProducts.concat(page);
+    return allProducts;
+  },
   listLowStockProducts() {
     return request("GET", "/api/products/low-stock");
   },

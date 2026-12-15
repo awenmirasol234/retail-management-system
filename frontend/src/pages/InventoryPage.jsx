@@ -306,7 +306,15 @@ export function InventoryPage(props) {
         suppliersPromise = api.listSuppliers();
       }
       const results = await Promise.all([
-        api.listProducts({ limit: PRODUCT_PAGE_SIZE, offset: 0 }),
+        api.listAllProducts({
+          pageSize: PRODUCT_PAGE_SIZE,
+          shouldContinue: function isLoadCurrent() {
+            if (!isMounted.current) {
+              return false;
+            }
+            return currentLoad === loadVersion.current;
+          }
+        }),
         categoriesPromise,
         suppliersPromise,
         api.listUnits().catch(function handleUnitsError() {
@@ -316,19 +324,10 @@ export function InventoryPage(props) {
       if (!isMounted.current || currentLoad !== loadVersion.current) {
         return;
       }
-      let allProducts = [];
-      let productPage = results[0];
-      let productOffset = 0;
-      while (productPage.length === PRODUCT_PAGE_SIZE) {
-        allProducts = allProducts.concat(productPage);
-        productOffset = productOffset + productPage.length;
-        productPage = await api.listProducts({ limit: PRODUCT_PAGE_SIZE, offset: productOffset });
-        if (!isMounted.current || currentLoad !== loadVersion.current) {
-          return;
-        }
+      if (results[0] === null) {
+        return;
       }
-      allProducts = allProducts.concat(productPage);
-      setProducts(allProducts);
+      setProducts(results[0]);
       setHasLoadedInventory(true);
       setCategories(results[1]);
       setSuppliers(results[2]);
