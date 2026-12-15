@@ -247,6 +247,16 @@ export function getSmartCashPresets(totalDue) {
   return presets;
 }
 
+export function buildCartKey(productId, optionId, customAmount) {
+  if (customAmount !== null && customAmount !== undefined) {
+    return productId + ":custom:" + String(Date.now()) + ":" + String(Math.random());
+  }
+  if (optionId) {
+    return productId + ":opt:" + optionId;
+  }
+  return productId + ":base";
+}
+
 export function evaluateCashTendered(rawInput, totalDue) {
   let safeTotal = Number(totalDue);
   if (!Number.isFinite(safeTotal) || safeTotal < 0) {

@@ -15,6 +15,7 @@ import {
 import { api } from "../api.js";
 import { DEFAULT_CAPABILITIES } from "../navigation.js";
 import {
+  buildCartKey,
   calculateProductCartStockUsage,
   canAddStockToCart,
   computeItemBaseQuantity,
@@ -44,16 +45,6 @@ import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
 import { usePosAnimation } from "../use-pos-animation.js";
 
 const PRODUCT_PAGE_SIZE = 200;
-
-function buildCartKey(productId, optionId, customAmount) {
-  if (customAmount !== null && customAmount !== undefined) {
-    return productId + ":custom:" + String(Date.now()) + ":" + String(Math.random());
-  }
-  if (optionId) {
-    return productId + ":opt:" + optionId;
-  }
-  return productId + ":base";
-}
 
 export function PosPage(props) {
   const searchInputRef = useRef(null);

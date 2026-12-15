@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCartKey,
   calculateProductCartStockUsage,
   canAddStockToCart,
   computeItemBaseQuantity,
@@ -298,5 +299,12 @@ describe("evaluateCashTendered", function () {
     const changeEval = evaluateCashTendered("200", 125.25);
     expect(changeEval.status).toBe("sufficient");
     expect(changeEval.changeAmount).toBe(74.75);
+  });
+
+  it("buildCartKey distinguishes base, option, and custom lines", function () {
+    expect(buildCartKey("p1", null, null)).toBe("p1:base");
+    expect(buildCartKey("p1", "o1", null)).toBe("p1:opt:o1");
+    const customKey = buildCartKey("p1", null, 25);
+    expect(customKey.startsWith("p1:custom:")).toBe(true);
   });
 });

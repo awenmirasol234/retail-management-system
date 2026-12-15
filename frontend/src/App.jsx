@@ -49,6 +49,79 @@ function reportStorageError(error) {
   }
 }
 
+function loadStoredPosCart() {
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      const saved = window.localStorage.getItem("storeflow_pos_cart");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return sanitizeCartItems(parsed);
+        }
+      }
+    } catch (error) {
+      reportStorageError(error);
+    }
+  }
+  return [];
+}
+
+function loadStoredPosDiscount() {
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      const saved = window.localStorage.getItem("storeflow_pos_discount");
+      if (saved) {
+        const num = Number(saved);
+        if (Number.isFinite(num) && num >= 0) {
+          return num;
+        }
+      }
+    } catch (error) {
+      reportStorageError(error);
+    }
+  }
+  return 0;
+}
+
+function persistStoredPosCart(posCartItems) {
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      if (posCartItems.length > 0) {
+        window.localStorage.setItem("storeflow_pos_cart", JSON.stringify(posCartItems));
+      } else {
+        window.localStorage.removeItem("storeflow_pos_cart");
+      }
+    } catch (error) {
+      reportStorageError(error);
+    }
+  }
+}
+
+function persistStoredPosDiscount(posOrderDiscount) {
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      if (posOrderDiscount > 0) {
+        window.localStorage.setItem("storeflow_pos_discount", String(posOrderDiscount));
+      } else {
+        window.localStorage.removeItem("storeflow_pos_discount");
+      }
+    } catch (error) {
+      reportStorageError(error);
+    }
+  }
+}
+
+function clearStoredPosSession() {
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      window.localStorage.removeItem("storeflow_pos_cart");
+      window.localStorage.removeItem("storeflow_pos_discount");
+    } catch (error) {
+      reportStorageError(error);
+    }
+  }
+}
+
 function AuthenticatedApp(props) {
   const { isFullscreen, toggleFullscreen } = useFullscreen();
   let initialActivePage = "dashboard";
@@ -70,70 +143,19 @@ function AuthenticatedApp(props) {
   const [activeShift, setActiveShift] = useState(null);
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
 
-  const [posCartItems, setPosCartItems] = useState(function initPosCart() {
-    if (typeof window !== "undefined" && window.localStorage) {
-      try {
-        const saved = window.localStorage.getItem("storeflow_pos_cart");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            return sanitizeCartItems(parsed);
-          }
-        }
-      } catch (error) {
-        reportStorageError(error);
-      }
-    }
-    return [];
-  });
-
-  const [posOrderDiscount, setPosOrderDiscount] = useState(function initPosDiscount() {
-    if (typeof window !== "undefined" && window.localStorage) {
-      try {
-        const saved = window.localStorage.getItem("storeflow_pos_discount");
-        if (saved) {
-          const num = Number(saved);
-          if (Number.isFinite(num) && num >= 0) {
-            return num;
-          }
-        }
-      } catch (error) {
-        reportStorageError(error);
-      }
-    }
-    return 0;
-  });
+  const [posCartItems, setPosCartItems] = useState(loadStoredPosCart);
+  const [posOrderDiscount, setPosOrderDiscount] = useState(loadStoredPosDiscount);
 
   useEffect(
     function persistCart() {
-      if (typeof window !== "undefined" && window.localStorage) {
-        try {
-          if (posCartItems.length > 0) {
-            window.localStorage.setItem("storeflow_pos_cart", JSON.stringify(posCartItems));
-          } else {
-            window.localStorage.removeItem("storeflow_pos_cart");
-          }
-        } catch (error) {
-          reportStorageError(error);
-        }
-      }
+      persistStoredPosCart(posCartItems);
     },
     [posCartItems]
   );
 
   useEffect(
     function persistDiscount() {
-      if (typeof window !== "undefined" && window.localStorage) {
-        try {
-          if (posOrderDiscount > 0) {
-            window.localStorage.setItem("storeflow_pos_discount", String(posOrderDiscount));
-          } else {
-            window.localStorage.removeItem("storeflow_pos_discount");
-          }
-        } catch (error) {
-          reportStorageError(error);
-        }
-      }
+      persistStoredPosDiscount(posOrderDiscount);
     },
     [posOrderDiscount]
   );
@@ -290,14 +312,7 @@ function AuthenticatedApp(props) {
     clearSignedInState();
     setPosCartItems([]);
     setPosOrderDiscount(0);
-    if (typeof window !== "undefined" && window.localStorage) {
-      try {
-        window.localStorage.removeItem("storeflow_pos_cart");
-        window.localStorage.removeItem("storeflow_pos_discount");
-      } catch (error) {
-        reportStorageError(error);
-      }
-    }
+    clearStoredPosSession();
     handleNavigate("pos");
   }
 

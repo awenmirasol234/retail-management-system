@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRestockListRows,
+  createEmptyProductForm,
   filterProducts,
+  getStockBadgeTone,
   getStockLevel,
   PRODUCT_CATEGORIES,
   STOCK_LEVELS,
-  validateImageUrl
+  validateImageUrl,
+  validateProductFormField
 } from "../src/products.js";
 
 describe("stock levels", function () {
@@ -189,5 +192,31 @@ describe("buildRestockListRows", function () {
     expect(rows[0].suggested_qty).toBe(1);
     expect(rows[0].unit_cost).toBe("0.00");
     expect(rows[0].estimated_total).toBe("0.00");
+  });
+});
+
+describe("product form helpers", function () {
+  it("createEmptyProductForm returns blank defaults", function () {
+    const form = createEmptyProductForm();
+    expect(form.product_name).toBe("");
+    expect(form.base_unit).toBe("Piece (pc)");
+    expect(form.is_active).toBe(true);
+  });
+
+  it("validateProductFormField rejects missing and invalid values", function () {
+    expect(validateProductFormField("product_name", "  ", {})).toContain("required");
+    expect(validateProductFormField("product_name", "Rice", {})).toBe("");
+    expect(validateProductFormField("selling_price", "0", {})).toContain("greater");
+    expect(validateProductFormField("selling_price", "10", {})).toBe("");
+    expect(validateProductFormField("cost_price", -1, {})).toContain("negative");
+    expect(validateProductFormField("current_stock", -2, {})).toContain("negative");
+    expect(validateProductFormField("reorder_level", "", {})).toBe("");
+    expect(validateProductFormField("unknown_field", "x", {})).toBe("");
+  });
+
+  it("getStockBadgeTone maps stock level to badge tone", function () {
+    expect(getStockBadgeTone({ current_stock: 0, reorder_level: 5 })).toBe("red");
+    expect(getStockBadgeTone({ current_stock: 3, reorder_level: 5 })).toBe("amber");
+    expect(getStockBadgeTone({ current_stock: 20, reorder_level: 5 })).toBe("dark");
   });
 });

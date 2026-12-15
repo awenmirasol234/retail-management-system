@@ -190,7 +190,7 @@ export function buildRestockListRows(products) {
   return rows;
 }
 
-export const IMPORT_STAGE_LABELS = {
+const IMPORT_STAGE_LABELS = {
   reading: "Reading file",
   validating: "Validating data",
   importing: "Importing products",
@@ -202,6 +202,107 @@ export function getImportStageLabel(stage) {
     return IMPORT_STAGE_LABELS[stage];
   }
   return "Reading file";
+}
+
+export function createEmptyProductForm() {
+  return {
+    product_id: null,
+    product_name: "",
+    barcode: "",
+    category_id: "",
+    base_unit: "Piece (pc)",
+    current_stock: "0",
+    cost_price: "0",
+    selling_price: "",
+    reorder_level: "5",
+    allow_custom_amount: false,
+    is_active: true
+  };
+}
+
+export function validateProductFormField(fieldName, value, form) {
+  if (fieldName === "product_name") {
+    if (!value || typeof value !== "string" || value.trim().length === 0) {
+      return "Product name is required";
+    }
+    return "";
+  }
+
+  if (fieldName === "base_unit") {
+    if (!value || typeof value !== "string" || value.trim().length === 0) {
+      return "Base unit is required";
+    }
+    return "";
+  }
+
+  if (fieldName === "cost_price") {
+    if (value === "" || value === null || value === undefined) {
+      return "Cost price is required";
+    }
+    const costNumber = Number(value);
+    if (!Number.isFinite(costNumber) || costNumber < 0) {
+      return "Cost price cannot be negative";
+    }
+    return "";
+  }
+
+  if (fieldName === "selling_price") {
+    if (value === "" || value === null || value === undefined) {
+      return "Selling price is required";
+    }
+    const priceNumber = Number(value);
+    if (!Number.isFinite(priceNumber) || priceNumber <= 0) {
+      return "Selling price must be greater than ₱0.00";
+    }
+    return "";
+  }
+
+  if (fieldName === "current_stock") {
+    if (value !== "" && value !== null && value !== undefined) {
+      const stockNumber = Number(value);
+      if (!Number.isFinite(stockNumber) || stockNumber < 0) {
+        return "Initial stock cannot be negative";
+      }
+    }
+    return "";
+  }
+
+  if (fieldName === "reorder_level") {
+    if (value !== "" && value !== null && value !== undefined) {
+      const reorderNumber = Number(value);
+      if (!Number.isFinite(reorderNumber) || reorderNumber < 0) {
+        return "Reorder level cannot be negative";
+      }
+    }
+    return "";
+  }
+
+  return "";
+}
+
+export function validateProductImageFile(file) {
+  if (!file) {
+    return "Please select an image file";
+  }
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+  if (!allowedTypes.includes(file.type)) {
+    return "Image must be JPEG, PNG, or WebP";
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    return "Image must be 2 MB or smaller";
+  }
+  return "";
+}
+
+export function getStockBadgeTone(product) {
+  const stockLevel = getStockLevel(product);
+  if (stockLevel === STOCK_LEVELS.OUT) {
+    return "red";
+  }
+  if (stockLevel === STOCK_LEVELS.LOW) {
+    return "amber";
+  }
+  return "dark";
 }
 
 export function getImportFileTypeLabel(filename) {

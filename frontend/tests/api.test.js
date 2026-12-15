@@ -30,13 +30,10 @@ describe("api client", function () {
   it("returns response data and encodes path parameters", async function () {
     const fetchMock = stubFetchSuccess({ product_id: "p1" });
 
-    const product = await api.getProduct("p 1");
+    const product = await api.lookupBarcode("ABC/123");
     expect(product).toEqual({ product_id: "p1" });
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/products/p%201");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/products/barcode/ABC%2F123");
     expect(fetchMock.mock.calls[0][1]).toEqual({ method: "GET", headers: {} });
-
-    await api.lookupBarcode("ABC/123");
-    expect(fetchMock.mock.calls[1][0]).toBe("/api/products/barcode/ABC%2F123");
   });
 
   it("adds limit and offset query params when listing products", async function () {
@@ -272,12 +269,6 @@ describe("api client", function () {
     await api.closeShift("s1", { actual_cash: 1500, notes: "Balanced" });
     expect(fetchMock.mock.calls[3][0]).toBe("/api/shifts/s1/close");
     expect(fetchMock.mock.calls[3][1].method).toBe("POST");
-
-    await api.getShift("s1");
-    expect(fetchMock.mock.calls[4][0]).toBe("/api/shifts/s1");
-
-    await api.listShifts({ user_id: "u1", status: "OPEN" });
-    expect(fetchMock.mock.calls[5][0]).toBe("/api/shifts?user_id=u1&status=OPEN");
   });
 
   it("calls expense endpoints and builds expense filters", async function () {

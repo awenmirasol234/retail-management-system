@@ -5,7 +5,7 @@ import { FormActions } from "./FormActions.jsx";
 import { Input } from "./Input.jsx";
 import { Modal } from "./Modal.jsx";
 
-export function buildCustomerPayload(fields) {
+function buildCustomerPayload(fields) {
   const safeFields = fields || {};
   let rawName = "";
   if (safeFields.fullName !== undefined && safeFields.fullName !== null) {

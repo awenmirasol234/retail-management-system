@@ -150,9 +150,6 @@ export const api = {
   listLowStockProducts() {
     return request("GET", "/api/products/low-stock");
   },
-  getProduct(productId) {
-    return request("GET", "/api/products/" + encodeURIComponent(productId));
-  },
   lookupBarcode(barcode) {
     return request("GET", "/api/products/barcode/" + encodeURIComponent(barcode));
   },
@@ -321,9 +318,6 @@ export const api = {
     }
     return finalData;
   },
-  importProductsCsv(file, updateExisting) {
-    return this.importProductsFile(file, updateExisting);
-  },
   listSellingOptions(productId) {
     return request("GET", "/api/products/" + encodeURIComponent(productId) + "/options");
   },
@@ -354,12 +348,6 @@ export const api = {
   },
   listSuppliers() {
     return request("GET", "/api/suppliers");
-  },
-  createSupplier(data) {
-    return request("POST", "/api/suppliers", data);
-  },
-  calculateCart(data) {
-    return request("POST", "/api/sales/calculate", data);
   },
   processSale(data) {
     return request("POST", "/api/sales", data);
@@ -419,9 +407,6 @@ export const api = {
   },
   createCustomer(data) {
     return request("POST", "/api/customers", data);
-  },
-  getCustomer(customerId) {
-    return request("GET", "/api/customers/" + encodeURIComponent(customerId));
   },
   updateCustomer(customerId, data) {
     return request("PATCH", "/api/customers/" + encodeURIComponent(customerId), data);
@@ -484,27 +469,6 @@ export const api = {
   },
   recordCashMovement(shiftId, data) {
     return request("POST", "/api/shifts/" + encodeURIComponent(shiftId) + "/movements", data);
-  },
-  getShift(shiftId) {
-    return request("GET", "/api/shifts/" + encodeURIComponent(shiftId));
-  },
-  listShifts(filters) {
-    const params = new URLSearchParams();
-    if (filters) {
-      if (filters.user_id) {
-        params.set("user_id", filters.user_id);
-      }
-      if (filters.status) {
-        params.set("status", filters.status);
-      }
-      if (filters.limit) {
-        params.set("limit", String(filters.limit));
-      }
-      if (filters.offset) {
-        params.set("offset", String(filters.offset));
-      }
-    }
-    return request("GET", "/api/shifts" + buildQuery(params));
   },
   listExpenseCategories() {
     return request("GET", "/api/expenses/categories");
