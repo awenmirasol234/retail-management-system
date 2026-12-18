@@ -84,6 +84,29 @@ GitHub Container Registry (GHCR):
 This repository does not contain an automatic server deployment workflow. A
 server operator must pull and start the published images.
 
+### Webhook Deployment
+
+Run `deploy-webhook.py` on the deployment host with these environment variables:
+
+| Variable | Description |
+| :--- | :--- |
+| `RMS_DEPLOY_TOKEN` | A random token with at least 32 characters |
+| `RMS_COMPOSE_DIR` | The directory containing `compose.yaml` |
+
+```bash
+python deploy-webhook.py
+```
+
+Send a `POST /rms` request with this header:
+
+```text
+Authorization: Bearer <RMS_DEPLOY_TOKEN>
+```
+
+The webhook listens on port `18743`, runs `docker compose pull` followed by
+`docker compose up -d`, and writes command output to `deploy-rms.log`. Keep the
+endpoint behind HTTPS or restrict it to a trusted private network.
+
 ### Deploying a Specific Release / Tag
 
 1. Authenticate to GHCR:

@@ -148,6 +148,17 @@ python deploy.py
 The helper pulls the published images, then starts the services and removes
 orphaned containers.
 
+To trigger an update from a deployment webhook, set `RMS_DEPLOY_TOKEN` to a
+random 32-character-or-longer secret and `RMS_COMPOSE_DIR` to the directory
+containing `compose.yaml`, then run:
+
+```bash
+python deploy-webhook.py
+```
+
+Send an authenticated `POST /rms` request to port `18743`. Keep this endpoint
+behind HTTPS or a private network.
+
 ### Operational Commands
 
 - **Check service status**: `docker compose ps`
