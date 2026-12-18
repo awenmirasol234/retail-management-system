@@ -75,14 +75,24 @@ The script creates an `OWNER` account in the configured database. The new owner 
 
 ## 4. Published Images and CI
 
-The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to
-`main`. It runs both test suites, then publishes successful Docker builds to
-GitHub Container Registry (GHCR):
+The CI workflow at `.github/workflows/ci.yml` runs on pushes to `main`. It runs
+both test suites, then publishes successful Docker builds to GitHub Container
+Registry (GHCR):
 - `ghcr.io/awenmirasol234/retail-management-system-backend`
 - `ghcr.io/awenmirasol234/retail-management-system-frontend`
 
-This repository does not contain an automatic server deployment workflow. A
-server operator must pull and start the published images.
+After CI completes successfully, the separate `.github/workflows/cd.yml`
+workflow sends an authenticated `POST` request to the deployment webhook. Add
+this repository secret in GitHub:
+
+```text
+Settings → Secrets and variables → Actions → New repository secret
+Name: RMS_DEPLOY_TOKEN
+Value: the same token configured on the deployment server
+```
+
+The deployment job fails if the webhook cannot be reached or rejects the
+request.
 
 ### Webhook Deployment
 

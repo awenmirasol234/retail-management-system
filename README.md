@@ -134,8 +134,12 @@ Open `http://localhost:8080`.
 
 The GitHub Actions workflow at `.github/workflows/ci.yml` runs backend and
 frontend tests on pushes to `main`. After tests pass, it builds and publishes
-the backend and frontend images to GitHub Container Registry.
-Server deployment is not performed by this repository's workflow.
+the backend and frontend images to GitHub Container Registry. The separate
+`.github/workflows/cd.yml` workflow then triggers the deployment webhook after
+CI succeeds.
+
+Set the `RMS_DEPLOY_TOKEN` GitHub Actions secret to the same token used by the
+deployment server.
 
 ### Update Published Services
 
