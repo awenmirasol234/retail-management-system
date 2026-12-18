@@ -10,7 +10,7 @@ from pathlib import Path
 TOKEN = os.environ["RMS_DEPLOY_TOKEN"]
 SCRIPT_DIR = Path(__file__).resolve().parent
 COMPOSE_DIR = os.environ.get("RMS_COMPOSE_DIR", "")
-PROJECT_DIR = SCRIPT_DIR
+PROJECT_DIR = SCRIPT_DIR.parent
 LOG_PATH = Path(__file__).resolve().with_name("deploy-rms.log")
 DEPLOYMENT_LOCK = threading.Lock()
 

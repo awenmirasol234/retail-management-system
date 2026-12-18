@@ -86,15 +86,15 @@ server operator must pull and start the published images.
 
 ### Webhook Deployment
 
-Place `deploy-webhook.py` in the same directory as `compose.yaml`. Run it on
-the deployment host with this environment variable:
+Place `deploy/deploy-webhook.py` in the project. Run it from the project root
+with this environment variable:
 
 | Variable | Description |
 | :--- | :--- |
 | `RMS_DEPLOY_TOKEN` | A random token with at least 32 characters |
 
 ```bash
-python deploy-webhook.py
+python deploy/deploy-webhook.py
 ```
 
 For a persistent Linux setup, copy `deploy/rms-deploy-webhook.service` to
@@ -105,9 +105,9 @@ For a persistent Linux setup, copy `deploy/rms-deploy-webhook.service` to
 RMS_DEPLOY_TOKEN=replace-with-a-random-32-character-secret
 ```
 
-The webhook automatically uses the folder containing `deploy-webhook.py` as the
-Compose directory. Set `RMS_COMPOSE_DIR` only when `compose.yaml` is in a
-different folder.
+The webhook automatically uses the project root, one folder above the script,
+as the Compose directory. Set `RMS_COMPOSE_DIR` only when `compose.yaml` is in
+a different folder.
 
 Protect the environment file and start the service:
 
@@ -161,8 +161,9 @@ Authorization: Bearer <RMS_DEPLOY_TOKEN>
 ```
 
 The webhook listens on port `18743`, runs `docker compose pull` followed by
-`docker compose up -d`, and writes command output to `deploy-rms.log`. Keep the
-endpoint behind HTTPS or restrict it to a trusted private network.
+`docker compose up -d`, and writes command output to
+`deploy/deploy-rms.log`. Keep the endpoint behind HTTPS or restrict it to a
+trusted private network.
 
 #### Set Up a Linux Deployment Server
 
@@ -180,7 +181,7 @@ Use these steps on the selected Ubuntu or Debian server. They assume:
 
    ```bash
    ls /home/apps/retail-management-system/compose.yaml
-   ls /home/apps/retail-management-system/deploy-webhook.py
+   ls /home/apps/retail-management-system/deploy/deploy-webhook.py
    ```
 
 3. Allow the `admin` user to run Docker:
@@ -250,7 +251,7 @@ Use these steps on the selected Ubuntu or Debian server. They assume:
    ```
 
    A successful request returns `HTTP 202`. The deployment output is written
-   to `/home/apps/retail-management-system/deploy-rms.log`.
+   to `/home/apps/retail-management-system/deploy/deploy-rms.log`.
 
 8. Check the services when troubleshooting:
 

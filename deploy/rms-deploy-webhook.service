@@ -9,7 +9,7 @@ User=admin
 Group=docker
 WorkingDirectory=/home/apps/retail-management-system
 EnvironmentFile=/etc/rms/deploy-webhook.env
-ExecStart=/usr/bin/python3 /home/apps/retail-management-system/deploy-webhook.py
+ExecStart=/usr/bin/python3 /home/apps/retail-management-system/deploy/deploy-webhook.py
 Restart=always
 RestartSec=5
 
