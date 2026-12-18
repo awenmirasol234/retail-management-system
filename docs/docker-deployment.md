@@ -159,10 +159,10 @@ sudo systemctl restart rms-deploy-webhook
 sudo journalctl -u rms-deploy-webhook -f
 ```
 
-The webhook listens only on `127.0.0.1:18743`. Use a reverse proxy for HTTPS.
-The included `deploy/Caddyfile` forwards
-`https://deploy.duane.sryze.cc/rms` to the local webhook. Install Caddy,
-copy that file to the Caddy configuration directory, and reload Caddy.
+The webhook listens only on `127.0.0.1:18743`. Use Nginx as the HTTPS reverse
+proxy and forward `https://deploy.duane.sryze.cc/rms` to the local webhook.
+The Nginx configuration and Certbot commands are provided in the server setup
+steps below.
 
 Send a `POST /rms` request with this header:
 
