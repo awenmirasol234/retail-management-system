@@ -8,12 +8,17 @@ from pathlib import Path
 
 
 TOKEN = os.environ["RMS_DEPLOY_TOKEN"]
-PROJECT_DIR = Path(os.environ["RMS_COMPOSE_DIR"])
+SCRIPT_DIR = Path(__file__).resolve().parent
+COMPOSE_DIR = os.environ.get("RMS_COMPOSE_DIR", "")
+PROJECT_DIR = SCRIPT_DIR
 LOG_PATH = Path(__file__).resolve().with_name("deploy-rms.log")
 DEPLOYMENT_LOCK = threading.Lock()
 
+if COMPOSE_DIR:
+    PROJECT_DIR = Path(COMPOSE_DIR)
+
 if len(TOKEN) < 32 or not PROJECT_DIR.is_dir():
-    raise SystemExit("Set a 32+ character token and a valid RMS_COMPOSE_DIR")
+    raise SystemExit("Set a 32+ character token and a valid project directory")
 
 
 def deploy():
@@ -66,4 +71,4 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
-HTTPServer(("0.0.0.0", 18743), Handler).serve_forever()
+HTTPServer(("127.0.0.1", 18743), Handler).serve_forever()

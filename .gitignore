@@ -31,6 +31,10 @@ coverage/
 .env.*
 !.env.example
 
+# Deployment secrets
+deploy/*.env
+!deploy/*.env.example
+
 # Logs
 *.log
 npm-debug.log*

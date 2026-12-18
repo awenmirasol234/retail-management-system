@@ -1,0 +1,9 @@
+deploy.duane.sryze.cc {
+    handle /rms {
+        reverse_proxy 127.0.0.1:18743
+    }
+
+    handle {
+        respond 404
+    }
+}

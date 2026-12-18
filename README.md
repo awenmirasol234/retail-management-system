@@ -148,9 +148,9 @@ python deploy.py
 The helper pulls the published images, then starts the services and removes
 orphaned containers.
 
-To trigger an update from a deployment webhook, set `RMS_DEPLOY_TOKEN` to a
-random 32-character-or-longer secret and `RMS_COMPOSE_DIR` to the directory
-containing `compose.yaml`, then run:
+To trigger an update from a deployment webhook, place `deploy-webhook.py` beside
+`compose.yaml`, set `RMS_DEPLOY_TOKEN` to a random 32-character-or-longer
+secret, and run:
 
 ```bash
 python deploy-webhook.py
