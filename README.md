@@ -133,8 +133,8 @@ Use `docker compose exec backend node src/db/seed.js --demo` when a demo catalog
 Open `http://localhost:8080`.
 
 The GitHub Actions workflow at `.github/workflows/ci.yml` runs backend and
-frontend tests on pushes to `main` and manual runs. After tests pass, it builds
-and publishes the backend and frontend images to GitHub Container Registry.
+frontend tests on pushes to `main`. After tests pass, it builds and publishes
+the backend and frontend images to GitHub Container Registry.
 Server deployment is not performed by this repository's workflow.
 
 ### Update Published Services

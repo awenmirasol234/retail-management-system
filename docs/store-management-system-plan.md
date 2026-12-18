@@ -97,8 +97,8 @@ Execute tests before every commit:
 
 4. **Continuous Integration**:
    `.github/workflows/ci.yml` runs backend and frontend tests on pushes to
-   `main` and manual dispatches. Successful runs build and publish the two
-   Docker images to GHCR. The workflow does not deploy to a server.
+   `main`. Successful runs build and publish the two Docker images to GHCR.
+   The workflow does not deploy to a server.
 
 ---
 

@@ -76,8 +76,8 @@ The script creates an `OWNER` account in the configured database. The new owner 
 ## 4. Published Images and CI
 
 The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to
-`main` and manual dispatches. It runs both test suites, then publishes
-successful Docker builds to GitHub Container Registry (GHCR):
+`main`. It runs both test suites, then publishes successful Docker builds to
+GitHub Container Registry (GHCR):
 - `ghcr.io/awenmirasol234/retail-management-system-backend`
 - `ghcr.io/awenmirasol234/retail-management-system-frontend`
 
