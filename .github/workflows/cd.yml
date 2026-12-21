@@ -16,11 +16,14 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+
     steps:
       - name: Trigger deployment webhook
         env:
-          RMS_DEPLOY_TOKEN: ${{ secrets.RMS_DEPLOY_TOKEN }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
         run: |
-          curl --fail-with-body --silent --show-error --request POST \
-            --header "Authorization: Bearer ${RMS_DEPLOY_TOKEN}" \
-            https://deploy.duane.sryze.cc/rms
+          curl --fail-with-body --silent --show-error \
+            --max-time 15 \
+            --request POST \
+            --header "X-Webhook-Secret: ${WEBHOOK_SECRET}" \
+            https://webhook.duane.sryze.cc/rms
