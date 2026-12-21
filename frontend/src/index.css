@@ -279,6 +279,17 @@
   }
 }
 
+@keyframes chart-bar-grow-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
 .chart-card-animate {
   animation: chart-card-in 450ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
@@ -304,12 +315,19 @@
   animation: chart-fade-in 450ms 120ms ease-out both;
 }
 
+.chart-bar-animate {
+  animation: chart-bar-grow-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: bottom;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chart-card-animate,
   .chart-line-animate,
   .chart-donut-animate,
   .chart-center-animate,
-  .chart-legend-animate {
+  .chart-legend-animate,
+  .chart-bar-animate {
     animation: none !important;
     clip-path: none !important;
     transform: none !important;

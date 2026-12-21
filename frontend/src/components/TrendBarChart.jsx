@@ -13,6 +13,10 @@ export function MultiTrendBarChart(props) {
     );
   }
 
+  const chartAnimationKey = data.map(function (item) {
+    return item.label + ":" + item.sales + ":" + item.profit;
+  }).join("|");
+
   let maxVal = 1;
   for (let i = 0; i < data.length; i++) {
     const s = Number(data[i].sales || 0);
@@ -38,7 +42,7 @@ export function MultiTrendBarChart(props) {
         </div>
       </div>
 
-      <div className="relative flex h-52 w-full items-end gap-3 pt-6 pb-6">
+      <div key={chartAnimationKey} className="relative flex h-52 w-full items-end gap-3 pt-6 pb-6">
         {data.map(function (item, index) {
           const salesVal = Number(item.sales || 0);
           const profitVal = Math.max(0, Number(item.profit || 0));
@@ -74,12 +78,12 @@ export function MultiTrendBarChart(props) {
 
               <div className="flex h-full w-full max-w-[48px] items-end justify-center gap-1">
                 <div
-                  style={{ height: salesHeight + "%" }}
-                  className="flex-1 rounded-t-sm bg-[#171717] hover:opacity-80 transition-all"
+                  style={{ height: salesHeight + "%", animationDelay: index * 45 + "ms" }}
+                  className="chart-bar-animate flex-1 rounded-t-sm bg-[#171717] hover:opacity-80 transition-all"
                 />
                 <div
-                  style={{ height: profitHeight + "%" }}
-                  className="flex-1 rounded-t-sm bg-[#B9F36B] hover:opacity-80 transition-all"
+                  style={{ height: profitHeight + "%", animationDelay: index * 45 + 20 + "ms" }}
+                  className="chart-bar-animate flex-1 rounded-t-sm bg-[#B9F36B] hover:opacity-80 transition-all"
                 />
               </div>
 
