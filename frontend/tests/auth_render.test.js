@@ -10,6 +10,7 @@ import { Sidebar } from "../src/components/Sidebar.jsx";
 import { BottomNav } from "../src/components/BottomNav.jsx";
 import { App } from "../src/App.jsx";
 import { getFilteredNavItems } from "../src/navigation.js";
+import { APP_VERSION } from "../src/version.js";
 
 describe("Frontend Auth & Security Component Rendering", function () {
   it("renders LoginPage with staff username input and on-screen PIN keypad", function () {
@@ -82,7 +83,7 @@ describe("Frontend Auth & Security Component Rendering", function () {
     expect(ownerHtml).not.toContain("Manage Staff");
     expect(ownerHtml).toContain("Reports");
     expect(ownerHtml).toContain("Version");
-    expect(ownerHtml).toContain("1.0.0");
+    expect(ownerHtml).toContain(APP_VERSION);
 
     const cashierHtml = renderToString(
       React.createElement(Sidebar, {
