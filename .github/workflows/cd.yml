@@ -13,17 +13,13 @@ jobs:
   deploy:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-
     steps:
-      - name: Trigger deployment webhook
+      - name: Trigger deployment
         env:
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
           WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
         run: |
-          curl --fail-with-body --silent --show-error \
-            --max-time 15 \
+          curl --fail-with-body --show-error \
             --request POST \
-            --header "X-Webhook-Secret: ${WEBHOOK_SECRET}" \
-            https://webhook.duane.sryze.cc/rms
+            --header "X-Webhook-Secret: $WEBHOOK_SECRET" \
+            "$WEBHOOK_URL/rms"
