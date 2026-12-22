@@ -124,7 +124,7 @@ export function UserManagementModal(props) {
 
   let addFormElement = null;
   if (showAddForm) {
-    let saveButtonText = "Save Staff Member";
+    let saveButtonText = "Save staff member";
     if (creating) {
       saveButtonText = "Creating...";
     }
@@ -132,22 +132,11 @@ export function UserManagementModal(props) {
     addFormElement = (
       <form
         onSubmit={handleCreateUser}
-        className="rounded-2xl border border-[#E9E9E9] bg-[#EEEEED]/40 p-4 space-y-3.5"
+        className="rounded-xl border border-[#E9E9E9] bg-[#EEEEED]/40 p-4 space-y-3"
       >
-        <div className="flex items-center justify-between border-b border-[#E9E9E9] pb-2">
-          <span className="text-xs font-bold text-[#171717]">Add New Staff Member</span>
-          <button
-            type="button"
-            onClick={function () {
-              setShowAddForm(false);
-            }}
-            className="text-2xs text-[#777777] hover:text-[#171717] cursor-pointer transition-colors"
-          >
-            Cancel
-          </button>
-        </div>
+        <div className="text-sm font-semibold text-[#171717]">Add staff member</div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input
             label="Username"
             value={newUsername}
@@ -175,12 +164,12 @@ export function UserManagementModal(props) {
               setNewRole(e.target.value);
             }}
           >
-            <option value="CASHIER">CASHIER (POS &amp; Returns)</option>
-            <option value="OWNER">OWNER (Full Admin Access)</option>
+            <option value="CASHIER">Cashier</option>
+            <option value="OWNER">Owner</option>
           </Select>
 
           <Input
-            label="Security PIN (4-8 digits)"
+            label="PIN (4–8 digits)"
             type="password"
             inputMode="numeric"
             maxLength={8}
@@ -225,11 +214,6 @@ export function UserManagementModal(props) {
   } else {
     staffListContent = users.map(function renderUserRow(user) {
       const isSelf = props.currentUser && props.currentUser.user_id === user.user_id;
-      let roleBadgeTone = "blue";
-      if (user.role === "CASHIER") {
-        roleBadgeTone = "amber";
-      }
-
       let activeTone = "red";
       let activeLabel = "Inactive";
       let toggleLabel = "Activate";
@@ -266,7 +250,7 @@ export function UserManagementModal(props) {
       return (
         <div
           key={user.user_id}
-          className="flex items-center justify-between p-3.5 hover:bg-[#EEEEED]/50 transition-colors"
+          className="flex flex-col gap-2.5 p-3 hover:bg-[#EEEEED]/50 transition-colors sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EEEEED] text-xs font-bold text-[#171717]">
@@ -283,9 +267,13 @@ export function UserManagementModal(props) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <Badge tone={roleBadgeTone}>{user.role}</Badge>
-            <Badge tone={activeTone}>{activeLabel}</Badge>
+          <div className="flex flex-wrap items-center justify-end gap-2 pl-11 sm:shrink-0 sm:pl-0">
+            <span className="text-2xs font-medium capitalize text-[#777777]">
+              {user.role.toLowerCase()}
+            </span>
+            <Badge tone={activeTone} className="px-2 py-0.5 text-2xs">
+              {activeLabel}
+            </Badge>
             {toggleButton}
           </div>
         </div>
@@ -300,13 +288,10 @@ export function UserManagementModal(props) {
       title="Staff & User Management"
       size="lg"
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         {errorElement}
 
-        <div className="flex items-center justify-between">
-          <div className="text-xs text-[#777777]">
-            Manage cashier and owner accounts with terminal PIN access.
-          </div>
+        <div className="flex justify-end">
           {addCashierButton}
         </div>
 
