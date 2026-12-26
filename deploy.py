@@ -1,14 +1,12 @@
-import subprocess
 import sys
+import subprocess
 from pathlib import Path
-
 
 ROOT_DIR = Path(__file__).resolve().parent
 COMMANDS = (
     ["docker", "compose", "pull"],
     ["docker", "compose", "up", "-d", "--remove-orphans"],
 )
-
 
 def main():
     for command in COMMANDS:
@@ -22,7 +20,6 @@ def main():
             return result.returncode
 
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
