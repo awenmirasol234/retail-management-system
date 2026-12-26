@@ -12,8 +12,59 @@ import {
 import { getRequestActor } from "../auth/middleware.js";
 import { createProductImageUpload } from "./image-upload.js";
 
-function getCreatedBy(request, fallback) {
-  return getRequestActor(request, fallback).created_by;
+function createImportStream(response, wantsStream) {
+  function writeEvent(payload) {
+    if (!wantsStream) {
+      return;
+    }
+    response.write(JSON.stringify(payload) + "\n");
+  }
+
+  if (!wantsStream) {
+    return {
+      onProgress: null,
+      writeEvent: writeEvent
+    };
+  }
+
+  response.status(200);
+  response.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+  response.setHeader("Cache-Control", "no-cache");
+  if (typeof response.flushHeaders === "function") {
+    response.flushHeaders();
+  }
+
+  return {
+    writeEvent: writeEvent,
+    onProgress: function handleImportProgress(progress) {
+      writeEvent(Object.assign({ type: "progress" }, progress));
+    }
+  };
+}
+
+function executeProductImport(useCases, request, isXlsx, onProgress) {
+  const createdBy = getRequestActor(request, "system").created_by;
+  const updateExisting =
+    request.body &&
+    (request.body.update_existing === "true" ||
+      request.body.update_existing === true ||
+      request.body.update_existing === "1");
+
+  const payload = {
+    fileType: "csv",
+    update_existing: updateExisting,
+    created_by: createdBy,
+    onProgress: onProgress
+  };
+
+  if (isXlsx) {
+    payload.fileType = "xlsx";
+    payload.fileBuffer = request.file.buffer;
+  } else {
+    payload.csvText = request.file.buffer.toString("utf-8");
+  }
+
+  return useCases.importProductsFromCsv(payload);
 }
 
 export function createInventoryRouter(dependencies) {
@@ -91,59 +142,20 @@ export function createInventoryRouter(dependencies) {
         throw new ValidationError("Only Excel (.xlsx) and CSV (.csv) files are supported for product import");
       }
 
-      const createdBy = getCreatedBy(request, "system");
-      const updateExisting =
-        request.body &&
-        (request.body.update_existing === "true" ||
-          request.body.update_existing === true ||
-          request.body.update_existing === "1");
-
       const acceptHeader = request.headers.accept || "";
       const wantsStream = acceptHeader.includes("application/x-ndjson");
-
-      function writeStreamEvent(payload) {
-        if (!wantsStream) {
-          return;
-        }
-        response.write(JSON.stringify(payload) + "\n");
-      }
-
-      let onProgress = null;
-      if (wantsStream) {
-        response.status(200);
-        response.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
-        response.setHeader("Cache-Control", "no-cache");
-        if (typeof response.flushHeaders === "function") {
-          response.flushHeaders();
-        }
-        onProgress = function handleImportProgress(progress) {
-          writeStreamEvent(Object.assign({ type: "progress" }, progress));
-        };
-      }
+      const stream = createImportStream(response, wantsStream);
 
       try {
-        let result;
-        if (isXlsx) {
-          result = await dependencies.useCases.importProductsFromCsv({
-            fileBuffer: request.file.buffer,
-            fileType: "xlsx",
-            update_existing: updateExisting,
-            created_by: createdBy,
-            onProgress: onProgress
-          });
-        } else {
-          const csvText = request.file.buffer.toString("utf-8");
-          result = await dependencies.useCases.importProductsFromCsv({
-            csvText: csvText,
-            fileType: "csv",
-            update_existing: updateExisting,
-            created_by: createdBy,
-            onProgress: onProgress
-          });
-        }
+        const result = await executeProductImport(
+          dependencies.useCases,
+          request,
+          isXlsx,
+          stream.onProgress
+        );
 
         if (wantsStream) {
-          writeStreamEvent({
+          stream.writeEvent({
             type: "complete",
             stage: "completed",
             percent: 100,
@@ -162,7 +174,7 @@ export function createInventoryRouter(dependencies) {
           if (error instanceof DomainError) {
             message = error.message;
           }
-          writeStreamEvent({
+          stream.writeEvent({
             type: "error",
             message: message
           });
@@ -195,7 +207,7 @@ export function createInventoryRouter(dependencies) {
 
   router.post("/products", async function createProduct(request, response) {
     const body = requireObjectBody(request.body);
-    const createdBy = getCreatedBy(request, body.created_by || "system");
+    const createdBy = getRequestActor(request, body.created_by || "system").created_by;
     const created = await dependencies.useCases.createProduct(
       Object.assign({}, body, { created_by: createdBy })
     );
@@ -295,7 +307,7 @@ export function createInventoryRouter(dependencies) {
 
   router.post("/inventory/stock-in", async function stockIn(request, response) {
     const body = requireObjectBody(request.body);
-    const createdBy = getCreatedBy(request, body.created_by || "system");
+    const createdBy = getRequestActor(request, body.created_by || "system").created_by;
     const result = await dependencies.useCases.stockIn(
       Object.assign({}, body, { created_by: createdBy })
     );
@@ -304,7 +316,7 @@ export function createInventoryRouter(dependencies) {
 
   router.post("/inventory/adjust", async function adjustStock(request, response) {
     const body = requireObjectBody(request.body);
-    const createdBy = getCreatedBy(request, body.created_by || "system");
+    const createdBy = getRequestActor(request, body.created_by || "system").created_by;
     const result = await dependencies.useCases.adjustStock(
       Object.assign({}, body, { created_by: createdBy })
     );

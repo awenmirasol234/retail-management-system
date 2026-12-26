@@ -151,219 +151,128 @@ function resolveCorsOrigin(config) {
   return process.env.CORS_ORIGIN;
 }
 
-export function createApp(options) {
-  let config = options;
-  if (!config) {
-    config = {};
-  }
-
-  const corsMiddleware = createCorsMiddleware({
-    origins: resolveCorsOrigin(config)
-  });
-  const database = config.database || openSqliteDatabase(config.databasePath);
-  const features = createFeatureConfig(config);
-  const backendRoot = path.resolve(import.meta.dirname, "..");
-  const uploadsDir = config.uploadsDir || path.join(backendRoot, "uploads");
-  const idGenerator = config.idGenerator || createDefaultIdGenerator();
-  const clock = config.clock || createSystemClock();
-  const authCrypto = config.authCrypto || createAuthCrypto();
-  const unitOfWork = createSqliteUnitOfWork(database);
-  const productRepository = createSqliteProductRepository(database);
-  const sellingOptionRepository = createSqliteSellingOptionRepository(database);
-  const inventoryTransactionRepository = createSqliteInventoryTransactionRepository(database);
-  const categoryRepository = createSqliteCategoryRepository(database);
-  const supplierRepository = createSqliteSupplierRepository(database);
-  const unitRepository = createSqliteUnitRepository(database);
-  const customerRepository = createSqliteCustomerRepository(database);
-  const creditTransactionRepository = createSqliteCreditTransactionRepository(database);
-  const salesRepository = createSqliteSalesRepository(database);
-  const reportsRepository = createSqliteReportsRepository(database);
-  const userRepository = createSqliteUserRepository(database);
-  const sessionRepository = createSqliteSessionRepository(database, authCrypto);
-  const shiftRepository = createSqliteShiftRepository(database);
-  const cashMovementRepository = createSqliteCashMovementRepository(database);
-  const settingsRepository = createSqliteSettingsRepository(database, clock);
-  const expenseRepository = createSqliteExpenseRepository(database);
-  const databaseBackupService = createSqliteBackupService({
-    database: database,
-    databasePath: config.databasePath,
-    idGenerator: idGenerator
-  });
-  const productImageService = createProductImageService({
-    uploadsDir: uploadsDir,
-    fetchImpl: config.fetch,
-    dnsLookup: config.dnsLookup
-  });
-  const rateLimiter = createInMemoryRateLimiter({
-    nowMilliseconds: clock.nowMilliseconds
-  });
-
-  const sharedDeps = {
-    idGenerator: idGenerator,
-    clock: clock,
-    authCrypto: authCrypto,
-    unitOfWork: unitOfWork,
-    productRepository: productRepository,
-    sellingOptionRepository: sellingOptionRepository,
-    inventoryTransactionRepository: inventoryTransactionRepository,
-    categoryRepository: categoryRepository,
-    supplierRepository: supplierRepository,
-    unitRepository: unitRepository,
-    customerRepository: customerRepository,
-    creditTransactionRepository: creditTransactionRepository,
-    salesRepository: salesRepository,
-    reportsRepository: reportsRepository,
-    userRepository: userRepository,
-    sessionRepository: sessionRepository,
-    shiftRepository: shiftRepository,
-    cashMovementRepository: cashMovementRepository,
-    settingsRepository: settingsRepository,
-    expenseRepository: expenseRepository,
-    databaseBackupService: databaseBackupService,
-    rateLimiter: rateLimiter,
-    features: features,
-    setupToken: config.setupToken || process.env.SETUP_TOKEN || ""
+function createRepositories(database, dependencies) {
+  return {
+    productRepository: createSqliteProductRepository(database),
+    sellingOptionRepository: createSqliteSellingOptionRepository(database),
+    inventoryTransactionRepository: createSqliteInventoryTransactionRepository(database),
+    categoryRepository: createSqliteCategoryRepository(database),
+    supplierRepository: createSqliteSupplierRepository(database),
+    unitRepository: createSqliteUnitRepository(database),
+    customerRepository: createSqliteCustomerRepository(database),
+    creditTransactionRepository: createSqliteCreditTransactionRepository(database),
+    salesRepository: createSqliteSalesRepository(database),
+    reportsRepository: createSqliteReportsRepository(database),
+    userRepository: createSqliteUserRepository(database),
+    sessionRepository: createSqliteSessionRepository(database, dependencies.authCrypto),
+    shiftRepository: createSqliteShiftRepository(database),
+    cashMovementRepository: createSqliteCashMovementRepository(database),
+    settingsRepository: createSqliteSettingsRepository(database, dependencies.clock),
+    expenseRepository: createSqliteExpenseRepository(database)
   };
+}
 
+function createUseCases(sharedDeps, services) {
   const updateProduct = createUpdateProductUseCase(sharedDeps);
   const saveProductImage = createSaveProductImageUseCase({
-    imageService: productImageService,
+    imageService: services.productImageService,
     updateProduct: updateProduct
   });
   const importProductsDeps = Object.assign({}, sharedDeps, {
     saveProductImage: saveProductImage
   });
 
-  const inventoryUseCases = {
-    createProduct: createCreateProductUseCase(sharedDeps),
-    updateProduct: updateProduct,
-    deleteProduct: createDeleteProductUseCase(sharedDeps),
-    saveSellingOption: createSaveSellingOptionUseCase(sharedDeps),
-    stockIn: createStockInUseCase(sharedDeps),
-    adjustStock: createAdjustStockUseCase(sharedDeps),
-    getLowStockProducts: createGetLowStockProductsUseCase(sharedDeps),
-    listProducts: createListProductsUseCase(sharedDeps),
-    lookupBarcode: createLookupBarcodeUseCase(sharedDeps),
-    getProduct: createGetProductUseCase(sharedDeps),
-    listSellingOptions: createListSellingOptionsUseCase(sharedDeps),
-    listInventoryTransactions: createListInventoryTransactionsUseCase(sharedDeps),
-    listCategories: createListCategoriesUseCase(sharedDeps),
-    createCategory: createCreateCategoryUseCase(sharedDeps),
-    listSuppliers: createListSuppliersUseCase(sharedDeps),
-    createSupplier: createCreateSupplierUseCase(sharedDeps),
-    listUnits: createListUnitsUseCase(sharedDeps),
-    exportProductsToCsv: createExportProductsToCsvUseCase(sharedDeps),
-    exportProductsToXlsx: createExportProductsToXlsxUseCase(sharedDeps),
-    generateProductXlsxTemplate: createGenerateProductXlsxTemplateUseCase(sharedDeps),
-    importProductsFromCsv: createImportProductsFromCsvUseCase(importProductsDeps),
-    saveProductImage: saveProductImage
-  };
-
-  const salesUseCases = {
-    calculateCartTotals: createCalculateCartTotalsUseCase(sharedDeps),
-    processSale: createProcessSaleUseCase(sharedDeps),
-    processReturn: createProcessReturnUseCase(sharedDeps),
-    listSales: createListSalesUseCase(sharedDeps),
-    getSale: createGetSaleUseCase(sharedDeps)
-  };
-
-  const reportsUseCases = {
-    getSummary: createGetReportsSummaryUseCase(sharedDeps),
-    getTopProducts: createGetTopProductsUseCase(sharedDeps),
-    getDailyBreakdown: createGetDailyBreakdownUseCase(sharedDeps),
-    getCategorySales: createGetCategorySalesUseCase(sharedDeps),
-    getStockMovementReport: createGetStockMovementReportUseCase(sharedDeps),
-    getTransactionsReport: createGetTransactionsReportUseCase(sharedDeps)
-  };
-
-  const creditUseCases = {
-    createCustomer: createCreateCustomerUseCase(sharedDeps),
-    updateCustomer: createUpdateCustomerUseCase(sharedDeps),
-    getCustomer: createGetCustomerUseCase(sharedDeps),
-    listCustomers: createListCustomersUseCase(sharedDeps),
-    recordPayment: createRecordPaymentUseCase(sharedDeps),
-    listCreditTransactions: createListCreditTransactionsUseCase(sharedDeps)
-  };
-
-  const shiftsUseCases = {
-    openShift: createOpenShiftUseCase(sharedDeps),
-    getActiveShift: createGetActiveShiftUseCase(sharedDeps),
-    recordCashMovement: createRecordCashMovementUseCase(sharedDeps),
-    closeShift: createCloseShiftUseCase(sharedDeps),
-    getShift: createGetShiftUseCase(sharedDeps),
-    listShifts: createListShiftsUseCase(sharedDeps)
-  };
-
-  const authUseCases = {
-    getAuthStatus: createGetAuthStatusUseCase(sharedDeps),
-    setupInitialOwner: createSetupInitialOwnerUseCase(sharedDeps),
-    login: createLoginUseCase(sharedDeps),
-    logout: createLogoutUseCase(sharedDeps),
-    getCurrentUser: createGetCurrentUserUseCase(sharedDeps),
-    createUser: createCreateUserUseCase(sharedDeps),
-    updateUser: createUpdateUserUseCase(sharedDeps),
-    listUsers: createListUsersUseCase(sharedDeps),
-    changePin: createChangePinUseCase(sharedDeps)
-  };
-
-  const cloudSyncUploader =
-    config.cloudSyncUploader || createHttpCloudSyncUploader({ dnsLookup: config.dnsLookup });
   const syncDatabaseToCloudUseCase = createSyncDatabaseToCloudUseCase({
-    settingsRepository: settingsRepository,
-    databaseBackupService: databaseBackupService,
-    cloudSyncUploader: cloudSyncUploader,
-    clock: clock
+    settingsRepository: sharedDeps.settingsRepository,
+    databaseBackupService: sharedDeps.databaseBackupService,
+    cloudSyncUploader: services.cloudSyncUploader,
+    clock: sharedDeps.clock
   });
 
-  const settingsUseCases = {
-    getSettings: createGetSettingsUseCase(sharedDeps),
-    updateSettings: createUpdateSettingsUseCase(sharedDeps),
-    createDatabaseBackup: createCreateDatabaseBackupUseCase(sharedDeps),
-    syncDatabaseToCloud: syncDatabaseToCloudUseCase
+  return {
+    inventory: {
+      createProduct: createCreateProductUseCase(sharedDeps),
+      updateProduct: updateProduct,
+      deleteProduct: createDeleteProductUseCase(sharedDeps),
+      saveSellingOption: createSaveSellingOptionUseCase(sharedDeps),
+      stockIn: createStockInUseCase(sharedDeps),
+      adjustStock: createAdjustStockUseCase(sharedDeps),
+      getLowStockProducts: createGetLowStockProductsUseCase(sharedDeps),
+      listProducts: createListProductsUseCase(sharedDeps),
+      lookupBarcode: createLookupBarcodeUseCase(sharedDeps),
+      getProduct: createGetProductUseCase(sharedDeps),
+      listSellingOptions: createListSellingOptionsUseCase(sharedDeps),
+      listInventoryTransactions: createListInventoryTransactionsUseCase(sharedDeps),
+      listCategories: createListCategoriesUseCase(sharedDeps),
+      createCategory: createCreateCategoryUseCase(sharedDeps),
+      listSuppliers: createListSuppliersUseCase(sharedDeps),
+      createSupplier: createCreateSupplierUseCase(sharedDeps),
+      listUnits: createListUnitsUseCase(sharedDeps),
+      exportProductsToCsv: createExportProductsToCsvUseCase(sharedDeps),
+      exportProductsToXlsx: createExportProductsToXlsxUseCase(sharedDeps),
+      generateProductXlsxTemplate: createGenerateProductXlsxTemplateUseCase(sharedDeps),
+      importProductsFromCsv: createImportProductsFromCsvUseCase(importProductsDeps),
+      saveProductImage: saveProductImage
+    },
+    sales: {
+      calculateCartTotals: createCalculateCartTotalsUseCase(sharedDeps),
+      processSale: createProcessSaleUseCase(sharedDeps),
+      processReturn: createProcessReturnUseCase(sharedDeps),
+      listSales: createListSalesUseCase(sharedDeps),
+      getSale: createGetSaleUseCase(sharedDeps)
+    },
+    reports: {
+      getSummary: createGetReportsSummaryUseCase(sharedDeps),
+      getTopProducts: createGetTopProductsUseCase(sharedDeps),
+      getDailyBreakdown: createGetDailyBreakdownUseCase(sharedDeps),
+      getCategorySales: createGetCategorySalesUseCase(sharedDeps),
+      getStockMovementReport: createGetStockMovementReportUseCase(sharedDeps),
+      getTransactionsReport: createGetTransactionsReportUseCase(sharedDeps)
+    },
+    credit: {
+      createCustomer: createCreateCustomerUseCase(sharedDeps),
+      updateCustomer: createUpdateCustomerUseCase(sharedDeps),
+      getCustomer: createGetCustomerUseCase(sharedDeps),
+      listCustomers: createListCustomersUseCase(sharedDeps),
+      recordPayment: createRecordPaymentUseCase(sharedDeps),
+      listCreditTransactions: createListCreditTransactionsUseCase(sharedDeps)
+    },
+    shifts: {
+      openShift: createOpenShiftUseCase(sharedDeps),
+      getActiveShift: createGetActiveShiftUseCase(sharedDeps),
+      recordCashMovement: createRecordCashMovementUseCase(sharedDeps),
+      closeShift: createCloseShiftUseCase(sharedDeps),
+      getShift: createGetShiftUseCase(sharedDeps),
+      listShifts: createListShiftsUseCase(sharedDeps)
+    },
+    auth: {
+      getAuthStatus: createGetAuthStatusUseCase(sharedDeps),
+      setupInitialOwner: createSetupInitialOwnerUseCase(sharedDeps),
+      login: createLoginUseCase(sharedDeps),
+      logout: createLogoutUseCase(sharedDeps),
+      getCurrentUser: createGetCurrentUserUseCase(sharedDeps),
+      createUser: createCreateUserUseCase(sharedDeps),
+      updateUser: createUpdateUserUseCase(sharedDeps),
+      listUsers: createListUsersUseCase(sharedDeps),
+      changePin: createChangePinUseCase(sharedDeps)
+    },
+    settings: {
+      getSettings: createGetSettingsUseCase(sharedDeps),
+      updateSettings: createUpdateSettingsUseCase(sharedDeps),
+      createDatabaseBackup: createCreateDatabaseBackupUseCase(sharedDeps),
+      syncDatabaseToCloud: syncDatabaseToCloudUseCase
+    },
+    expenses: {
+      createExpense: createCreateExpenseUseCase(sharedDeps),
+      updateExpense: createUpdateExpenseUseCase(sharedDeps),
+      deleteExpense: createDeleteExpenseUseCase(sharedDeps),
+      getExpense: createGetExpenseUseCase(sharedDeps),
+      listExpenses: createListExpensesUseCase(sharedDeps)
+    }
   };
+}
 
-  const expensesUseCases = {
-    createExpense: createCreateExpenseUseCase(sharedDeps),
-    updateExpense: createUpdateExpenseUseCase(sharedDeps),
-    deleteExpense: createDeleteExpenseUseCase(sharedDeps),
-    getExpense: createGetExpenseUseCase(sharedDeps),
-    listExpenses: createListExpensesUseCase(sharedDeps)
-  };
-
-  const cloudSyncScheduler = createCloudSyncScheduler({
-    settingsRepository: settingsRepository,
-    syncDatabaseToCloud: syncDatabaseToCloudUseCase,
-    clock: clock
-  });
-  if (config.databasePath && config.databasePath !== ":memory:") {
-    cloudSyncScheduler.start();
-  }
-
-  const authMiddleware = createAuthMiddleware(authUseCases);
-
-  const app = express();
-  app.set("trust proxy", 1);
-  app.use(createSecurityHeadersMiddleware());
-  app.use(corsMiddleware);
-  app.use(express.json({ limit: "1mb" }));
-  app.use("/uploads", express.static(uploadsDir));
-  app.use(authMiddleware.authenticate);
-
-  app.get("/api/health", function healthCheck(request, response) {
-    response.json({ data: { status: "ok" } });
-  });
-  app.get("/api/capabilities", function capabilities(request, response) {
-    response.json({ data: getFeatureCapabilities(features) });
-  });
-
-  app.use("/api/auth", createAuthRouter(authUseCases));
-  app.use(
-    "/api/users",
-    createUsersRouter({
-      useCases: authUseCases,
-      authMiddleware: authMiddleware
-    })
-  );
+function configureRouteAccess(app, authMiddleware, features) {
   app.use("/api/customers", requireFeature(features, "customerCredit"));
   app.use("/api/shifts", requireFeature(features, "cashDrawer"));
   app.use("/api/settings/backup", requireFeature(features, "databaseBackup"));
@@ -388,97 +297,126 @@ export function createApp(options) {
   app.use("/api/expenses", requireAuthOrOwnerForWrite);
   app.use("/api/settings/backup", authMiddleware.requireRole([ROLES.OWNER]));
   app.use("/api/settings", requireAuthOrOwnerForWrite);
+}
+
+function mountRouters(app, useCases, authMiddleware, config, features) {
+  app.use("/api/auth", createAuthRouter(useCases.auth));
+  app.use(
+    "/api/users",
+    createUsersRouter({
+      useCases: useCases.auth,
+      authMiddleware: authMiddleware
+    })
+  );
+
+  configureRouteAccess(app, authMiddleware, features);
 
   app.use(
     "/api",
     createInventoryRouter({
-      useCases: inventoryUseCases,
+      useCases: useCases.inventory,
       fetch: config.fetch,
       dnsLookup: config.dnsLookup,
       features: features
     })
   );
-
-  app.use(
-    "/api",
-    createSalesRouter({
-      useCases: salesUseCases
-    })
-  );
-
-  app.use(
-    "/api",
-    createReportsRouter({
-      useCases: reportsUseCases
-    })
-  );
-
-  app.use(
-    "/api",
-    createCreditRouter({
-      useCases: creditUseCases
-    })
-  );
-
-  app.use(
-    "/api",
-    createShiftsRouter({
-      useCases: shiftsUseCases
-    })
-  );
-
-  app.use(
-    "/api",
-    createSettingsRouter({
-      useCases: settingsUseCases
-    })
-  );
-
-  app.use(
-    "/api",
-    createExpensesRouter({
-      useCases: expensesUseCases
-    })
-  );
+  app.use("/api", createSalesRouter({ useCases: useCases.sales }));
+  app.use("/api", createReportsRouter({ useCases: useCases.reports }));
+  app.use("/api", createCreditRouter({ useCases: useCases.credit }));
+  app.use("/api", createShiftsRouter({ useCases: useCases.shifts }));
+  app.use("/api", createSettingsRouter({ useCases: useCases.settings }));
+  app.use("/api", createExpensesRouter({ useCases: useCases.expenses }));
 
   app.use(function handleNotFound(request, response, next) {
     next(new NotFoundError("Route not found"));
   });
 
   app.use(createErrorHandler());
+}
+
+export function createApp(options) {
+  let config = options;
+  if (!config) {
+    config = {};
+  }
+
+  const database = config.database || openSqliteDatabase(config.databasePath);
+  const features = createFeatureConfig(config);
+  const backendRoot = path.resolve(import.meta.dirname, "..");
+  const uploadsDir = config.uploadsDir || path.join(backendRoot, "uploads");
+  const idGenerator = config.idGenerator || createDefaultIdGenerator();
+  const clock = config.clock || createSystemClock();
+  const authCrypto = config.authCrypto || createAuthCrypto();
+  const repositories = createRepositories(database, {
+    authCrypto: authCrypto,
+    clock: clock
+  });
+  const databaseBackupService = createSqliteBackupService({
+    database: database,
+    databasePath: config.databasePath,
+    idGenerator: idGenerator
+  });
+  const productImageService = createProductImageService({
+    uploadsDir: uploadsDir,
+    fetchImpl: config.fetch,
+    dnsLookup: config.dnsLookup
+  });
+  const cloudSyncUploader =
+    config.cloudSyncUploader || createHttpCloudSyncUploader({ dnsLookup: config.dnsLookup });
+
+  const sharedDeps = Object.assign(
+    {
+      idGenerator: idGenerator,
+      clock: clock,
+      authCrypto: authCrypto,
+      unitOfWork: createSqliteUnitOfWork(database),
+      databaseBackupService: databaseBackupService,
+      rateLimiter: createInMemoryRateLimiter({ nowMilliseconds: clock.nowMilliseconds }),
+      features: features,
+      setupToken: config.setupToken || process.env.SETUP_TOKEN || ""
+    },
+    repositories
+  );
+
+  const useCases = createUseCases(sharedDeps, {
+    productImageService: productImageService,
+    cloudSyncUploader: cloudSyncUploader
+  });
+
+  const cloudSyncScheduler = createCloudSyncScheduler({
+    settingsRepository: repositories.settingsRepository,
+    syncDatabaseToCloud: useCases.settings.syncDatabaseToCloud,
+    clock: clock
+  });
+  if (config.databasePath && config.databasePath !== ":memory:") {
+    cloudSyncScheduler.start();
+  }
+
+  const authMiddleware = createAuthMiddleware(useCases.auth);
+  const app = express();
+  app.set("trust proxy", 1);
+  app.use(createSecurityHeadersMiddleware());
+  app.use(createCorsMiddleware({ origins: resolveCorsOrigin(config) }));
+  app.use(express.json({ limit: "1mb" }));
+  app.use("/uploads", express.static(uploadsDir));
+  app.use(authMiddleware.authenticate);
+
+  app.get("/api/health", function healthCheck(request, response) {
+    response.json({ data: { status: "ok" } });
+  });
+  app.get("/api/capabilities", function capabilities(request, response) {
+    response.json({ data: getFeatureCapabilities(features) });
+  });
+
+  mountRouters(app, useCases, authMiddleware, config, features);
 
   return {
     app: app,
     database: database,
-    repositories: {
-      productRepository: productRepository,
-      sellingOptionRepository: sellingOptionRepository,
-      inventoryTransactionRepository: inventoryTransactionRepository,
-      categoryRepository: categoryRepository,
-      supplierRepository: supplierRepository,
-      unitRepository: unitRepository,
-      customerRepository: customerRepository,
-      creditTransactionRepository: creditTransactionRepository,
-      salesRepository: salesRepository,
-      reportsRepository: reportsRepository,
-      userRepository: userRepository,
-      sessionRepository: sessionRepository,
-      shiftRepository: shiftRepository,
-      cashMovementRepository: cashMovementRepository,
-      settingsRepository: settingsRepository,
-      expenseRepository: expenseRepository
-    },
-    useCases: {
-      inventory: inventoryUseCases,
-      sales: salesUseCases,
-      reports: reportsUseCases,
-      credit: creditUseCases,
-      auth: authUseCases,
-      shifts: shiftsUseCases,
-      settings: settingsUseCases,
-      expenses: expensesUseCases,
+    repositories: repositories,
+    useCases: Object.assign({}, useCases, {
       features: features,
       cloudSyncScheduler: cloudSyncScheduler
-    }
+    })
   };
 }

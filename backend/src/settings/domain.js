@@ -22,7 +22,7 @@ export class CloudSyncFailedError extends DomainError {
   }
 }
 
-export const VALID_CLOUD_SYNC_INTERVALS = ["OFF", "HOURLY", "DAILY"];
+const VALID_CLOUD_SYNC_INTERVALS = ["OFF", "HOURLY", "DAILY"];
 
 export const DEFAULT_STORE_SETTINGS = {
   id: "default",

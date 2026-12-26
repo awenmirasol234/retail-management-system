@@ -57,7 +57,7 @@ function validateShiftRules(paymentMethod, shiftId) {
   }
 }
 
-export function normalizeExpenseDate(value, fieldName) {
+function normalizeExpenseDate(value, fieldName) {
   const date = requireNonEmptyText(value, fieldName);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new ValidationError(fieldName + " must use YYYY-MM-DD format");

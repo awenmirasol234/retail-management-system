@@ -12,37 +12,33 @@ export const CASH_MOVEMENT_TYPES = {
   CASH_OUT: "CASH_OUT"
 };
 
-export function validateShiftStatus(status) {
+function validateShiftStatus(status) {
   if (status !== SHIFT_STATUSES.OPEN && status !== SHIFT_STATUSES.CLOSED) {
     throw new ValidationError("Invalid shift status: " + status);
   }
   return status;
 }
 
-export function validateCashMovementType(type) {
+function validateCashMovementType(type) {
   if (type !== CASH_MOVEMENT_TYPES.CASH_IN && type !== CASH_MOVEMENT_TYPES.CASH_OUT) {
     throw new ValidationError("Invalid cash movement type: " + type);
   }
   return type;
 }
 
-export function validateOpeningCash(value) {
-  const amountInt = toMoneyInt(value, "opening_cash");
+function validateNonNegativeMoney(value, fieldName) {
+  const amountInt = toMoneyInt(value, fieldName);
   if (amountInt < 0) {
-    throw new ValidationError("opening_cash cannot be negative");
+    throw new ValidationError(fieldName + " cannot be negative");
   }
   return fromMoneyInt(amountInt);
 }
 
 export function validateActualCash(value) {
-  const amountInt = toMoneyInt(value, "actual_cash");
-  if (amountInt < 0) {
-    throw new ValidationError("actual_cash cannot be negative");
-  }
-  return fromMoneyInt(amountInt);
+  return validateNonNegativeMoney(value, "actual_cash");
 }
 
-export function validateMovementAmount(value) {
+function validateMovementAmount(value) {
   const amountInt = toMoneyInt(value, "amount");
   if (amountInt <= 0) {
     throw new ValidationError("amount must be greater than zero");
@@ -93,7 +89,7 @@ export function createCashierShiftEntity(input) {
   const userId = requireNonEmptyText(input.user_id, "user_id");
   const openedAt = requireNonEmptyText(input.opened_at, "opened_at");
   const closedAt = normalizeOptionalText(input.closed_at, "closed_at");
-  const openingCash = validateOpeningCash(input.opening_cash);
+  const openingCash = validateNonNegativeMoney(input.opening_cash, "opening_cash");
 
   const expectedCash = readOptionalMoney(input.expected_cash, "expected_cash");
   let actualCash = null;
