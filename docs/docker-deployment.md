@@ -17,12 +17,12 @@ Docker Compose orchestrates two container services and one persistent volume:
         ↓ (Private Compose Network: backend:3001)
   [ backend (Node.js Express API) ]
         ↓
-  [ store_data Volume: /data/store.db & /data/uploads ]
+  [ rms-data Volume: /data/store.db & /data/uploads ]
 ```
 
 - **`frontend`**: Runs Nginx, serves the Vite production build, and proxies `/api` and `/uploads` to `backend:3001`. Publicly exposed on host port `8080`.
 - **`backend`**: Node.js Express API listening on private port `3001`. Does not expose ports directly to the host.
-- **`store_data`**: Named volume mounted to `/data` across containers, storing `store.db` and uploaded images in `/data/uploads`.
+- **`rms-data`**: Named volume mounted to `/data` across containers, storing `store.db` and uploaded images in `/data/uploads`.
 
 ---
 
@@ -78,8 +78,8 @@ The script creates an `OWNER` account in the configured database. The new owner 
 The CI workflow at `.github/workflows/ci.yml` runs on pushes to `main`. It runs
 both test suites, then publishes successful Docker builds to GitHub Container
 Registry (GHCR):
-- `ghcr.io/awenmirasol234/retail-management-system-backend`
-- `ghcr.io/awenmirasol234/retail-management-system-frontend`
+- `ghcr.io/awenmirasol234/rms-backend`
+- `ghcr.io/awenmirasol234/rms-frontend`
 
 After CI completes successfully, the separate `.github/workflows/cd.yml`
 workflow sends an authenticated `POST` request to the deployment webhook. Add
@@ -294,7 +294,7 @@ Set `IMAGE_TAG` to the desired earlier SHA or release tag and re-run:
 IMAGE_TAG=sha-previous docker compose pull
 IMAGE_TAG=sha-previous docker compose up -d
 ```
-*Note: SQLite data in `store_data` is preserved during rollbacks.*
+*Note: SQLite data in `rms-data` is preserved during rollbacks.*
 
 ---
 
@@ -328,7 +328,7 @@ docker compose restart frontend
   docker compose down -v
   ```
   > [!CAUTION]
-  > `docker compose down -v` permanently deletes the `store_data` volume containing the SQLite database and all uploaded product images. Never run this on active systems.
+  > `docker compose down -v` permanently deletes the `rms-data` volume containing the SQLite database and all uploaded product images. Never run this on active systems.
 
 ---
 
@@ -339,7 +339,7 @@ The root `compose.yaml` passes these required values to the backend:
 | Variable | Container Value | Description |
 | :--- | :--- | :--- |
 | `PORT` | `3001` | Internal HTTP listening port |
-| `DATABASE_PATH` | `/data/store.db` | Absolute SQLite database file path on the `store_data` volume |
+| `DATABASE_PATH` | `/data/store.db` | Absolute SQLite database file path on the `rms-data` volume |
 | `UPLOADS_DIR` | `/data/uploads` | Directory for product image attachments |
 | `SETUP_TOKEN` | empty | When set, first-time owner setup requires this token; leave empty only on trusted networks |
 

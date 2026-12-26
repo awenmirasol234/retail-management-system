@@ -86,4 +86,4 @@ Verify each item before committing or submitting changes:
 When working with Docker Compose:
 
 - Consult [docs/docker-deployment.md](docs/docker-deployment.md) before executing container operations.
-- Never run `docker compose down -v` on production or shared environments without confirmed backups, as it permanently removes the `store_data` volume containing the SQLite database and product uploads.
+- Never run `docker compose down -v` on production or shared environments without confirmed backups, as it permanently removes the `rms-data` volume containing the SQLite database and product uploads.

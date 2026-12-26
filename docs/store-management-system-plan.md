@@ -113,6 +113,6 @@ Execute tests before every commit:
   API instances against the same database file without an external locking
   strategy.
 - Docker persists both the SQLite database and uploaded product images in the
-  `store_data` volume.
+  `rms-data` volume.
 - The backend must remain private behind the frontend proxy unless CORS and
   network exposure are explicitly reviewed.

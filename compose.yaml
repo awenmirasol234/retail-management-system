@@ -1,7 +1,7 @@
 services:
   frontend:
-    container_name: retail-management-system-frontend
-    image: ghcr.io/awenmirasol234/retail-management-system-frontend:${IMAGE_TAG:-latest}
+    container_name: rms-frontend
+    image: ghcr.io/awenmirasol234/rms-frontend:${IMAGE_TAG:-latest}
     build: ./frontend
     restart: unless-stopped
     ports:
@@ -14,10 +14,12 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    networks:
+      - rms-network
 
   backend:
-    container_name: retail-management-system-backend
-    image: ghcr.io/awenmirasol234/retail-management-system-backend:${IMAGE_TAG:-latest}
+    container_name: rms-backend
+    image: ghcr.io/awenmirasol234/rms-backend:${IMAGE_TAG:-latest}
     build: ./backend
     restart: unless-stopped
     environment:
@@ -26,12 +28,19 @@ services:
       UPLOADS_DIR: /data/uploads
       SETUP_TOKEN: ${SETUP_TOKEN:-}
     volumes:
-      - store_data:/data
+      - rms-data:/data
     healthcheck:
       test: ["CMD", "node", "healthcheck.js"]
       interval: 10s
       timeout: 3s
       retries: 5
+    networks:
+      - rms-network
+
+networks:
+  rms-network:
+    name: rms-network
 
 volumes:
-  store_data:
+  rms-data:
+    name: rms-data
