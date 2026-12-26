@@ -6,7 +6,17 @@ coverage
 .env
 .env.*
 .git
+.gitignore
 .npm
+.vscode
+.idea
+Dockerfile
+.dockerignore
+*.md
+vitest.config.*
+tmp
+temp
+*.tmp
 *.log
 *.tgz
 npm-debug.log*
