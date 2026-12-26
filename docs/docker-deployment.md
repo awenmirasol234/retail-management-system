@@ -17,12 +17,12 @@ Docker Compose orchestrates two container services and one persistent volume:
         ↓ (Private Compose Network: backend:3001)
   [ backend (Node.js Express API) ]
         ↓
-  [ rms-data Volume: /data/store.db & /data/uploads ]
+  [ rms-data Volume: /data/rms.db & /data/uploads ]
 ```
 
 - **`frontend`**: Runs Nginx, serves the Vite production build, and proxies `/api` and `/uploads` to `backend:3001`. Publicly exposed on host port `8080`.
 - **`backend`**: Node.js Express API listening on private port `3001`. Does not expose ports directly to the host.
-- **`rms-data`**: Named volume mounted to `/data` across containers, storing `store.db` and uploaded images in `/data/uploads`.
+- **`rms-data`**: Named volume mounted to `/data` across containers, storing `rms.db` and uploaded images in `/data/uploads`.
 
 ---
 
@@ -339,7 +339,7 @@ The root `compose.yaml` passes these required values to the backend:
 | Variable | Container Value | Description |
 | :--- | :--- | :--- |
 | `PORT` | `3001` | Internal HTTP listening port |
-| `DATABASE_PATH` | `/data/store.db` | Absolute SQLite database file path on the `rms-data` volume |
+| `DATABASE_PATH` | `/data/rms.db` | Absolute SQLite database file path on the `rms-data` volume |
 | `UPLOADS_DIR` | `/data/uploads` | Directory for product image attachments |
 | `SETUP_TOKEN` | empty | When set, first-time owner setup requires this token; leave empty only on trusted networks |
 

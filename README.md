@@ -39,7 +39,7 @@ The backend requires `PORT`, `DATABASE_PATH`, and `UPLOADS_DIR`. Default port is
 ```powershell
 cd backend
 $env:PORT="3001"
-$env:DATABASE_PATH="./data/store.db"
+$env:DATABASE_PATH="./data/rms.db"
 $env:UPLOADS_DIR="./uploads"
 npm start
 ```
@@ -48,7 +48,7 @@ npm start
 
 ```bash
 cd backend
-PORT=3001 DATABASE_PATH=./data/store.db UPLOADS_DIR=./uploads npm start
+PORT=3001 DATABASE_PATH=./data/rms.db UPLOADS_DIR=./uploads npm start
 ```
 
 ### Step 3: Start the Frontend Application

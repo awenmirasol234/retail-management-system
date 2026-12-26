@@ -37,7 +37,7 @@ function resolveSeedDatabasePath(targetDbPath) {
   if (targetDbPath) {
     return targetDbPath;
   }
-  return path.resolve(import.meta.dirname, "../../data/store.db");
+  return path.resolve(import.meta.dirname, "../../data/rms.db");
 }
 
 function clearSeedData(database) {

@@ -52,7 +52,7 @@ def main():
 
     backend_environment = os.environ.copy()
     backend_environment["PORT"] = "3001"
-    backend_environment["DATABASE_PATH"] = "./data/store.db"
+    backend_environment["DATABASE_PATH"] = "./data/rms.db"
     backend_environment["UPLOADS_DIR"] = "./uploads"
 
     processes = []
