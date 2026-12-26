@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createSqliteUnitOfWork, openSqliteDatabase } from "../src/db/sqlite.js";
-import { createDefaultIdGenerator } from "../src/shared/ports.js";
+import { applyMigrations, createSqliteUnitOfWork, openSqliteDatabase } from "../src/db/sqlite.js";
+import { createDefaultIdGenerator } from "../src/shared/domain/ports.js";
 import {
   createSqliteInventoryTransactionRepository,
   createSqliteProductRepository,
   createSqliteSellingOptionRepository
-} from "../src/inventory/sqlite-repo.js";
+} from "../src/modules/inventory/infrastructure/sqlite-repo.js";
 import {
   createCreateProductUseCase,
   createSaveSellingOptionUseCase
-} from "../src/inventory/product-use-cases.js";
-import { createStockInUseCase } from "../src/inventory/stock-use-cases.js";
-import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
-import { PAYMENT_METHODS } from "../src/sales/domain.js";
-import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
+} from "../src/modules/inventory/application/product-use-cases.js";
+import { createStockInUseCase } from "../src/modules/inventory/application/stock-use-cases.js";
+import { createSqliteSalesRepository } from "../src/modules/sales/infrastructure/sqlite-repo.js";
+import { PAYMENT_METHODS } from "../src/modules/sales/domain/domain.js";
+import { createProcessSaleUseCase } from "../src/modules/sales/application/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/modules/sales/application/return-use-cases.js";
 
 let activeDatabase = null;
 
@@ -171,5 +171,46 @@ describe("SQLite repositories and UnitOfWork", function () {
     releaseFirst();
     await Promise.all([first, second]);
     expect(secondStarted).toBe(true);
+  });
+
+  it("applies versioned migrations once and rolls back failed migrations", function () {
+    const database = openSqliteDatabase(":memory:");
+    activeDatabase = database;
+
+    const initialVersion = database.prepare("PRAGMA user_version").get().user_version;
+    expect(initialVersion).toBe(1);
+
+    let runs = 0;
+    const migrations = [
+      {
+        version: 2,
+        up(db) {
+          runs = runs + 1;
+          db.exec("CREATE TABLE migration_probe (id TEXT PRIMARY KEY)");
+        }
+      }
+    ];
+
+    expect(applyMigrations(database, migrations)).toBe(2);
+    expect(applyMigrations(database, migrations)).toBe(2);
+    expect(runs).toBe(1);
+
+    expect(function failMigration() {
+      applyMigrations(database, [
+        {
+          version: 3,
+          up(db) {
+            db.exec("CREATE TABLE should_rollback (id TEXT PRIMARY KEY)");
+            throw new Error("Migration boom");
+          }
+        }
+      ]);
+    }).toThrow("Migration boom");
+
+    expect(database.prepare("PRAGMA user_version").get().user_version).toBe(2);
+    const table = database
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'should_rollback'")
+      .get();
+    expect(table).toBeUndefined();
   });
 });

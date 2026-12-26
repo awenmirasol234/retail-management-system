@@ -9,9 +9,9 @@ import {
   SUPPLIERS,
   getMockProductImageUrl
 } from "./seed-data.js";
-import { toMoneyInt, toQuantityInt } from "../shared/decimal.js";
-import { createDefaultIdGenerator, createSystemClock } from "../shared/ports.js";
-import { formatReceiptNumber } from "../sales/domain.js";
+import { toMoneyInt, toQuantityInt } from "../shared/domain/decimal.js";
+import { createDefaultIdGenerator, createSystemClock } from "../shared/domain/ports.js";
+import { formatReceiptNumber } from "../modules/sales/domain/domain.js";
 
 function readSeedStats(database) {
   const unitCountRow = database.prepare("SELECT count(*) as count FROM product_units").get();

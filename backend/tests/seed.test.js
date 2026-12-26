@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { openSqliteDatabase } from "../src/db/sqlite.js";
 import { seedDatabase } from "../src/db/seed.js";
-import { createSystemClock } from "../src/shared/ports.js";
+import { createSystemClock } from "../src/shared/domain/ports.js";
 
 let activeDatabase = null;
 let activeTempDir = null;

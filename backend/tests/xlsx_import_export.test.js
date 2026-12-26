@@ -4,12 +4,12 @@ import {
   generateProductXlsxTemplate,
   generateProductsXlsx,
   parseXlsx
-} from "../src/shared/xlsx.js";
-import { createImportProductsFromCsvUseCase } from "../src/inventory/import-export-use-cases.js";
+} from "../src/shared/infrastructure/xlsx.js";
+import { createImportProductsFromCsvUseCase } from "../src/modules/inventory/application/import-export-use-cases.js";
 import {
   createExportProductsToXlsxUseCase,
   createGenerateProductXlsxTemplateUseCase
-} from "../src/inventory/export-use-cases.js";
+} from "../src/modules/inventory/application/export-use-cases.js";
 
 function createInMemoryDeps() {
   const products = new Map();

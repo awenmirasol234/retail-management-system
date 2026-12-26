@@ -38,7 +38,7 @@ Dependencies must strictly point inward:
    - Frontend UI (`frontend/src/pages/` and `frontend/src/components/`) renders views and delegates API operations to `frontend/src/api.js`.
    - Routes and UI components must never execute database queries or implement core business rules.
 
-Oversized modules use flat sibling files by responsibility, not subfolders. `inventory/` splits use cases into `product-use-cases.js`, `stock-use-cases.js`, `catalog-use-cases.js`, `import-export-use-cases.js`, and `export-use-cases.js`; CSV row/header validation lives in `csv-import-domain.js`; the product image upload factory lives in `image-upload.js`. `auth/` splits user management factories into `user-use-cases.js` with shared credential/user-field helpers in `user-helpers.js`.
+Each business module lives under `backend/src/modules/<module>/` with `module.js` at the module root and four explicit layer folders: `domain/`, `application/`, `infrastructure/`, and `presentation/`. Shared cross-cutting helpers live under `backend/src/shared/{domain,http,infrastructure}/`.
 
 Authentication use cases and the session repository receive the same auth-crypto adapter from `app.js`. Keep PIN hashing, token creation, and token hashing out of the auth domain module.
 
@@ -46,22 +46,24 @@ Authentication use cases and the session repository receive the same auth-crypto
 
 ## 2. Directory & Module Structure
 
-The project uses a flat, single-level module structure:
+The backend uses a modular monolith with layered architecture:
 
 ```text
 backend/src/
-├── shared/                  # Decimal helpers, errors, base validation, ID and clock ports, HTTP error handler
-├── db/                      # SQLite connection, schema.sql, UnitOfWork, seed execution, shared row-mapping helpers
-├── auth/                    # PIN hashing (scrypt), sessions, RBAC middleware, user routes, user management use cases
-├── inventory/               # Products, selling options, categories, suppliers, stock movements, CSV/XLSX import-export
-├── sales/                   # POS checkout (`sale-use-cases.js`), returns (`return-use-cases.js`), receipt sequencing
-├── credit/                  # Customers, credit limit enforcement, utang ledgers
-├── shifts/                  # Cashier shifts, cash movements, drawer reconciliation
-├── expenses/                # Expense records and linked cash movements
-├── reports/                 # Daily/monthly sales summaries, inventory valuation, profit metrics
-├── settings/                # Store settings, receipt config, SQLite backup, cloud sync
-├── app.js                   # Composition root: wires repos, use cases, middleware, routers
-└── server.js                # Environment configuration and HTTP listener entry point
+├── shared/
+│   ├── domain/              # Decimal helpers, errors, base validation, features, ID and clock ports
+│   ├── http/                # CORS, security headers, HTTP error handler
+│   └── infrastructure/      # CSV/XLSX helpers, URL SSRF security
+├── db/                      # SQLite connection, schema.sql, UnitOfWork, seed execution, row mapping
+├── modules/
+│   └── <module>/            # auth, inventory, sales, credit, shifts, expenses, reports, settings
+│       ├── module.js        # Module composition (wires repos, use cases, RBAC, and routes)
+│       ├── domain/          # Entities, business rules, domain errors, port contracts
+│       ├── application/     # Application use cases
+│       ├── infrastructure/  # SQLite repositories and external adapters
+│       └── presentation/    # Express routes and upload/auth middleware
+├── app.js                   # Composition root: registers modules and shared middleware
+└── server.js                # Environment configuration, HTTP listener, and graceful shutdown
 
 frontend/src/
 ├── api.js                   # Single REST API client for all Express endpoints

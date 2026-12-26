@@ -1,16 +1,16 @@
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseCsv, generateCsv } from "../src/shared/csv.js";
+import { parseCsv, generateCsv } from "../src/shared/infrastructure/csv.js";
 import {
   normalizeBaseUnit,
   validateProductCsvHeaders,
   validateProductCsvRows,
   PRODUCT_CSV_COLUMNS,
   REQUIRED_PRODUCT_CSV_COLUMNS
-} from "../src/inventory/csv-import-domain.js";
-import { createImportProductsFromCsvUseCase } from "../src/inventory/import-export-use-cases.js";
-import { createExportProductsToCsvUseCase } from "../src/inventory/export-use-cases.js";
+} from "../src/modules/inventory/domain/csv-import-domain.js";
+import { createImportProductsFromCsvUseCase } from "../src/modules/inventory/application/import-export-use-cases.js";
+import { createExportProductsToCsvUseCase } from "../src/modules/inventory/application/export-use-cases.js";
 import { createApp } from "../src/app.js";
 
 let activeServer = null;

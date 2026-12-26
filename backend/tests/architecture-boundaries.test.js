@@ -38,7 +38,8 @@ function findForbiddenImports(files, matchesLayer, forbiddenPatterns) {
   const violations = [];
   for (let fileIndex = 0; fileIndex < files.length; fileIndex++) {
     const filePath = files[fileIndex];
-    if (!matchesLayer(path.basename(filePath))) {
+    const normalizedPath = filePath.replace(/\\/g, "/");
+    if (!matchesLayer(normalizedPath)) {
       continue;
     }
     const specifiers = readImportSpecifiers(filePath);
@@ -55,16 +56,16 @@ function findForbiddenImports(files, matchesLayer, forbiddenPatterns) {
   return violations;
 }
 
-function isDomainFile(fileName) {
-  return fileName.endsWith("domain.js");
+function isDomainFile(filePath) {
+  return filePath.includes("/domain/");
 }
 
-function isUseCaseFile(fileName) {
-  return fileName.includes("use-cases.js");
+function isUseCaseFile(filePath) {
+  return filePath.includes("/application/");
 }
 
-function isRouteFile(fileName) {
-  return fileName === "routes.js";
+function isRouteFile(filePath) {
+  return filePath.includes("/presentation/");
 }
 
 const SOURCE_FILES = collectSourceFiles(SRC_DIR);
@@ -75,9 +76,10 @@ describe("Architecture boundaries", function () {
       "express",
       "node:sqlite",
       "sqlite-repo",
-      "use-cases.js",
-      "routes.js",
-      "../db/"
+      "/application/",
+      "/infrastructure/",
+      "/presentation/",
+      "/db/"
     ]);
     expect(violations).toEqual([]);
   });
@@ -87,8 +89,9 @@ describe("Architecture boundaries", function () {
       "express",
       "node:sqlite",
       "sqlite-repo",
-      "routes.js",
-      "../db/"
+      "../infrastructure/",
+      "/presentation/",
+      "/db/"
     ]);
     expect(violations).toEqual([]);
   });
@@ -97,7 +100,7 @@ describe("Architecture boundaries", function () {
     const violations = findForbiddenImports(SOURCE_FILES, isRouteFile, [
       "node:sqlite",
       "sqlite-repo",
-      "../db/"
+      "/db/"
     ]);
     expect(violations).toEqual([]);
   });

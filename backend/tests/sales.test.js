@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { ValidationError } from "../src/shared/errors.js";
-import { createCreateProductUseCase, createSaveSellingOptionUseCase } from "../src/inventory/product-use-cases.js";
+import { ValidationError } from "../src/shared/domain/errors.js";
+import { createCreateProductUseCase, createSaveSellingOptionUseCase } from "../src/modules/inventory/application/product-use-cases.js";
 import {
   calculateReturnRefundSplit,
   calculateSaleLine,
   formatReceiptNumber,
   PAYMENT_METHODS,
   validatePaymentBreakdown
-} from "../src/sales/domain.js";
+} from "../src/modules/sales/domain/domain.js";
 import {
   createCalculateCartTotalsUseCase,
   createProcessSaleUseCase
-} from "../src/sales/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
+} from "../src/modules/sales/application/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/modules/sales/application/return-use-cases.js";
 
 function createInMemorySalesDeps() {
   const products = new Map();

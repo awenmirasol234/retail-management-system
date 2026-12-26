@@ -99,8 +99,7 @@ For each request:
 - Keep database, HTTP, Express, and third-party code outside the domain layer.
 - Use dependency injection for repositories, clocks, ID generators, and unit-of-work implementations.
 - Keep each module focused on one business area.
-- Follow the existing flat module layout. Do not add nested folders inside a module or barrel `index.js` files.
-- If a module file becomes too large, split it into flat sibling files with clear responsibilities.
+- Follow the existing modular monolith layout with layered subfolders per module (`domain/`, `application/`, `infrastructure/`, `presentation/`) and `module.js` at the module root; do not add barrel `index.js` files.
 
 ## Repository Structure
 
@@ -109,13 +108,15 @@ Use the existing structure unless the requested change requires otherwise:
 ```text
 backend/
 ├── src/
-│   ├── shared/                  # Shared validation, errors, decimal helpers, and ports
-│   ├── db/                      # SQLite connection, schema, and unit of work
-│   ├── <module>/                # auth, inventory, sales, credit, shifts, or reports
-│   │   ├── domain.js            # Entities, rules, errors, and port contracts
-│   │   ├── use-cases.js         # Application workflows (flat sibling files when a module grows)
-│   │   ├── sqlite-repo.js       # SQLite adapter
-│   │   └── routes.js            # Express routes
+│   ├── shared/                  # Shared domain, http, and infrastructure helpers
+│   ├── db/                      # SQLite connection, schema, seed, and unit of work
+│   ├── modules/
+│   │   └── <module>/            # auth, inventory, sales, credit, shifts, expenses, reports, settings
+│   │       ├── module.js        # Module composition (repos, use cases, route mounting)
+│   │       ├── domain/          # Entities, rules, errors, and port contracts
+│   │       ├── application/     # Application use cases
+│   │       ├── infrastructure/  # SQLite adapters and external integrations
+│   │       └── presentation/    # Express routes and HTTP middleware
 │   ├── app.js                   # Composition root and middleware
 │   └── server.js                # HTTP server entry point
 └── tests/                       # Backend Vitest tests

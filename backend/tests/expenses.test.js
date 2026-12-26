@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { createExpenseEntity, EXPENSE_CATEGORIES } from "../src/expenses/domain.js";
+import { createExpenseEntity, EXPENSE_CATEGORIES } from "../src/modules/expenses/domain/domain.js";
 
 let activeServer = null;
 let activeDatabase = null;

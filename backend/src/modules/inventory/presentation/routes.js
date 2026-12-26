@@ -1,0 +1,368 @@
+import express from "express";
+import multer from "multer";
+import { DomainError, ValidationError } from "../../../shared/domain/errors.js";
+import { requireFeature } from "../../../shared/domain/features.js";
+import {
+  parseNonNegativeOffset,
+  parsePositiveLimit,
+  requireNonEmptyText,
+  requireObjectBody,
+  requireRouteParam
+} from "../../../shared/domain/validation.js";
+import { getRequestActor } from "../../auth/presentation/middleware.js";
+import { createProductImageUpload } from "./image-upload.js";
+
+function createImportStream(response, wantsStream) {
+  function writeEvent(payload) {
+    if (!wantsStream) {
+      return;
+    }
+    response.write(JSON.stringify(payload) + "\n");
+  }
+
+  if (!wantsStream) {
+    return {
+      onProgress: null,
+      writeEvent: writeEvent
+    };
+  }
+
+  response.status(200);
+  response.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+  response.setHeader("Cache-Control", "no-cache");
+  if (typeof response.flushHeaders === "function") {
+    response.flushHeaders();
+  }
+
+  return {
+    writeEvent: writeEvent,
+    onProgress: function handleImportProgress(progress) {
+      writeEvent(Object.assign({ type: "progress" }, progress));
+    }
+  };
+}
+
+function executeProductImport(useCases, request, isXlsx, onProgress) {
+  const createdBy = getRequestActor(request, "system").created_by;
+  const updateExisting =
+    request.body &&
+    (request.body.update_existing === "true" ||
+      request.body.update_existing === true ||
+      request.body.update_existing === "1");
+
+  const payload = {
+    fileType: "csv",
+    update_existing: updateExisting,
+    created_by: createdBy,
+    onProgress: onProgress
+  };
+
+  if (isXlsx) {
+    payload.fileType = "xlsx";
+    payload.fileBuffer = request.file.buffer;
+  } else {
+    payload.csvText = request.file.buffer.toString("utf-8");
+  }
+
+  return useCases.importProductsFromCsv(payload);
+}
+
+export function createInventoryRouter(dependencies) {
+  const router = express.Router();
+  const upload = createProductImageUpload();
+
+  const features = dependencies.features;
+  function featureMiddleware(featureName) {
+    if (!features) {
+      return function featureEnabledByDefault(request, response, next) {
+        next();
+      };
+    }
+    return requireFeature(features, featureName);
+  }
+
+  router.get("/products", async function listProducts(request, response) {
+    const products = await dependencies.useCases.listProducts({
+      limit: parsePositiveLimit(request.query.limit, undefined, "limit"),
+      offset: parseNonNegativeOffset(request.query.offset, undefined, "offset")
+    });
+    response.json({ data: products });
+  });
+
+  router.get("/products/export-csv", async function exportProductsCsv(request, response) {
+    const csvContent = await dependencies.useCases.exportProductsToCsv();
+    response.setHeader("Content-Type", "text/csv; charset=utf-8");
+    response.setHeader("Content-Disposition", 'attachment; filename="products_inventory.csv"');
+    response.send(csvContent);
+  });
+
+  router.get("/products/export-xlsx", async function exportProductsXlsx(request, response) {
+    const xlsxBuffer = await dependencies.useCases.exportProductsToXlsx();
+    response.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    response.setHeader(
+      "Content-Disposition",
+      'attachment; filename="products_inventory.xlsx"'
+    );
+    response.send(Buffer.from(xlsxBuffer));
+  });
+
+  router.get("/products/template-xlsx", async function downloadTemplateXlsx(request, response) {
+    const xlsxBuffer = await dependencies.useCases.generateProductXlsxTemplate();
+    response.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    response.setHeader(
+      "Content-Disposition",
+      'attachment; filename="product_import_template.xlsx"'
+    );
+    response.send(Buffer.from(xlsxBuffer));
+  });
+
+  const csvUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 }
+  });
+
+  router.post(
+    ["/products/import-csv", "/products/import"],
+    csvUpload.single("file"),
+    async function importProductsFile(request, response) {
+      if (!request.file) {
+        throw new ValidationError("File is required under field name 'file'");
+      }
+      const filename = request.file.originalname || "";
+      const lowerName = filename.toLowerCase();
+      const isXlsx = lowerName.endsWith(".xlsx");
+      const isCsv = lowerName.endsWith(".csv");
+      if (!isXlsx && !isCsv) {
+        throw new ValidationError("Only Excel (.xlsx) and CSV (.csv) files are supported for product import");
+      }
+
+      const acceptHeader = request.headers.accept || "";
+      const wantsStream = acceptHeader.includes("application/x-ndjson");
+      const stream = createImportStream(response, wantsStream);
+
+      try {
+        const result = await executeProductImport(
+          dependencies.useCases,
+          request,
+          isXlsx,
+          stream.onProgress
+        );
+
+        if (wantsStream) {
+          stream.writeEvent({
+            type: "complete",
+            stage: "completed",
+            percent: 100,
+            processed: result.imported_count,
+            total: result.imported_count,
+            data: result
+          });
+          response.end();
+          return;
+        }
+
+        response.status(201).json({ data: result });
+      } catch (error) {
+        if (wantsStream) {
+          let message = "Import failed";
+          if (error instanceof DomainError) {
+            message = error.message;
+          }
+          stream.writeEvent({
+            type: "error",
+            message: message
+          });
+          response.end();
+          return;
+        }
+        throw error;
+      }
+    }
+  );
+
+  router.get("/products/low-stock", async function listLowStock(request, response) {
+    const products = await dependencies.useCases.getLowStockProducts();
+    response.json({ data: products });
+  });
+
+  router.get("/products/barcode/:barcode", async function lookupBarcode(request, response) {
+    const match = await dependencies.useCases.lookupBarcode({
+      barcode: requireRouteParam(request.params, "barcode")
+    });
+    response.json({ data: match });
+  });
+
+  router.get("/products/:productId", async function getProduct(request, response) {
+    const product = await dependencies.useCases.getProduct({
+      product_id: requireRouteParam(request.params, "productId")
+    });
+    response.json({ data: product });
+  });
+
+  router.post("/products", async function createProduct(request, response) {
+    const body = requireObjectBody(request.body);
+    const createdBy = getRequestActor(request, body.created_by || "system").created_by;
+    const created = await dependencies.useCases.createProduct(
+      Object.assign({}, body, { created_by: createdBy })
+    );
+    response.status(201).json({ data: created });
+  });
+
+  router.patch("/products/:productId", async function updateProduct(request, response) {
+    const payload = Object.assign({}, requireObjectBody(request.body), {
+      product_id: requireRouteParam(request.params, "productId")
+    });
+    const updated = await dependencies.useCases.updateProduct(payload);
+    response.json({ data: updated });
+  });
+
+  router.delete("/products/:productId", async function deleteProduct(request, response) {
+    const deleted = await dependencies.useCases.deleteProduct({
+      product_id: requireRouteParam(request.params, "productId")
+    });
+    response.json({ data: deleted });
+  });
+
+  router.post(
+    "/products/:productId/image",
+    featureMiddleware("productImages"),
+    upload.single("image"),
+    async function uploadProductImage(request, response) {
+      if (!request.file) {
+        throw new ValidationError("Image file is required under field name 'image'");
+      }
+      const productId = requireRouteParam(request.params, "productId");
+      const updated = await dependencies.useCases.saveProductImage({
+        product_id: productId,
+        buffer: request.file.buffer
+      });
+      response.json({ data: updated });
+    }
+  );
+
+  router.post(
+    "/products/:productId/image-url",
+    featureMiddleware("productImages"),
+    async function saveProductImageUrl(request, response) {
+      const body = requireObjectBody(request.body);
+      const url = requireNonEmptyText(body.url, "url");
+      const productId = requireRouteParam(request.params, "productId");
+
+      const updated = await dependencies.useCases.saveProductImage({
+        product_id: productId,
+        url: url
+      });
+      response.json({ data: updated });
+    }
+  );
+
+  router.get(
+    "/products/:productId/options",
+    featureMiddleware("sellingOptions"),
+    async function listSellingOptions(request, response) {
+      const options = await dependencies.useCases.listSellingOptions({
+        product_id: requireRouteParam(request.params, "productId")
+      });
+      response.json({ data: options });
+    }
+  );
+
+  router.post(
+    "/products/:productId/options",
+    featureMiddleware("sellingOptions"),
+    async function createOption(request, response) {
+      const payload = Object.assign({}, requireObjectBody(request.body), {
+        product_id: requireRouteParam(request.params, "productId")
+      });
+      const saved = await dependencies.useCases.saveSellingOption(payload);
+      response.status(201).json({ data: saved });
+    }
+  );
+
+  router.patch(
+    "/products/:productId/options/:optionId",
+    featureMiddleware("sellingOptions"),
+    async function updateOption(request, response) {
+      const payload = Object.assign({}, requireObjectBody(request.body), {
+        product_id: requireRouteParam(request.params, "productId"),
+        option_id: requireRouteParam(request.params, "optionId")
+      });
+      const saved = await dependencies.useCases.saveSellingOption(payload);
+      response.json({ data: saved });
+    }
+  );
+
+  router.get("/products/:productId/transactions", async function listInventoryTransactions(request, response) {
+    const transactions = await dependencies.useCases.listInventoryTransactions({
+      product_id: requireRouteParam(request.params, "productId")
+    });
+    response.json({ data: transactions });
+  });
+
+  router.post("/inventory/stock-in", async function stockIn(request, response) {
+    const body = requireObjectBody(request.body);
+    const createdBy = getRequestActor(request, body.created_by || "system").created_by;
+    const result = await dependencies.useCases.stockIn(
+      Object.assign({}, body, { created_by: createdBy })
+    );
+    response.status(201).json({ data: result });
+  });
+
+  router.post("/inventory/adjust", async function adjustStock(request, response) {
+    const body = requireObjectBody(request.body);
+    const createdBy = getRequestActor(request, body.created_by || "system").created_by;
+    const result = await dependencies.useCases.adjustStock(
+      Object.assign({}, body, { created_by: createdBy })
+    );
+    response.status(201).json({ data: result });
+  });
+
+  router.get(
+    "/categories",
+    featureMiddleware("catalogExtras"),
+    async function listCategories(request, response) {
+      const categories = await dependencies.useCases.listCategories();
+      response.json({ data: categories });
+    }
+  );
+
+  router.post(
+    "/categories",
+    featureMiddleware("catalogExtras"),
+    async function createCategory(request, response) {
+      const category = await dependencies.useCases.createCategory(requireObjectBody(request.body));
+      response.status(201).json({ data: category });
+    }
+  );
+
+  router.get(
+    "/suppliers",
+    featureMiddleware("catalogExtras"),
+    async function listSuppliers(request, response) {
+      const suppliers = await dependencies.useCases.listSuppliers();
+      response.json({ data: suppliers });
+    }
+  );
+
+  router.post(
+    "/suppliers",
+    featureMiddleware("catalogExtras"),
+    async function createSupplier(request, response) {
+      const supplier = await dependencies.useCases.createSupplier(requireObjectBody(request.body));
+      response.status(201).json({ data: supplier });
+    }
+  );
+
+  router.get("/units", async function listUnits(request, response) {
+    const units = await dependencies.useCases.listUnits();
+    response.json({ data: units });
+  });
+
+  return router;
+}

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { openSqliteDatabase, createSqliteUnitOfWork } from "../src/db/sqlite.js";
-import { createDefaultIdGenerator, createSystemClock } from "../src/shared/ports.js";
-import { ValidationError, NotFoundError } from "../src/shared/errors.js";
+import { createDefaultIdGenerator, createSystemClock } from "../src/shared/domain/ports.js";
+import { ValidationError, NotFoundError } from "../src/shared/domain/errors.js";
 import {
   CREDIT_TRANSACTION_TYPES,
   createCustomerEntity,
   createCreditTransactionEntity
-} from "../src/credit/domain.js";
+} from "../src/modules/credit/domain/domain.js";
 import {
   createCreateCustomerUseCase,
   createUpdateCustomerUseCase,
@@ -14,20 +14,20 @@ import {
   createListCustomersUseCase,
   createRecordPaymentUseCase,
   createListCreditTransactionsUseCase
-} from "../src/credit/use-cases.js";
+} from "../src/modules/credit/application/use-cases.js";
 import {
   createSqliteCustomerRepository,
   createSqliteCreditTransactionRepository
-} from "../src/credit/sqlite-repo.js";
+} from "../src/modules/credit/infrastructure/sqlite-repo.js";
 import {
   createSqliteProductRepository,
   createSqliteSellingOptionRepository,
   createSqliteInventoryTransactionRepository
-} from "../src/inventory/sqlite-repo.js";
-import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
-import { createSqliteShiftRepository } from "../src/shifts/sqlite-repo.js";
-import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
+} from "../src/modules/inventory/infrastructure/sqlite-repo.js";
+import { createSqliteSalesRepository } from "../src/modules/sales/infrastructure/sqlite-repo.js";
+import { createSqliteShiftRepository } from "../src/modules/shifts/infrastructure/sqlite-repo.js";
+import { createProcessSaleUseCase } from "../src/modules/sales/application/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/modules/sales/application/return-use-cases.js";
 
 function setupCreditTestEnv() {
   const database = openSqliteDatabase(":memory:");

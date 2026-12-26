@@ -21,6 +21,28 @@ const runtime = createApp({
   uploadsDir: uploadsDir
 });
 
-runtime.app.listen(portValue, function onStarted() {
+const server = runtime.app.listen(portValue, function onStarted() {
   console.log("Store Management API running on http://localhost:" + String(portValue));
+});
+
+let shuttingDown = false;
+
+function shutdown(signal) {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
+  console.log("Received " + signal + ", shutting down gracefully...");
+  server.close(function onServerClosed() {
+    runtime.close();
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", function onSigTerm() {
+  shutdown("SIGTERM");
+});
+
+process.on("SIGINT", function onSigInt() {
+  shutdown("SIGINT");
 });

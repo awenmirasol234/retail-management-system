@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConflictError, ValidationError } from "../src/shared/errors.js";
+import { ConflictError, ValidationError } from "../src/shared/domain/errors.js";
 import {
   calculateStockInBaseQuantity,
   createInventoryTransactionEntity,
@@ -7,17 +7,17 @@ import {
   createSellingOptionEntity,
   INVENTORY_TRANSACTION_TYPES,
   isProductLowStock
-} from "../src/inventory/domain.js";
+} from "../src/modules/inventory/domain/domain.js";
 import {
   createDeleteProductUseCase,
   createCreateProductUseCase,
   createSaveSellingOptionUseCase
-} from "../src/inventory/product-use-cases.js";
+} from "../src/modules/inventory/application/product-use-cases.js";
 import {
   createAdjustStockUseCase,
   createGetLowStockProductsUseCase,
   createStockInUseCase
-} from "../src/inventory/stock-use-cases.js";
+} from "../src/modules/inventory/application/stock-use-cases.js";
 
 function createInMemoryInventoryDeps() {
   const products = new Map();

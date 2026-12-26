@@ -21,15 +21,51 @@ function prepareDatabaseDirectory(targetPath) {
   fs.mkdirSync(folderPath, { recursive: true });
 }
 
+const CURRENT_SCHEMA_VERSION = 1;
+
 function configureDatabase(database, targetPath) {
   if (targetPath !== ":memory:") {
     database.exec("PRAGMA journal_mode = WAL");
+    database.exec("PRAGMA synchronous = NORMAL");
+    database.exec("PRAGMA busy_timeout = 5000");
   }
   database.exec("PRAGMA foreign_keys = ON");
 }
 
+function getUserVersion(database) {
+  const row = database.prepare("PRAGMA user_version").get();
+  if (!row || typeof row.user_version !== "number") {
+    return 0;
+  }
+  return row.user_version;
+}
+
+export function applyMigrations(database, migrations) {
+  let version = getUserVersion(database);
+  const list = migrations || [];
+  for (let index = 0; index < list.length; index = index + 1) {
+    const migration = list[index];
+    if (migration.version > version) {
+      database.exec("BEGIN IMMEDIATE");
+      try {
+        migration.up(database);
+        database.exec("PRAGMA user_version = " + String(migration.version));
+        database.exec("COMMIT");
+        version = migration.version;
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+    }
+  }
+  return version;
+}
+
 function initializeSchema(database) {
   database.exec(SCHEMA_SQL);
+  if (getUserVersion(database) < CURRENT_SCHEMA_VERSION) {
+    database.exec("PRAGMA user_version = " + String(CURRENT_SCHEMA_VERSION));
+  }
 }
 
 export function openSqliteDatabase(databasePath) {

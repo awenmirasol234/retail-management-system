@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createSqliteUnitOfWork, openSqliteDatabase } from "../src/db/sqlite.js";
-import { createDefaultIdGenerator, createSystemClock } from "../src/shared/ports.js";
+import { createDefaultIdGenerator, createSystemClock } from "../src/shared/domain/ports.js";
 import {
   ConflictError,
   NotFoundError,
   UnauthorizedError,
   ValidationError
-} from "../src/shared/errors.js";
+} from "../src/shared/domain/errors.js";
 import {
   ROLES,
   sanitizeUser,
@@ -14,26 +14,26 @@ import {
   validatePin,
   validateRole,
   validateUsername
-} from "../src/auth/domain.js";
-import { createAuthCrypto } from "../src/auth/crypto.js";
+} from "../src/modules/auth/domain/domain.js";
+import { createAuthCrypto } from "../src/modules/auth/infrastructure/crypto.js";
 import {
   createSqliteSessionRepository,
   createSqliteUserRepository
-} from "../src/auth/sqlite-repo.js";
-import { createInMemoryRateLimiter } from "../src/auth/rate-limiter.js";
+} from "../src/modules/auth/infrastructure/sqlite-repo.js";
+import { createInMemoryRateLimiter } from "../src/modules/auth/infrastructure/rate-limiter.js";
 import {
   createGetAuthStatusUseCase,
   createGetCurrentUserUseCase,
   createLoginUseCase,
   createLogoutUseCase,
   createSetupInitialOwnerUseCase
-} from "../src/auth/use-cases.js";
+} from "../src/modules/auth/application/use-cases.js";
 import {
   createChangePinUseCase,
   createCreateUserUseCase,
   createListUsersUseCase,
   createUpdateUserUseCase
-} from "../src/auth/user-use-cases.js";
+} from "../src/modules/auth/application/user-use-cases.js";
 
 describe("Auth Domain", function () {
   it("bounds failed-login rate limiter records", function () {
