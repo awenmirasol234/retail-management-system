@@ -83,7 +83,6 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
       await cleanSeedDatabase(database);
     }
 
-    // 0. Seed Base Units
     const insertUnitStmt = database.prepare(`
       INSERT OR IGNORE INTO product_units (unit_id, unit_name, is_active)
       VALUES (?, ?, 1)
@@ -93,7 +92,6 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
       insertUnitStmt.run("unit_" + String(unitIndex + 1), unitName);
     }
 
-    // 1. Seed Categories
     const insertCatStmt = database.prepare(`
       INSERT INTO product_categories (category_id, category_name, description, is_active)
       VALUES (?, ?, ?, 1)
@@ -119,7 +117,6 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
       DELETE FROM product_categories WHERE category_id IN ('cat_noodles', 'cat_coffee_milk', 'cat_rice_cooking', 'cat_laundry_home');
     `);
 
-    // 2. Seed Suppliers
     const insertSupStmt = database.prepare(`
       INSERT OR IGNORE INTO suppliers (supplier_id, supplier_name, contact_person, phone, address, is_active)
       VALUES (?, ?, ?, ?, ?, 1)
@@ -135,7 +132,6 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
       );
     }
 
-    // 3. Seed Products and Selling Options
     const insertProdStmt = database.prepare(`
       INSERT INTO products (
         product_id, category_id, product_name, barcode, description,
@@ -208,7 +204,6 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
         nowIso
       );
 
-      // Initial stock-in movement (only if not already recorded)
       if (stockInt > 0) {
         const existingTx = findInitTxStmt.get(item.id);
         if (!existingTx) {
@@ -225,7 +220,6 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
         }
       }
 
-      // Selling options (upsert to preserve existing option_id and foreign key integrity)
       if (item.options && item.options.length > 0) {
         for (let optionIndex = 0; optionIndex < item.options.length; optionIndex = optionIndex + 1) {
           const optionItem = item.options[optionIndex];
@@ -259,7 +253,6 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
       }
     }
 
-  // 4. Seed Sample Completed Sales Transactions (12 sales across today and yesterday)
   const insertSaleStmt = database.prepare(`
     INSERT OR IGNORE INTO sales_transactions (
       sale_id, receipt_number, shift_id, customer_id, payment_method,
@@ -334,7 +327,6 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
     }
   }
 
-  // Keep receipt numbering ahead of the seeded sales.
   const receiptSequenceStmt = database.prepare(`
     INSERT INTO receipt_sequences (business_date, last_sequence)
     VALUES (?, ?)
@@ -349,7 +341,6 @@ export async function seedDatabase(targetDbPath, shouldClean, shouldSeedDemoData
   }
 }
 
-// Direct CLI invocation
 const isMain = process.argv[1] && process.argv[1].endsWith("seed.js");
 if (isMain) {
   const databasePath = process.env.DATABASE_PATH;

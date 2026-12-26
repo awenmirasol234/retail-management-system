@@ -115,7 +115,6 @@ describe("seedDatabase", function () {
     expect(firstStats.selling_options).toBe(16);
     expect(firstStats.inventory_transactions).toBe(48);
 
-    // Record a sale referencing an existing selling option to test foreign key stability
     activeDatabase = openSqliteDatabase(databasePath);
     const sampleOption = activeDatabase
       .prepare("SELECT option_id, product_id FROM product_selling_options LIMIT 1")
@@ -144,7 +143,6 @@ describe("seedDatabase", function () {
     activeDatabase.close();
     activeDatabase = null;
 
-    // Re-seed should not crash with foreign key constraint failure or duplicate transactions
     const secondStats = await seedDatabase(databasePath, false, true);
     expect(secondStats.products).toBe(50);
     expect(secondStats.selling_options).toBe(16);

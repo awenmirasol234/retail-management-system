@@ -330,7 +330,6 @@ describe("Inventory CSV Use Cases (In-Memory Unit Tests)", function () {
     expect(result.created_count).toBe(2);
     expect(result.updated_count).toBe(0);
 
-    // Products saved
     const products = await deps.productRepository.listAll();
     expect(products.length).toBe(2);
     expect(products[0].product_name).toBe("Lucky Me Pancit Canton 60g");
@@ -340,18 +339,15 @@ describe("Inventory CSV Use Cases (In-Memory Unit Tests)", function () {
     expect(products[1].product_name).toBe("San Marino Corned Tuna 180g");
     expect(products[1].image_url).toBeNull();
 
-    // Categories auto-created
     const noodlesCat = await deps.categoryRepository.findByName("Noodles");
     expect(noodlesCat).not.toBeNull();
     expect(noodlesCat.category_name).toBe("Noodles");
 
-    // Stock-in transaction recorded
     expect(deps.transactions.length).toBe(2);
     expect(deps.transactions[0].transaction_type).toBe("STOCK_IN");
     expect(deps.transactions[0].reference_number).toBe("CSV-IMPORT");
     expect(deps.transactions[0].quantity).toBe(50);
 
-    // Test Export
     const exportedCsv = await exportUseCase();
     expect(exportedCsv).toContain('"product_name","barcode","category"');
     expect(exportedCsv).toContain('"image_url"');
@@ -364,7 +360,6 @@ describe("Inventory CSV Use Cases (In-Memory Unit Tests)", function () {
     const deps = createInMemoryDeps();
     const importUseCase = createImportProductsFromCsvUseCase(deps);
 
-    // Pre-insert product with stock 10
     deps.products.set("prod-existing", {
       product_id: "prod-existing",
       product_name: "Original Name",
@@ -404,7 +399,6 @@ describe("Inventory CSV Use Cases (In-Memory Unit Tests)", function () {
     expect(updated.cost_price).toBe(12);
     expect(updated.current_stock).toBe(15);
 
-    // Stock increased by 5 (15 - 10) -> STOCK_IN transaction
     expect(deps.transactions.length).toBe(1);
     expect(deps.transactions[0].transaction_type).toBe("STOCK_IN");
     expect(deps.transactions[0].quantity).toBe(5);

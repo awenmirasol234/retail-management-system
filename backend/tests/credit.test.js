@@ -194,11 +194,9 @@ describe("Credit Customer Use Cases & Repositories", function () {
       credit_limit: 1000
     });
 
-    // Manually set initial balance to simulate existing utang
     const customerWithDebt = Object.assign({}, customer, { current_balance: 350 });
     await env.repositories.customerRepository.save(customerWithDebt);
 
-    // Record partial payment
     const paymentResult = await env.useCases.recordPayment({
       customer_id: customer.customer_id,
       amount: 150,
@@ -210,7 +208,6 @@ describe("Credit Customer Use Cases & Repositories", function () {
     expect(paymentResult.credit_transaction.amount).toBe(150);
     expect(paymentResult.credit_transaction.type).toBe("PAYMENT");
 
-    // Check transaction history
     const history = await env.useCases.listCreditTransactions({
       customer_id: customer.customer_id
     });
@@ -218,7 +215,6 @@ describe("Credit Customer Use Cases & Repositories", function () {
     expect(history[0].amount).toBe(150);
     expect(history[0].type).toBe("PAYMENT");
 
-    // Pay remaining balance
     const finalPayment = await env.useCases.recordPayment({
       customer_id: customer.customer_id,
       amount: 200,
@@ -226,7 +222,6 @@ describe("Credit Customer Use Cases & Repositories", function () {
     });
     expect(finalPayment.customer.current_balance).toBe(0);
 
-    // Reject payment when balance is zero
     await expect(function () {
       return env.useCases.recordPayment({
         customer_id: customer.customer_id,
@@ -362,7 +357,6 @@ describe("POS Credit Sale & Return Integration", function () {
   it("processes CREDIT sale, updates customer balance, creates CHARGE transaction, and enforces credit_limit", async function () {
     const env = setupCreditTestEnv();
 
-    // Create a product with stock
     const product = {
       product_id: "prod-1",
       category_id: null,
@@ -383,13 +377,11 @@ describe("POS Credit Sale & Return Integration", function () {
     };
     await env.repositories.productRepository.save(product);
 
-    // Create a customer with 100 limit
     const customer = await env.useCases.createCustomer({
       full_name: "Tessie",
       credit_limit: 100
     });
 
-    // Attempt sale of 2 bottles = 130 (exceeds 100 credit limit)
     await expect(function () {
       return env.useCases.processSale({
         items: [{ product_id: product.product_id, quantity: 2 }],
@@ -399,7 +391,6 @@ describe("POS Credit Sale & Return Integration", function () {
       });
     }).rejects.toThrow(ValidationError);
 
-    // Sale of 1 bottle = 65 (within 100 limit)
     const saleResult = await env.useCases.processSale({
       items: [{ product_id: product.product_id, quantity: 1 }],
       payment_method: "CREDIT",
@@ -413,13 +404,11 @@ describe("POS Credit Sale & Return Integration", function () {
     expect(saleResult.credit_transaction.amount).toBe(65);
     expect(saleResult.credit_transaction.type).toBe("CHARGE");
 
-    // Check customer balance increased
     const updatedCustomer = await env.useCases.getCustomer({
       customer_id: customer.customer_id
     });
     expect(updatedCustomer.current_balance).toBe(65);
 
-    // Process return on the credit sale -> refunds credit balance
     const returnResult = await env.useCases.processReturn({
       sale_id: saleResult.sale.sale_id,
       items: [
@@ -435,7 +424,6 @@ describe("POS Credit Sale & Return Integration", function () {
     expect(returnResult.return_record.credit_refund_amount).toBe(65);
     expect(returnResult.return_record.cash_refund_amount).toBe(0);
 
-    // Balance should be restored back to 0
     const customerAfterReturn = await env.useCases.getCustomer({
       customer_id: customer.customer_id
     });

@@ -273,10 +273,9 @@ export function validateProductCsvRows(parsedRows, existingProducts, existingOpt
   const validatedRecords = [];
 
   for (let i = 0; i < parsedRows.length; i = i + 1) {
-    const rowNum = i + 2; // Line 1 is headers; line 2 is first data row
+    const rowNum = i + 2;
     const row = normalizeCsvRowKeys(parsedRows[i]);
 
-    // 1. product_name (Required)
     const rawName = row["product_name"];
     let productName = "";
     if (typeof rawName === "string") {
@@ -288,14 +287,12 @@ export function validateProductCsvRows(parsedRows, existingProducts, existingOpt
       errors.push('Row ' + rowNum + ': "product_name" cannot exceed 255 characters.');
     }
 
-    // 2. base_unit (Required)
     const rawUnit = row["base_unit"];
     const baseUnit = normalizeBaseUnit(rawUnit);
     if (!baseUnit || baseUnit.length === 0) {
       errors.push('Row ' + rowNum + ': "base_unit" is required and cannot be empty.');
     }
 
-    // 3. selling_price (Required, number > 0)
     const rawSellingPrice = row["selling_price"];
     let sellingPrice = NaN;
     if (rawSellingPrice !== undefined && rawSellingPrice !== null && String(rawSellingPrice).trim() !== "") {
@@ -305,32 +302,26 @@ export function validateProductCsvRows(parsedRows, existingProducts, existingOpt
       errors.push('Row ' + rowNum + ': "selling_price" is required and must be a valid number greater than zero.');
     }
 
-    // 4. cost_price (Optional, number >= 0, default 0)
     const costResult = parseOptionalCsvNumber(row, "cost_price", rowNum, errors);
     const costPrice = costResult.value;
 
-    // 5. current_stock (Optional, number >= 0, default 0)
     const stockResult = parseOptionalCsvNumber(row, "current_stock", rowNum, errors);
     const currentStock = stockResult.value;
     const stockProvided = stockResult.provided;
 
-    // 6. reorder_level (Optional, number >= 0, default 0)
     const reorderResult = parseOptionalCsvNumber(row, "reorder_level", rowNum, errors);
     const reorderLevel = reorderResult.value;
 
-    // 7. allow_custom_amount (Optional, boolean, default false)
     const allowCustomAmount = parseCsvBoolean(row["allow_custom_amount"], false);
     if (allowCustomAmount === null) {
       errors.push('Row ' + rowNum + ': "allow_custom_amount" must be a boolean (true/false).');
     }
 
-    // 8. is_active (Optional, boolean, default true)
     const isActive = parseCsvBoolean(row["is_active"], true);
     if (isActive === null) {
       errors.push('Row ' + rowNum + ': "is_active" must be a boolean (true/false).');
     }
 
-    // 9. barcode (Optional string, unique if provided)
     const barcode = readOptionalCsvText(row["barcode"]);
     validateCsvBarcode({
       barcode: barcode,
@@ -342,7 +333,6 @@ export function validateProductCsvRows(parsedRows, existingProducts, existingOpt
       errors: errors
     });
 
-    // Optional text columns
     const category = readOptionalCsvText(row["category"]);
     const description = readOptionalCsvText(row["description"]);
     const imageUrl = readOptionalCsvText(row["image_url"]);

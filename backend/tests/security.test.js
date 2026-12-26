@@ -125,12 +125,10 @@ describe("Security Features & Hardening", function () {
   it("handles first-time owner setup and rejects duplicate setup attempts", async function () {
     const server = await startSecurityTestServer();
 
-    // Check status
     const statusBefore = await requestJson(server.baseUrl, "GET", "/api/auth/status");
     expect(statusBefore.status).toBe(200);
     expect(statusBefore.body.data.is_setup_required).toBe(true);
 
-    // Initial setup
     const setupRes = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
       username: "owner",
       full_name: "Maria Santos",
@@ -140,7 +138,6 @@ describe("Security Features & Hardening", function () {
     expect(setupRes.body.data.user.role).toBe("OWNER");
     expect(setupRes.body.data.token).toBeDefined();
 
-    // Duplicate setup must fail
     const duplicateRes = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
       username: "owner2",
       full_name: "Second Owner",
@@ -153,14 +150,12 @@ describe("Security Features & Hardening", function () {
   it("enforces brute-force rate limiting on login after consecutive failures", async function () {
     const server = await startSecurityTestServer();
 
-    // Setup initial owner
     await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
       username: "owner",
       full_name: "Maria Santos",
       pin: "1234"
     });
 
-    // 5 invalid attempts
     for (let index = 0; index < 5; index = index + 1) {
       const failRes = await requestJson(server.baseUrl, "POST", "/api/auth/login", {
         username: "owner",
@@ -170,7 +165,6 @@ describe("Security Features & Hardening", function () {
       expect(failRes.body.error.code).toBe("UNAUTHORIZED");
     }
 
-    // 6th attempt should be blocked by rate limiter
     const blockedRes = await requestJson(server.baseUrl, "POST", "/api/auth/login", {
       username: "Owner",
       pin: "1234"
@@ -182,7 +176,6 @@ describe("Security Features & Hardening", function () {
   it("enforces Role-Based Access Control (RBAC) across endpoints", async function () {
     const server = await startSecurityTestServer();
 
-    // 1. Initial owner setup
     const setupRes = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
       username: "owner",
       full_name: "Maria Santos",
@@ -190,7 +183,6 @@ describe("Security Features & Hardening", function () {
     });
     const ownerToken = setupRes.body.data.token;
 
-    // 2. Owner creates a Cashier account
     const createCashierRes = await requestJson(
       server.baseUrl,
       "POST",
@@ -205,19 +197,16 @@ describe("Security Features & Hardening", function () {
     );
     expect(createCashierRes.status).toBe(201);
 
-    // 3. Cashier logs in
     const cashierLogin = await requestJson(server.baseUrl, "POST", "/api/auth/login", {
       username: "cashier1",
       pin: "5678"
     });
     const cashierToken = cashierLogin.body.data.token;
 
-    // 4. Unauthenticated request to protected reports endpoint -> 401
     const unauthReports = await requestJson(server.baseUrl, "GET", "/api/reports/summary");
     expect(unauthReports.status).toBe(401);
     expect(unauthReports.body.error.code).toBe("UNAUTHORIZED");
 
-    // 5. Cashier request to reports endpoint -> 403 Forbidden
     const cashierReports = await requestJson(
       server.baseUrl,
       "GET",
@@ -228,7 +217,6 @@ describe("Security Features & Hardening", function () {
     expect(cashierReports.status).toBe(403);
     expect(cashierReports.body.error.code).toBe("FORBIDDEN");
 
-    // 6. Owner request to reports endpoint -> 200 OK
     const ownerReports = await requestJson(
       server.baseUrl,
       "GET",
@@ -238,7 +226,6 @@ describe("Security Features & Hardening", function () {
     );
     expect(ownerReports.status).toBe(200);
 
-    // 7. Cashier attempting to create users -> 403 Forbidden
     const cashierCreateUser = await requestJson(
       server.baseUrl,
       "POST",
@@ -253,7 +240,6 @@ describe("Security Features & Hardening", function () {
     );
     expect(cashierCreateUser.status).toBe(403);
 
-    // 8. Cashier accessing POS sales -> allowed
     const listSalesRes = await requestJson(
       server.baseUrl,
       "GET",
@@ -264,7 +250,6 @@ describe("Security Features & Hardening", function () {
     expect(listSalesRes.status).toBe(200);
     expect(Array.isArray(listSalesRes.body.data)).toBe(true);
 
-    // 9. Logout invalidates session
     const logoutRes = await requestJson(
       server.baseUrl,
       "POST",
@@ -274,7 +259,6 @@ describe("Security Features & Hardening", function () {
     );
     expect(logoutRes.status).toBe(200);
 
-    // After logout, accessing with old token returns 401
     const afterLogoutRes = await requestJson(
       server.baseUrl,
       "GET",

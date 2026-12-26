@@ -1,4 +1,3 @@
-// Static demo data used by seed.js.
 
 export const BASE_UNITS = [
   "Piece (pc)",
@@ -180,7 +179,6 @@ export const SUPPLIERS = [
 ];
 
 export const PRODUCTS = [
-  // Canned Goods (7)
   {
     id: "prod_01",
     category_id: "cat_canned",
@@ -261,12 +259,11 @@ export const PRODUCTS = [
     unit: "piece",
     cost: "23.00",
     price: "30.00",
-    stock: "6", // Low stock alert
+    stock: "6",
     reorder: "10",
     supplier_id: "sup_urc"
   },
 
-  // Instant Food (7)
   {
     id: "prod_08",
     category_id: "cat_instant_food",
@@ -379,12 +376,11 @@ export const PRODUCTS = [
     unit: "piece",
     cost: "16.00",
     price: "21.00",
-    stock: "0", // Out of stock test
+    stock: "0",
     reorder: "15",
     supplier_id: "sup_urc"
   },
 
-  // Beverages & Drinks (7)
   {
     id: "prod_15",
     category_id: "cat_beverages",
@@ -478,7 +474,6 @@ export const PRODUCTS = [
     supplier_id: "sup_smb"
   },
 
-  // Beverages (including coffee and powdered drinks)
   {
     id: "prod_22",
     category_id: "cat_beverages",
@@ -563,12 +558,11 @@ export const PRODUCTS = [
     unit: "sachet",
     cost: "8.50",
     price: "11.00",
-    stock: "7", // Low stock alert
+    stock: "7",
     reorder: "15",
     supplier_id: "sup_urc"
   },
 
-  // Biscuits & Snacks (6)
   {
     id: "prod_28",
     category_id: "cat_biscuits_crackers",
@@ -650,7 +644,6 @@ export const PRODUCTS = [
     supplier_id: "sup_urc"
   },
 
-  // Rice, Cooking Oil & Condiments (6)
   {
     id: "prod_34",
     category_id: "cat_rice_grains",
@@ -772,7 +765,6 @@ export const PRODUCTS = [
     ]
   },
 
-  // Personal Care & Toiletries (6)
   {
     id: "prod_41",
     category_id: "cat_personal_care",
@@ -837,7 +829,7 @@ export const PRODUCTS = [
     unit: "sachet",
     cost: "6.50",
     price: "9.00",
-    stock: "0", // Out of stock test
+    stock: "0",
     reorder: "20",
     supplier_id: "sup_pg_unilever"
   },
@@ -849,12 +841,11 @@ export const PRODUCTS = [
     unit: "piece",
     cost: "70.00",
     price: "89.00",
-    stock: "3", // Low stock alert
+    stock: "3",
     reorder: "5",
     supplier_id: "sup_pg_unilever"
   },
 
-  // Laundry & Household Cleaning (4)
   {
     id: "prod_47",
     category_id: "cat_laundry_cleaning",
@@ -1100,102 +1091,100 @@ export function getMockProductImageUrl(item) {
 }
 
 export const SAMPLE_SALES = [
-  // Today's sales
   {
     items: [
-      { id: "prod_08", qty: 2, price: 1700, cost: 1320 }, // Lucky Me Beef noodles
-      { id: "prod_22", qty: 4, price: 500, cost: 300 }    // Nescafe Original
+      { id: "prod_08", qty: 2, price: 1700, cost: 1320 },
+      { id: "prod_22", qty: 4, price: 500, cost: 300 }
     ],
     cashPaid: 7000,
     hoursAgo: 1
   },
   {
     items: [
-      { id: "prod_15", qty: 1, price: 7200, cost: 5900 }, // Pepsi 1.5L
-      { id: "prod_31", qty: 1, price: 4000, cost: 3100 }  // Piattos
+      { id: "prod_15", qty: 1, price: 7200, cost: 5900 },
+      { id: "prod_31", qty: 1, price: 4000, cost: 3100 }
     ],
     cashPaid: 15000,
     hoursAgo: 2
   },
   {
     items: [
-      { id: "prod_34", qty: 2, price: 6000, cost: 4800 }, // Jasponica rice
-      { id: "prod_36", qty: 1, price: 2600, cost: 1900 }, // Silver Swan
-      { id: "prod_40", qty: 3, price: 700, cost: 450 }    // Magic Sarap
+      { id: "prod_34", qty: 2, price: 6000, cost: 4800 },
+      { id: "prod_36", qty: 1, price: 2600, cost: 1900 },
+      { id: "prod_40", qty: 3, price: 700, cost: 450 }
     ],
     cashPaid: 20000,
     hoursAgo: 3
   },
   {
     items: [
-      { id: "prod_01", qty: 3, price: 2900, cost: 2250 }, // Ligo sardines
-      { id: "prod_28", qty: 5, price: 800, cost: 550 }    // SkyFlakes
+      { id: "prod_01", qty: 3, price: 2900, cost: 2250 },
+      { id: "prod_28", qty: 5, price: 800, cost: 550 }
     ],
     cashPaid: 15000,
     hoursAgo: 4
   },
   {
     items: [
-      { id: "prod_41", qty: 1, price: 4500, cost: 3500 }, // Bioderm soap
-      { id: "prod_42", qty: 2, price: 900, cost: 650 },   // Cream Silk sachet
-      { id: "prod_47", qty: 2, price: 1400, cost: 1000 }   // Surf sachet
+      { id: "prod_41", qty: 1, price: 4500, cost: 3500 },
+      { id: "prod_42", qty: 2, price: 900, cost: 650 },
+      { id: "prod_47", qty: 2, price: 1400, cost: 1000 }
     ],
     cashPaid: 12000,
     hoursAgo: 5
   },
   {
     items: [
-      { id: "prod_19", qty: 2, price: 5800, cost: 4600 }, // San Miguel flavored beer
-      { id: "prod_33", qty: 2, price: 2300, cost: 1700 }  // Oishi fish crackers
+      { id: "prod_19", qty: 2, price: 5800, cost: 4600 },
+      { id: "prod_33", qty: 2, price: 2300, cost: 1700 }
     ],
     cashPaid: 20000,
     hoursAgo: 6
   },
-  // Yesterday's sales
   {
     items: [
-      { id: "prod_03", qty: 1, price: 5200, cost: 4200 }, // Highlands corned beef
-      { id: "prod_35", qty: 2, price: 5300, cost: 4200 }  // Dinorado rice
+      { id: "prod_03", qty: 1, price: 5200, cost: 4200 },
+      { id: "prod_35", qty: 2, price: 5300, cost: 4200 }
     ],
     cashPaid: 20000,
     hoursAgo: 26
   },
   {
     items: [
-      { id: "prod_25", qty: 2, price: 1700, cost: 1300 }, // Alaska milk
-      { id: "prod_23", qty: 2, price: 1600, cost: 1200 }  // Great Taste Choco
+      { id: "prod_25", qty: 2, price: 1700, cost: 1300 },
+      { id: "prod_23", qty: 2, price: 1600, cost: 1200 }
     ],
     cashPaid: 10000,
     hoursAgo: 28
   },
   {
     items: [
-      { id: "prod_10", qty: 3, price: 1800, cost: 1350 }, // Nissin Yakisoba
-      { id: "prod_04", qty: 2, price: 2700, cost: 2000 }  // Mega sardines
+      { id: "prod_10", qty: 3, price: 1800, cost: 1350 },
+      { id: "prod_04", qty: 2, price: 2700, cost: 2000 }
     ],
     cashPaid: 15000,
     hoursAgo: 30
   },
   {
     items: [
-      { id: "prod_39", qty: 1, price: 9900, cost: 8000 }, // Baguio cooking oil
-      { id: "prod_37", qty: 1, price: 2400, cost: 1800 }  // Datu Puti vinegar
+      { id: "prod_39", qty: 1, price: 9900, cost: 8000 },
+      { id: "prod_37", qty: 1, price: 2400, cost: 1800 }
     ],
     cashPaid: 15000,
     hoursAgo: 32
   },
   {
     items: [
-      { id: "prod_20", qty: 2, price: 6900, cost: 5500 }, // Red Horse
-      { id: "prod_32", qty: 1, price: 4000, cost: 3100 }  // Nova
+      { id: "prod_20", qty: 2, price: 6900, cost: 5500 },
+      { id: "prod_32", qty: 1, price: 4000, cost: 3100 }
     ],
     cashPaid: 20000,
     hoursAgo: 34
   },
   {
     items: [
-      { id: "prod_50", qty: 1, price: 3900, cost: 2900 }, // Smart dishwashing
-      { id: "prod_49", qty: 3, price: 1000, cost: 720 }    // Downy sachet
+      { id: "prod_50", qty: 1, price: 3900, cost: 2900 },
+      { id: "prod_49", qty: 3, price: 1000, cost: 720 }
     ],
     cashPaid: 10000,
     hoursAgo: 36

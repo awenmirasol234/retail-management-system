@@ -290,21 +290,17 @@ export function createImportProductsFromCsvUseCase(dependencies) {
       throw new ValidationError("File contains no product data rows.");
     }
 
-    // 2. Validate Headers
     validateProductCsvHeaders(parsed.headers);
     emitImportProgress(onProgress, "reading", 15, 0, parsed.rowCount);
 
-    // 3. Fetch existing data for duplicate checks and category resolution
     emitImportProgress(onProgress, "validating", 20, 0, parsed.rowCount);
     const [existingProducts, existingCategories] = await Promise.all([
       dependencies.productRepository.listAll(),
       dependencies.categoryRepository.listAll()
     ]);
 
-    // Also fetch selling options across products to check barcode collisions
     const allSellingOptions = await loadAllSellingOptions(dependencies, existingProducts);
 
-    // 4. Validate all data rows (All-or-nothing check)
     const validatedRecords = validateProductCsvRows(
       parsed.rows,
       existingProducts,
@@ -313,10 +309,8 @@ export function createImportProductsFromCsvUseCase(dependencies) {
     );
     emitImportProgress(onProgress, "validating", 35, parsed.rowCount, parsed.rowCount);
 
-    // 5. Category lookup map (case-insensitive name -> category_id)
     const categoryMap = indexCategoriesByName(existingCategories);
 
-    // 6. Execute in atomic transaction
     const performImport = async function performImport() {
       let createdCount = 0;
       let updatedCount = 0;

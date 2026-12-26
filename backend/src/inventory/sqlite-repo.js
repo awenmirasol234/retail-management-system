@@ -131,7 +131,6 @@ export function createSqliteProductRepository(database) {
     },
     async listAll(filters) {
       const safeFilters = filters || {};
-      // LIMIT -1 means no limit in SQLite, so listAll() callers without paging still get every product.
       let limit = -1;
       if (Number.isInteger(safeFilters.limit) && safeFilters.limit > 0) {
         limit = safeFilters.limit;

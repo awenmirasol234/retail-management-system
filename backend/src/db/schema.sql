@@ -1,4 +1,3 @@
--- Product Categories
 CREATE TABLE IF NOT EXISTS product_categories (
   category_id TEXT PRIMARY KEY,
   category_name TEXT NOT NULL,
@@ -6,14 +5,12 @@ CREATE TABLE IF NOT EXISTS product_categories (
   is_active INTEGER NOT NULL DEFAULT 1
 );
 
--- Product Units
 CREATE TABLE IF NOT EXISTS product_units (
   unit_id TEXT PRIMARY KEY,
   unit_name TEXT NOT NULL UNIQUE,
   is_active INTEGER NOT NULL DEFAULT 1
 );
 
--- Suppliers
 CREATE TABLE IF NOT EXISTS suppliers (
   supplier_id TEXT PRIMARY KEY,
   supplier_name TEXT NOT NULL,
@@ -23,7 +20,6 @@ CREATE TABLE IF NOT EXISTS suppliers (
   is_active INTEGER NOT NULL DEFAULT 1
 );
 
--- Products
 CREATE TABLE IF NOT EXISTS products (
   product_id TEXT PRIMARY KEY,
   category_id TEXT,
@@ -48,7 +44,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_products_active_barcode
   ON products(barcode)
   WHERE barcode IS NOT NULL AND deleted_at IS NULL;
 
--- Product Selling Options (packs, bundles)
 CREATE TABLE IF NOT EXISTS product_selling_options (
   option_id TEXT PRIMARY KEY,
   product_id TEXT NOT NULL,
@@ -69,7 +64,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_selling_options_barcode
 CREATE INDEX IF NOT EXISTS idx_selling_options_product_id
   ON product_selling_options(product_id);
 
--- Inventory Transactions
 CREATE TABLE IF NOT EXISTS inventory_transactions (
   transaction_id TEXT PRIMARY KEY,
   product_id TEXT NOT NULL,
@@ -90,13 +84,11 @@ CREATE TABLE IF NOT EXISTS inventory_transactions (
 CREATE INDEX IF NOT EXISTS idx_inventory_tx_product_id
   ON inventory_transactions(product_id);
 
--- Receipt Sequences (for receipt numbering)
 CREATE TABLE IF NOT EXISTS receipt_sequences (
   business_date TEXT PRIMARY KEY,
   last_sequence INTEGER NOT NULL DEFAULT 0
 );
 
--- Sales Transactions
 CREATE TABLE IF NOT EXISTS sales_transactions (
   sale_id TEXT PRIMARY KEY,
   receipt_number TEXT NOT NULL UNIQUE,
@@ -118,7 +110,6 @@ CREATE TABLE IF NOT EXISTS sales_transactions (
 CREATE INDEX IF NOT EXISTS idx_sales_created_at
   ON sales_transactions(created_at);
 
--- Sales Items
 CREATE TABLE IF NOT EXISTS sales_items (
   sale_item_id TEXT PRIMARY KEY,
   sale_id TEXT NOT NULL,
@@ -139,7 +130,6 @@ CREATE TABLE IF NOT EXISTS sales_items (
 CREATE INDEX IF NOT EXISTS idx_sales_items_sale_id
   ON sales_items(sale_id);
 
--- Sales Returns
 CREATE TABLE IF NOT EXISTS sales_returns (
   return_id TEXT PRIMARY KEY,
   sale_id TEXT NOT NULL,
@@ -166,7 +156,6 @@ CREATE TABLE IF NOT EXISTS sales_return_items (
   FOREIGN KEY (product_id) REFERENCES products(product_id)
 );
 
--- Customers and Credit
 CREATE TABLE IF NOT EXISTS customers (
   customer_id TEXT PRIMARY KEY,
   full_name TEXT NOT NULL,
@@ -202,7 +191,6 @@ CREATE INDEX IF NOT EXISTS idx_credit_tx_customer_id
 CREATE INDEX IF NOT EXISTS idx_credit_tx_created_at
   ON credit_transactions(created_at);
 
--- Users and Sessions
 CREATE TABLE IF NOT EXISTS users (
   user_id TEXT PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
@@ -234,7 +222,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_user_sessions_token
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id
   ON user_sessions(user_id);
 
--- Cashier Shifts
 CREATE TABLE IF NOT EXISTS cashier_shifts (
   shift_id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
@@ -275,7 +262,6 @@ BEGIN
   SELECT RAISE(ABORT, 'User already has an active shift');
 END;
 
--- Cash Movements
 CREATE TABLE IF NOT EXISTS cash_movements (
   movement_id TEXT PRIMARY KEY,
   shift_id TEXT NOT NULL,
@@ -290,7 +276,6 @@ CREATE TABLE IF NOT EXISTS cash_movements (
 CREATE INDEX IF NOT EXISTS idx_cash_movements_shift_id
   ON cash_movements(shift_id);
 
--- Expenses
 CREATE TABLE IF NOT EXISTS expenses (
   expense_id TEXT PRIMARY KEY,
   amount_int INTEGER NOT NULL,
@@ -316,7 +301,6 @@ CREATE INDEX IF NOT EXISTS idx_expenses_category
 CREATE INDEX IF NOT EXISTS idx_expenses_shift_id
   ON expenses(shift_id);
 
--- Store Settings
 CREATE TABLE IF NOT EXISTS store_settings (
   id TEXT PRIMARY KEY DEFAULT 'default',
   store_name TEXT NOT NULL,

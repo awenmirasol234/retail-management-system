@@ -1,4 +1,3 @@
-// RFC 4180 compliant CSV parser and serializer
 
 function normalizeCsvText(csvText) {
   if (typeof csvText !== "string") {
@@ -25,12 +24,10 @@ function parseCsvRecords(text) {
     if (inQuotes) {
       if (char === '"') {
         if (index + 1 < length && text[index + 1] === '"') {
-          // Escaped quote: "" -> "
           currentField = currentField + '"';
           index = index + 2;
           continue;
         } else {
-          // Closing quote
           inQuotes = false;
           index = index + 1;
           continue;
@@ -52,7 +49,6 @@ function parseCsvRecords(text) {
         continue;
       } else if (char === "\n") {
         currentRow.push(currentField);
-        // Only push non-empty lines (avoid trailing newline creating an empty array)
         if (currentRow.length > 1 || (currentRow.length === 1 && currentRow[0].trim().length > 0)) {
           records.push(currentRow);
         }
@@ -68,7 +64,6 @@ function parseCsvRecords(text) {
     }
   }
 
-  // Final field and row if any
   if (currentField.length > 0 || currentRow.length > 0) {
     currentRow.push(currentField);
     if (currentRow.length > 1 || (currentRow.length === 1 && currentRow[0].trim().length > 0)) {
@@ -101,7 +96,6 @@ function mapCsvRows(records, headers) {
       let val = "";
       if (c < record.length) {
         val = record[c].trim();
-        // Remove formula-escaped leading apostrophe if present
         if (val.startsWith("'")) {
           val = val.slice(1);
         }
@@ -136,7 +130,6 @@ function escapeCsvField(value) {
     return '""';
   }
   let str = String(value);
-  // Protect against spreadsheet formula injection
   if (/^[\t ]*[=+\-@]/.test(str)) {
     str = "'" + str;
   }

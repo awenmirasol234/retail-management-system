@@ -112,7 +112,6 @@ describe("inventory domain and use cases", function () {
     expect(deps.transactions[0].reference_number).toBe("INITIAL-STOCK");
     expect(deps.transactions[0].quantity).toBe(20);
 
-    // Option cannot reuse the product's barcode
     await expect(
       saveOption({
         product_id: noodles.product_id,
@@ -123,7 +122,6 @@ describe("inventory domain and use cases", function () {
       })
     ).rejects.toThrow(ConflictError);
 
-    // Distinct option barcode succeeds
     const boxOption = await saveOption({
       product_id: noodles.product_id,
       option_name: "1 Box (40 pcs)",
@@ -133,7 +131,6 @@ describe("inventory domain and use cases", function () {
     });
     expect(boxOption.quantity).toBe(40);
 
-    // Another product cannot reuse the option's barcode
     await expect(
       createProduct({
         product_name: "Other Product",
@@ -231,7 +228,6 @@ describe("inventory domain and use cases", function () {
       reorder_level: 10
     });
 
-    // DAMAGED must be negative
     await expect(
       adjustStock({
         product_id: rice.product_id,
@@ -242,7 +238,6 @@ describe("inventory domain and use cases", function () {
       })
     ).rejects.toThrow(ValidationError);
 
-    // Remarks required
     await expect(
       adjustStock({
         product_id: rice.product_id,
@@ -253,7 +248,6 @@ describe("inventory domain and use cases", function () {
       })
     ).rejects.toThrow(ValidationError);
 
-    // Cannot go negative
     await expect(
       adjustStock({
         product_id: rice.product_id,
@@ -264,7 +258,6 @@ describe("inventory domain and use cases", function () {
       })
     ).rejects.toThrow(ValidationError);
 
-    // Valid fractional deduction
     const adjusted = await adjustStock({
       product_id: rice.product_id,
       transaction_type: INVENTORY_TRANSACTION_TYPES.DAMAGED,

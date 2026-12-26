@@ -89,7 +89,6 @@ describe("Express REST API routes", function () {
     expect(unitsRes.status).toBe(200);
     expect(Array.isArray(unitsRes.body.data)).toBe(true);
 
-    // Create product
     const createRes = await requestJson(baseUrl, "POST", "/api/products", {
       product_name: "Instant Noodles",
       barcode: "480111",
@@ -102,7 +101,6 @@ describe("Express REST API routes", function () {
     expect(createRes.status).toBe(201);
     const productId = createRes.body.data.product_id;
 
-    // Add pack option with its own barcode
     const optionRes = await requestJson(
       baseUrl,
       "POST",
@@ -117,18 +115,15 @@ describe("Express REST API routes", function () {
     expect(optionRes.status).toBe(201);
     const optionId = optionRes.body.data.option_id;
 
-    // Barcode lookup matches option directly
     const barcodeRes = await requestJson(baseUrl, "GET", "/api/products/barcode/480111-PACK");
     expect(barcodeRes.status).toBe(200);
     expect(barcodeRes.body.data.match_type).toBe("OPTION");
     expect(barcodeRes.body.data.option.option_id).toBe(optionId);
 
-    // Low-stock alert (10 <= 12)
     const lowStockRes = await requestJson(baseUrl, "GET", "/api/products/low-stock");
     expect(lowStockRes.status).toBe(200);
     expect(lowStockRes.body.data.length).toBe(1);
 
-    // Bulk stock-in: 2 packs = +10 pieces -> stock becomes 20
     const stockInRes = await requestJson(baseUrl, "POST", "/api/inventory/stock-in", {
       product_id: productId,
       option_id: optionId,
@@ -140,7 +135,6 @@ describe("Express REST API routes", function () {
     expect(stockInRes.body.data.product.current_stock).toBe(20);
     expect(stockInRes.body.data.product.cost_price).toBe(11);
 
-    // Process CASH sale of 1 pack (₱70, paid ₱100 -> change ₱30, stock -> 15)
     const saleRes = await requestJson(baseUrl, "POST", "/api/sales", {
       items: [{ product_id: productId, option_id: optionId, quantity: 1 }],
       payment_method: "CASH",
@@ -154,7 +148,6 @@ describe("Express REST API routes", function () {
     const saleId = saleRes.body.data.sale.sale_id;
     const saleItemId = saleRes.body.data.items[0].sale_item_id;
 
-    // Process return of 1 pack (restores stock -> 20)
     const returnRes = await requestJson(baseUrl, "POST", "/api/sales/" + saleId + "/returns", {
       items: [{ sale_item_id: saleItemId, quantity: 1 }],
       remarks: "Damaged seal",
@@ -171,16 +164,13 @@ describe("Express REST API routes", function () {
     expect(reportsRes.status).toBe(200);
     expect(reportsRes.body.data.sale_count).toBe(1);
 
-    // Soft-delete product
     const deleteRes = await requestJson(baseUrl, "DELETE", "/api/products/" + productId);
     expect(deleteRes.status).toBe(200);
     expect(deleteRes.body.data.deleted_at).not.toBeNull();
 
-    // Soft-deleted product is excluded from list
     const listRes = await requestJson(baseUrl, "GET", "/api/products");
     expect(listRes.body.data.length).toBe(0);
 
-    // Customer creation and credit management
     const createCustomerRes = await requestJson(baseUrl, "POST", "/api/customers", {
       full_name: "Aling Marites",
       phone: "09170001122",
@@ -208,7 +198,6 @@ describe("Express REST API routes", function () {
   it("paginates GET /api/products with limit and offset, and rejects invalid paging values", async function () {
     const baseUrl = await startTestServer({ cashDrawerEnabled: false });
 
-    // Create products out of name order to prove results are ordered by product_name.
     const namesToCreate = ["Pag Product C", "Pag Product A", "Pag Product B"];
     for (let index = 0; index < namesToCreate.length; index = index + 1) {
       const created = await requestJson(baseUrl, "POST", "/api/products", {
@@ -309,7 +298,6 @@ describe("Express REST API routes", function () {
   it("processes POS CREDIT sales through REST API, updates customer balances, and rejects limit violations", async function () {
     const baseUrl = await startTestServer({ cashDrawerEnabled: false });
 
-    // 1. Create a product
     const productRes = await requestJson(baseUrl, "POST", "/api/products", {
       product_name: "Cooking Oil 1L",
       base_unit: "bottle",
@@ -321,7 +309,6 @@ describe("Express REST API routes", function () {
     expect(productRes.status).toBe(201);
     const productId = productRes.body.data.product_id;
 
-    // 2. Register a customer with 300.00 credit limit
     const customerRes = await requestJson(baseUrl, "POST", "/api/customers", {
       full_name: "Mang Kepweng",
       phone: "09171239876",
@@ -331,7 +318,6 @@ describe("Express REST API routes", function () {
     const customerId = customerRes.body.data.customer_id;
     expect(customerRes.body.data.current_balance).toBe(0);
 
-    // 3. POS Credit Sale: 2 bottles = 200.00
     const creditSaleRes = await requestJson(baseUrl, "POST", "/api/sales", {
       items: [{ product_id: productId, quantity: 2 }],
       payment_method: "CREDIT",
@@ -344,19 +330,16 @@ describe("Express REST API routes", function () {
     expect(creditSaleRes.body.data.sale.cash_amount).toBe(0);
     expect(creditSaleRes.body.data.sale.amount_paid).toBe(0);
 
-    // Customer balance updated to 200.00
     const customerAfterCredit = await requestJson(baseUrl, "GET", "/api/customers/" + customerId);
     expect(customerAfterCredit.status).toBe(200);
     expect(customerAfterCredit.body.data.current_balance).toBe(200);
 
-    // Customer credit ledger contains CHARGE transaction
     const txRes = await requestJson(baseUrl, "GET", "/api/customers/" + customerId + "/transactions");
     expect(txRes.status).toBe(200);
     expect(txRes.body.data.length).toBe(1);
     expect(txRes.body.data[0].type).toBe("CHARGE");
     expect(txRes.body.data[0].amount).toBe(200);
 
-    // 4. Attempt Credit Sale exceeding limit: 2 bottles (200.00) -> 200 + 200 = 400 > 300 limit
     const overLimitRes = await requestJson(baseUrl, "POST", "/api/sales", {
       items: [{ product_id: productId, quantity: 2 }],
       payment_method: "CREDIT",
@@ -367,7 +350,6 @@ describe("Express REST API routes", function () {
     expect(overLimitRes.body.error.code).toBe("VALIDATION_ERROR");
     expect(overLimitRes.body.error.message).toContain("credit_limit");
 
-    // 5. Record Payment of 150.00
     const paymentRes = await requestJson(baseUrl, "POST", "/api/customers/" + customerId + "/payments", {
       amount: 150,
       payment_method: "CASH",
@@ -376,7 +358,6 @@ describe("Express REST API routes", function () {
     expect(paymentRes.status).toBe(201);
     expect(paymentRes.body.data.customer.current_balance).toBe(50);
 
-    // 6. Retry Credit Sale of 100.00 -> now succeeds because 50 + 100 = 150 <= 300 limit
     const retryCreditRes = await requestJson(baseUrl, "POST", "/api/sales", {
       items: [{ product_id: productId, quantity: 1 }],
       payment_method: "CREDIT",

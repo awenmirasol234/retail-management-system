@@ -255,11 +255,8 @@ describe("sales domain and use cases", function () {
     expect(result.sale.receipt_number).toBe("20261120-0001");
     expect(result.sale.change_amount).toBe(4);
 
-    // The ₱1 order discount is allocated as ₱0.59 to candy and ₱0.41 to oil.
-    // Candy: 100 - (2 * 3) = 94; profit = 9.41 - (6 * 1) = 3.41
     expect(deps.products.get(candy.product_id).current_stock).toBe(94);
 
-    // Oil: 1000 - (7 / 0.20 = 35 ml) = 965; profit = 6.59 - (35 * 0.15) = 1.34
     expect(deps.products.get(oil.product_id).current_stock).toBe(965);
     expect(result.items[1].option_name_snapshot).toBe("Custom Amount (₱7.00)");
   });
@@ -428,7 +425,6 @@ describe("sales domain and use cases", function () {
       is_active: true
     });
 
-    // Exceeds credit_limit (20 + 120 = 140 > 100)
     await expect(
       processSale({
         items: [{ product_id: rice.product_id, quantity: 2 }],
@@ -442,7 +438,6 @@ describe("sales domain and use cases", function () {
       credit_limit: 200
     }));
 
-    // Valid CREDIT sale: 2 kg = ₱120 -> balance becomes ₱140
     const saleResult = await processSale({
       items: [{ product_id: rice.product_id, quantity: 2 }],
       payment_method: PAYMENT_METHODS.CREDIT,
@@ -454,7 +449,6 @@ describe("sales domain and use cases", function () {
     expect(saleResult.sale.change_amount).toBe(0);
     expect(deps.customers.get("cust-1").current_balance).toBe(140);
 
-    // Return 1 kg (₱60 credit refund)
     const returnResult = await processReturn({
       sale_id: saleResult.sale.sale_id,
       shift_id: "shift-1",
@@ -469,7 +463,6 @@ describe("sales domain and use cases", function () {
     expect(deps.customers.get("cust-1").current_balance).toBe(80);
     expect(deps.products.get(rice.product_id).current_stock).toBe(49);
 
-    // Over-return guard (only 1 kg left to return; trying to return 1.5 kg fails)
     await expect(
       processReturn({
         sale_id: saleResult.sale.sale_id,

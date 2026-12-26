@@ -227,7 +227,6 @@ describe("Store Settings Module", function () {
         features: { cashDrawer: true }
       });
 
-      // Seed owner and cashier
       await appRoot.useCases.auth.setupInitialOwner({
         username: "testowner",
         full_name: "Test Owner",

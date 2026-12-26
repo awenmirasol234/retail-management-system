@@ -82,7 +82,7 @@ describe("Auth Domain", function () {
     const hash = authCrypto.hashPin(pin, salt);
 
     expect(typeof hash).toBe("string");
-    expect(hash.length).toBe(128); // 64 bytes hex
+    expect(hash.length).toBe(128);
     expect(authCrypto.verifyPin("1234", salt, hash)).toBe(true);
     expect(authCrypto.verifyPin("0000", salt, hash)).toBe(false);
     expect(authCrypto.verifyPin("12345", salt, hash)).toBe(false);
@@ -245,7 +245,6 @@ describe("Auth Workflows & Repositories", function () {
     expect(statusAfter.is_setup_required).toBe(false);
     expect(statusAfter.user_count).toBe(1);
 
-    // Second setup attempt must fail
     await expect(
       env.useCases.setupInitialOwner({
         username: "owner2",
@@ -266,7 +265,6 @@ describe("Auth Workflows & Repositories", function () {
       pin: "1234"
     });
 
-    // Valid login
     const loginResult = await env.useCases.login({
       username: "owner",
       pin: "1234"
@@ -279,11 +277,9 @@ describe("Auth Workflows & Repositories", function () {
     expect(storedSession.token).not.toBe(loginResult.token);
     expect(storedSession.token_hashed).toBe(1);
 
-    // Verify current user through session token
     const currentUser = await env.useCases.getCurrentUser({ token: loginResult.token });
     expect(currentUser.username).toBe("owner");
 
-    // Invalid PIN
     await expect(
       env.useCases.login({
         username: "owner",
@@ -291,7 +287,6 @@ describe("Auth Workflows & Repositories", function () {
       })
     ).rejects.toThrow(UnauthorizedError);
 
-    // Non-existent username
     await expect(
       env.useCases.login({
         username: "nonexistent",
@@ -356,7 +351,6 @@ describe("Auth Workflows & Repositories", function () {
       pin: "1234"
     });
 
-    // Create cashier
     const cashier = await env.useCases.createUser({
       username: "cashier1",
       full_name: "Juan dela Cruz",
@@ -366,7 +360,6 @@ describe("Auth Workflows & Repositories", function () {
     expect(cashier.username).toBe("cashier1");
     expect(cashier.role).toBe(ROLES.CASHIER);
 
-    // Duplicate username throws ConflictError
     await expect(
       env.useCases.createUser({
         username: "cashier1",
@@ -376,25 +369,21 @@ describe("Auth Workflows & Repositories", function () {
       })
     ).rejects.toThrow(ConflictError);
 
-    // List users
     const allUsers = await env.useCases.listUsers();
     expect(allUsers.length).toBe(2);
 
-    // Cashier login
     const cashierLogin = await env.useCases.login({
       username: "cashier1",
       pin: "5678"
     });
     expect(cashierLogin.user.username).toBe("cashier1");
 
-    // Cashier changes PIN
     await env.useCases.changePin({
       user_id: cashier.user_id,
       current_pin: "5678",
       new_pin: "8765"
     });
 
-    // Old PIN rejected
     await expect(
       env.useCases.login({
         username: "cashier1",
@@ -402,14 +391,12 @@ describe("Auth Workflows & Repositories", function () {
       })
     ).rejects.toThrow(UnauthorizedError);
 
-    // New PIN accepted
     const reLogin = await env.useCases.login({
       username: "cashier1",
       pin: "8765"
     });
     expect(reLogin.user.username).toBe("cashier1");
 
-    // Deactivate user - should revoke active sessions
     await expect(
       env.useCases.updateUser(cashier.user_id, { is_active: "false" })
     ).rejects.toThrow(ValidationError);

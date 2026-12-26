@@ -33,7 +33,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         cash_out: 200.75,
         cash_refunds: 100
       });
-      // 1000.50 + 2500.25 + 500.00 + 300.00 - 200.75 - 100.00 = 4000.00
       expect(expected).toBe(4000);
     });
 
@@ -273,8 +272,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
       });
 
       const closeShift = createCloseShiftUseCase(deps);
-      // Expected = 1000 (opening) + 1500 (sales) + 200 (utang) + 100 (in) - 50 (out) - 0 (refunds) = 2750.
-      // Actual = 2700. Variance = -50 (shortage).
       const result = await closeShift({
         shift_id: "shift-reconcile",
         actual_cash: 2700,
@@ -330,19 +327,16 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
       const shiftRepo = createSqliteShiftRepository(db);
       const movementRepo = createSqliteCashMovementRepository(db);
 
-      // Create test user
       db.prepare(`
         INSERT INTO users (user_id, username, full_name, role, pin_hash, pin_salt, created_at, updated_at)
         VALUES ('u-sql', 'cashier_sql', 'Cashier SQL', 'CASHIER', 'hash', 'salt', '2026-11-22T00:00:00Z', '2026-11-22T00:00:00Z')
       `).run();
 
-      // Create product for sales/returns
       db.prepare(`
         INSERT INTO products (product_id, product_name, base_unit, selling_price_int, created_at, updated_at)
         VALUES ('p-1', 'Test Product', 'pc', 10000, '2026-11-22T00:00:00Z', '2026-11-22T00:00:00Z')
       `).run();
 
-      // Create customer for credit
       db.prepare(`
         INSERT INTO customers (customer_id, full_name, current_balance_int, created_at, updated_at)
         VALUES ('c-1', 'Customer Juan', 100000, '2026-11-22T00:00:00Z', '2026-11-22T00:00:00Z')
@@ -362,7 +356,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         status: "OPEN"
       });
 
-      // 1. Sale linked to shift: Cash portion = ₱2,500 (250000 centavos)
       db.prepare(`
         INSERT INTO sales_transactions (
           sale_id, receipt_number, shift_id, customer_id, payment_method,
@@ -375,7 +368,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         )
       `).run();
 
-      // 2. Customer utang payment linked to shift: ₱500 (50000 centavos)
       db.prepare(`
         INSERT INTO credit_transactions (
           credit_tx_id, customer_id, sale_id, shift_id, type, amount_int, remarks, created_by, created_at
@@ -384,7 +376,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         )
       `).run();
 
-      // 3. Cash movement: CASH_IN = ₱300
       await movementRepo.save({
         movement_id: "mov-1",
         shift_id: shiftId,
@@ -395,7 +386,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         created_at: "2026-11-22T11:00:00Z"
       });
 
-      // 4. Cash movement: CASH_OUT = ₱200
       await movementRepo.save({
         movement_id: "mov-2",
         shift_id: shiftId,
@@ -406,7 +396,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         created_at: "2026-11-22T12:00:00Z"
       });
 
-      // 5. Sales return linked to shift: Cash refund = ₱100 (10000 centavos)
       db.prepare(`
         INSERT INTO sales_returns (
           return_id, sale_id, shift_id, total_refund_amount_int,
@@ -417,7 +406,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         )
       `).run();
 
-      // Query totals
       const totals = await shiftRepo.getShiftTotals(shiftId);
       expect(totals.cash_sales).toBe(2500);
       expect(totals.cash_utang_payments).toBe(500);
@@ -425,7 +413,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
       expect(totals.cash_out).toBe(200);
       expect(totals.cash_refunds).toBe(100);
 
-      // Verify active shift lookup
       const activeShift = await shiftRepo.findActiveByUserId("u-sql");
       expect(activeShift.shift_id).toBe(shiftId);
       expect(activeShift.status).toBe("OPEN");
@@ -444,7 +431,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         features: { cashDrawer: true }
       });
 
-      // Seed a cashier and log in
       await appRoot.useCases.auth.setupInitialOwner({
         username: "owner",
         full_name: "Test Owner",
@@ -483,7 +469,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
     it("handles shift opening, active query, cash movement, and closing", async function () {
       await startServer();
       try {
-        // 1. Open shift
         const openRes = await fetch(baseUrl + "/api/shifts/open", {
           method: "POST",
           headers: { Authorization: "Bearer " + cashierToken, "Content-Type": "application/json" },
@@ -499,7 +484,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         expect(shiftId).toBeDefined();
         expect(openBody.data.status).toBe("OPEN");
 
-        // 2. Query active shift
         const activeRes = await fetch(baseUrl + "/api/shifts/active?user_id=" + cashierId, {
           headers: { Authorization: "Bearer " + cashierToken }
         });
@@ -509,7 +493,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         expect(activeBody.data.summary.opening_cash).toBe(1500);
         expect(activeBody.data.summary.expected_cash).toBe(1500);
 
-        // 3. Record cash movement (CASH_IN)
         const moveRes = await fetch(baseUrl + "/api/shifts/" + shiftId + "/movements", {
           method: "POST",
           headers: { Authorization: "Bearer " + cashierToken, "Content-Type": "application/json" },
@@ -524,7 +507,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         const moveBody = await moveRes.json();
         expect(moveBody.data.amount).toBe(500);
 
-        // 4. Close shift
         const closeRes = await fetch(baseUrl + "/api/shifts/" + shiftId + "/close", {
           method: "POST",
           headers: { Authorization: "Bearer " + cashierToken, "Content-Type": "application/json" },
@@ -540,7 +522,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         expect(closeBody.data.shift.actual_cash).toBe(2000);
         expect(closeBody.data.shift.variance).toBe(0);
 
-        // 5. Query shift details
         const getRes = await fetch(baseUrl + "/api/shifts/" + shiftId, {
           headers: { Authorization: "Bearer " + cashierToken }
         });
@@ -549,7 +530,6 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         expect(getBody.data.shift.shift_id).toBe(shiftId);
         expect(getBody.data.movements.length).toBe(1);
 
-        // 6. Active shift is now null
         const emptyActiveRes = await fetch(baseUrl + "/api/shifts/active?user_id=" + cashierId, {
           headers: { Authorization: "Bearer " + cashierToken }
         });

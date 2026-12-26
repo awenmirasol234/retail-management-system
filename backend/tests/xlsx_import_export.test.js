@@ -135,7 +135,6 @@ describe("Excel (.xlsx) Generator and Parser", function () {
 
     expect(Buffer.isBuffer(Buffer.from(buffer))).toBe(true);
 
-    // Inspect generated workbook
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(buffer);
 
@@ -146,7 +145,6 @@ describe("Excel (.xlsx) Generator and Parser", function () {
     expect(refSheet).toBeDefined();
     expect(refSheet.state).toBe("hidden");
 
-    // Check ReferenceData contents
     expect(refSheet.getCell("A1").value).toBe("Categories");
     expect(refSheet.getCell("A2").value).toBe("Canned Goods");
     expect(refSheet.getCell("A3").value).toBe("Beverages");
@@ -155,14 +153,12 @@ describe("Excel (.xlsx) Generator and Parser", function () {
     expect(refSheet.getCell("B2").value).toBe("Piece (pc)");
     expect(refSheet.getCell("B3").value).toBe("Can");
 
-    // Check Products headers
     const row1 = productsSheet.getRow(1);
     expect(row1.getCell(1).value).toBe("product_name");
     expect(row1.getCell(2).value).toBe("barcode");
     expect(row1.getCell(3).value).toBe("category");
     expect(row1.getCell(6).value).toBe("base_unit");
 
-    // Check Data Validations on category (C) and base_unit (F)
     const cellC2 = productsSheet.getCell("C2");
     expect(cellC2.dataValidation).toBeDefined();
     expect(cellC2.dataValidation.type).toBe("list");
@@ -173,7 +169,6 @@ describe("Excel (.xlsx) Generator and Parser", function () {
     expect(cellF2.dataValidation.type).toBe("list");
     expect(cellF2.dataValidation.formulae[0]).toContain("ReferenceData!$B$2");
 
-    // Check template defaults on row 2
     expect(productsSheet.getCell("D2").value).toBe("");
     expect(productsSheet.getCell("G2").value).toBe(0);
     expect(productsSheet.getCell("H2").value.formula).toBe("ROUND(G2*1.3, 2)");
@@ -219,7 +214,6 @@ describe("Inventory XLSX Use Cases Integration", function () {
     const importUseCase = createImportProductsFromCsvUseCase(deps);
     const exportXlsxUseCase = createExportProductsToXlsxUseCase(deps);
 
-    // 1. Generate template and fill 2 rows
     const templateBuffer = await generateTemplateUseCase();
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(templateBuffer);
@@ -238,7 +232,6 @@ describe("Inventory XLSX Use Cases Integration", function () {
     sheet.getCell("H3").value = { formula: "ROUND(G3*1.3, 2)", result: 28.6 };
     const filledBuffer = await workbook.xlsx.writeBuffer();
 
-    // 2. Import filled template
     const result = await importUseCase({
       fileBuffer: Buffer.from(filledBuffer),
       fileType: "xlsx",
@@ -250,7 +243,6 @@ describe("Inventory XLSX Use Cases Integration", function () {
     expect(result.created_count).toBe(2);
     expect(result.updated_count).toBe(0);
 
-    // Verify products in database
     const products = await deps.productRepository.listAll();
     expect(products.length).toBe(2);
 
@@ -267,12 +259,10 @@ describe("Inventory XLSX Use Cases Integration", function () {
     expect(tuna.allow_custom_amount).toBe(false);
     expect(tuna.is_active).toBe(true);
 
-    // Verify stock transactions recorded
     expect(deps.transactions.length).toBe(2);
     expect(deps.transactions[0].transaction_type).toBe("STOCK_IN");
     expect(deps.transactions[0].reference_number).toBe("CSV-IMPORT");
 
-    // 3. Test Export to XLSX
     const exportedBuffer = await exportXlsxUseCase();
     expect(Buffer.isBuffer(Buffer.from(exportedBuffer))).toBe(true);
 
@@ -280,6 +270,6 @@ describe("Inventory XLSX Use Cases Integration", function () {
     await exportedWorkbook.xlsx.load(exportedBuffer);
     const exportedSheet = exportedWorkbook.getWorksheet("Products");
     expect(exportedSheet).toBeDefined();
-    expect(exportedSheet.rowCount).toBeGreaterThanOrEqual(3); // 1 header + 2 products
+    expect(exportedSheet.rowCount).toBeGreaterThanOrEqual(3);
   });
 });

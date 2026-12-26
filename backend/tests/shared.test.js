@@ -57,17 +57,14 @@ describe("shared decimal and clock helpers", function () {
   });
 
   it("rounds custom peso amount division half-up to 4 decimal places", function () {
-    // ₱10 worth of ₱60/kg rice = 0.166666... -> 0.1667 kg
     const baseQtyInt = divideMoneyToQuantityInt(toMoneyInt("10"), toMoneyInt("60"));
     expect(fromQuantityInt(baseQtyInt)).toBe(0.1667);
 
-    // ₱7 worth of ₱0.20/ml cooking oil = 35 ml
     const oilMlInt = divideMoneyToQuantityInt(toMoneyInt("7"), toMoneyInt("0.20"));
     expect(fromQuantityInt(oilMlInt)).toBe(35);
   });
 
   it("computes Asia/Manila (UTC+8) business date across UTC midnight", function () {
-    // 2026-11-20T16:30:00Z is 2026-11-21 00:30 in Asia/Manila
     const parts = formatManilaDateParts(new Date("2026-11-20T16:30:00.000Z"));
     expect(parts.compact).toBe("20261121");
     expect(parts.isoDate).toBe("2026-11-21");
