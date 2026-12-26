@@ -1,14 +1,11 @@
 {
-  "name": "store-management-backend",
+  "name": "rms-backend",
   "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
     "seed": "node src/db/seed.js",
-    "seed:demo": "node src/db/seed.js --demo",
-    "seed:reset": "node src/db/seed.js --clean",
-    "seed:reset:demo": "node src/db/seed.js --clean --demo",
     "test": "vitest run",
     "test:watch": "vitest"
   },
