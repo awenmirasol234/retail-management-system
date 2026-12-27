@@ -6,7 +6,7 @@ import {
   createCashMovementEntity,
   createCashierShiftEntity,
   SHIFT_STATUSES
-} from "../src/modules/shifts/domain/domain.js";
+} from "../src/shifts/domain.js";
 import {
   createCloseShiftUseCase,
   createGetActiveShiftUseCase,
@@ -14,11 +14,11 @@ import {
   createListShiftsUseCase,
   createOpenShiftUseCase,
   createRecordCashMovementUseCase
-} from "../src/modules/shifts/application/use-cases.js";
+} from "../src/shifts/use-cases.js";
 import {
   createSqliteCashMovementRepository,
   createSqliteShiftRepository
-} from "../src/modules/shifts/infrastructure/sqlite-repo.js";
+} from "../src/shifts/sqlite-repo.js";
 import { openSqliteDatabase } from "../src/db/sqlite.js";
 import { createApp } from "../src/app.js";
 

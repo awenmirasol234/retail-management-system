@@ -6,14 +6,14 @@ import {
   CloudSyncFailedError,
   DEFAULT_STORE_SETTINGS,
   validateStoreSettings
-} from "../src/modules/settings/domain/domain.js";
+} from "../src/settings/domain.js";
 import {
   createCloudSyncScheduler,
   createHttpCloudSyncUploader,
   getSyncIntervalMs,
   isSyncDue
-} from "../src/modules/settings/infrastructure/cloud-sync.js";
-import { createSyncDatabaseToCloudUseCase } from "../src/modules/settings/application/use-cases.js";
+} from "../src/settings/cloud-sync.js";
+import { createSyncDatabaseToCloudUseCase } from "../src/settings/use-cases.js";
 
 describe("Automated Cloud Sync (isolated unit tests)", function () {
   it("validates cloud sync settings fields", function () {

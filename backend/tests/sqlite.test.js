@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyMigrations, createSqliteUnitOfWork, openSqliteDatabase } from "../src/db/sqlite.js";
-import { createDefaultIdGenerator } from "../src/shared/domain/ports.js";
+import { createDefaultIdGenerator } from "../src/shared/ports.js";
 import {
   createSqliteInventoryTransactionRepository,
   createSqliteProductRepository,
   createSqliteSellingOptionRepository
-} from "../src/modules/inventory/infrastructure/sqlite-repo.js";
+} from "../src/inventory/sqlite-repo.js";
 import {
   createCreateProductUseCase,
   createSaveSellingOptionUseCase
-} from "../src/modules/inventory/application/product-use-cases.js";
-import { createStockInUseCase } from "../src/modules/inventory/application/stock-use-cases.js";
-import { createSqliteSalesRepository } from "../src/modules/sales/infrastructure/sqlite-repo.js";
-import { PAYMENT_METHODS } from "../src/modules/sales/domain/domain.js";
-import { createProcessSaleUseCase } from "../src/modules/sales/application/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/modules/sales/application/return-use-cases.js";
+} from "../src/inventory/product-use-cases.js";
+import { createStockInUseCase } from "../src/inventory/stock-use-cases.js";
+import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
+import { PAYMENT_METHODS } from "../src/sales/domain.js";
+import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
 
 let activeDatabase = null;
 

@@ -4,17 +4,17 @@ import path from "node:path";
 import multer from "multer";
 import { describe, expect, it, vi } from "vitest";
 import { openSqliteDatabase } from "../src/db/sqlite.js";
-import { createDefaultIdGenerator, createSystemClock } from "../src/shared/domain/ports.js";
-import { ValidationError } from "../src/shared/domain/errors.js";
+import { createDefaultIdGenerator, createSystemClock } from "../src/shared/ports.js";
+import { ValidationError } from "../src/shared/errors.js";
 import { fromSqliteBool, mapRows, toSqliteBool } from "../src/db/sqlite-mapping.js";
-import { createErrorHandler } from "../src/shared/http/http-error-handler.js";
+import { createErrorHandler } from "../src/shared/http-error-handler.js";
 import {
   createRequireAuthOrOwnerForWrite,
   createRequireOwnerForProductTransactions,
   getRequestActor
-} from "../src/modules/auth/presentation/middleware.js";
-import { createHttpCloudSyncUploader } from "../src/modules/settings/infrastructure/cloud-sync.js";
-import { CloudSyncFailedError } from "../src/modules/settings/domain/domain.js";
+} from "../src/auth/middleware.js";
+import { createHttpCloudSyncUploader } from "../src/settings/cloud-sync.js";
+import { CloudSyncFailedError } from "../src/settings/domain.js";
 import {
   createCreateProductUseCase,
   createDeleteProductUseCase,
@@ -25,67 +25,67 @@ import {
   createSaveProductImageUseCase,
   createSaveSellingOptionUseCase,
   createUpdateProductUseCase
-} from "../src/modules/inventory/application/product-use-cases.js";
+} from "../src/inventory/product-use-cases.js";
 import {
   createAdjustStockUseCase,
   createGetLowStockProductsUseCase,
   createListInventoryTransactionsUseCase,
   createStockInUseCase
-} from "../src/modules/inventory/application/stock-use-cases.js";
+} from "../src/inventory/stock-use-cases.js";
 import {
   createCreateCategoryUseCase,
   createCreateSupplierUseCase,
   createListCategoriesUseCase,
   createListSuppliersUseCase,
   createListUnitsUseCase
-} from "../src/modules/inventory/application/catalog-use-cases.js";
-import { createImportProductsFromCsvUseCase } from "../src/modules/inventory/application/import-export-use-cases.js";
+} from "../src/inventory/catalog-use-cases.js";
+import { createImportProductsFromCsvUseCase } from "../src/inventory/import-export-use-cases.js";
 import {
   createExportProductsToCsvUseCase,
   createExportProductsToXlsxUseCase,
   createGenerateProductXlsxTemplateUseCase
-} from "../src/modules/inventory/application/export-use-cases.js";
+} from "../src/inventory/export-use-cases.js";
 import {
   MAX_IMAGE_URL_LENGTH,
   isAllowedProductImageUrl
-} from "../src/modules/inventory/domain/domain.js";
+} from "../src/inventory/domain.js";
 import {
   PRODUCT_CSV_COLUMNS,
   normalizeBaseUnit,
   validateProductCsvHeaders,
   validateProductCsvRows
-} from "../src/modules/inventory/domain/csv-import-domain.js";
-import { createProductImageUpload } from "../src/modules/inventory/presentation/image-upload.js";
+} from "../src/inventory/csv-import-domain.js";
+import { createProductImageUpload } from "../src/inventory/image-upload.js";
 import {
   createGetAuthStatusUseCase,
   createGetCurrentUserUseCase,
   createLoginUseCase,
   createLogoutUseCase,
   createSetupInitialOwnerUseCase
-} from "../src/modules/auth/application/use-cases.js";
+} from "../src/auth/use-cases.js";
 import {
   createChangePinUseCase,
   createCreateUserUseCase,
   createListUsersUseCase,
   createUpdateUserUseCase
-} from "../src/modules/auth/application/user-use-cases.js";
+} from "../src/auth/user-use-cases.js";
 import {
   createSqliteProductRepository,
   createSqliteSellingOptionRepository,
   createSqliteInventoryTransactionRepository
-} from "../src/modules/inventory/infrastructure/sqlite-repo.js";
-import { createSqliteSalesRepository } from "../src/modules/sales/infrastructure/sqlite-repo.js";
+} from "../src/inventory/sqlite-repo.js";
+import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
 import {
   createSqliteCustomerRepository,
   createSqliteCreditTransactionRepository
-} from "../src/modules/credit/infrastructure/sqlite-repo.js";
-import { createSqliteShiftRepository } from "../src/modules/shifts/infrastructure/sqlite-repo.js";
-import { createProcessSaleUseCase } from "../src/modules/sales/application/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/modules/sales/application/return-use-cases.js";
+} from "../src/credit/sqlite-repo.js";
+import { createSqliteShiftRepository } from "../src/shifts/sqlite-repo.js";
+import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
 import {
   createCreateCustomerUseCase,
   createRecordPaymentUseCase
-} from "../src/modules/credit/application/use-cases.js";
+} from "../src/credit/use-cases.js";
 
 function createFakeResponse(headersSent) {
   return {

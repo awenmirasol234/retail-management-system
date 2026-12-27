@@ -3,10 +3,10 @@ import readline from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { readHiddenInput } from "./admin-input.js";
 import { openSqliteDatabase } from "./src/db/sqlite.js";
-import { createAuthCrypto } from "./src/modules/auth/infrastructure/crypto.js";
-import { createSqliteUserRepository } from "./src/modules/auth/infrastructure/sqlite-repo.js";
-import { createCreateUserUseCase } from "./src/modules/auth/application/user-use-cases.js";
-import { createDefaultIdGenerator, createSystemClock } from "./src/shared/domain/ports.js";
+import { createAuthCrypto } from "./src/auth/crypto.js";
+import { createSqliteUserRepository } from "./src/auth/sqlite-repo.js";
+import { createCreateUserUseCase } from "./src/auth/user-use-cases.js";
+import { createDefaultIdGenerator, createSystemClock } from "./src/shared/ports.js";
 
 async function main() {
   const databasePath = process.env.DATABASE_PATH;

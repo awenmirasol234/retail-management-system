@@ -95,11 +95,11 @@ For each request:
   - Application use cases depend on domain rules and injected ports.
   - Infrastructure implements domain ports.
   - Domain code does not import frameworks, databases, UI code, repositories, or use cases.
-- Keep business rules in `domain/` or `application/`, not in routes, repositories, database adapters, or React components.
+- Keep business rules in domain (`domain.js`, `*-domain.js`) or application (`use-cases.js`, `*-use-cases.js`), not in routes, repositories, database adapters, or React components.
 - Keep database, HTTP, Express, and third-party code outside the domain layer.
 - Use dependency injection for repositories, clocks, ID generators, and unit-of-work implementations.
 - Keep each module focused on one business area.
-- Follow the existing modular monolith layout with layered subfolders per module (`domain/`, `application/`, `infrastructure/`, `presentation/`) and `module.js` at the module root; do not add barrel `index.js` files.
+- Follow the existing flat modular monolith layout (`backend/src/<module>/` with `module.js`, `domain.js`, `use-cases.js`, `sqlite-repo.js`, `routes.js`, etc.); do not add barrel `index.js` files.
 
 ## Repository Structure
 
@@ -110,13 +110,12 @@ backend/
 ├── src/
 │   ├── shared/                  # Shared domain, http, and infrastructure helpers
 │   ├── db/                      # SQLite connection, schema, seed, and unit of work
-│   ├── modules/
-│   │   └── <module>/            # auth, inventory, sales, credit, shifts, expenses, reports, settings
-│   │       ├── module.js        # Module composition (repos, use cases, route mounting)
-│   │       ├── domain/          # Entities, rules, errors, and port contracts
-│   │       ├── application/     # Application use cases
-│   │       ├── infrastructure/  # SQLite adapters and external integrations
-│   │       └── presentation/    # Express routes and HTTP middleware
+│   ├── <module>/                # auth, inventory, sales, credit, shifts, expenses, reports, settings
+│   │   ├── module.js            # Module composition (repos, use cases, route mounting)
+│   │   ├── domain.js            # Entities, rules, errors, and port contracts
+│   │   ├── use-cases.js         # Application use cases (or <feature>-use-cases.js)
+│   │   ├── sqlite-repo.js       # SQLite adapters (plus queries.js / external adapters)
+│   │   └── routes.js            # Express routes and HTTP middleware
 │   ├── app.js                   # Composition root and middleware
 │   └── server.js                # HTTP server entry point
 └── tests/                       # Backend Vitest tests
@@ -140,9 +139,9 @@ frontend/tests/                  # Frontend Vitest tests
 
 - Use Node.js, Express, ESM JavaScript, plain SQL, built-in `node:sqlite`, and Vitest.
 - Do not add TypeScript, Zod, or another state/validation framework unless the user explicitly requests it.
-- Define domain entities, validation, errors, and repository contracts in `domain/`.
-- Define application workflows as small use cases in `application/`.
-- Implement repository contracts in `infrastructure/sqlite-repo.js` or another dialect-specific adapter.
+- Define domain entities, validation, errors, and repository contracts in `domain.js` (or `*-domain.js`).
+- Define application workflows as small use cases in `use-cases.js` (or `*-use-cases.js`).
+- Implement repository contracts in `<module>/sqlite-repo.js` or another dialect-specific adapter.
 - Keep repository and unit-of-work methods asynchronous, even when SQLite operations are synchronous.
 - Generate IDs in the application through the injected ID generator.
 - Keep dialect-specific SQL, schema, pragmas, and parameter handling inside database adapters.

@@ -56,16 +56,32 @@ function findForbiddenImports(files, matchesLayer, forbiddenPatterns) {
   return violations;
 }
 
+const DOMAIN_FILES = new Set([
+  "domain.js",
+  "csv-import-domain.js",
+  "image-constants.js",
+  "decimal.js",
+  "errors.js",
+  "features.js",
+  "ports.js",
+  "validation.js"
+]);
+
 function isDomainFile(filePath) {
-  return filePath.includes("/domain/");
+  return DOMAIN_FILES.has(path.basename(filePath));
 }
 
 function isUseCaseFile(filePath) {
-  return filePath.includes("/application/");
+  const name = path.basename(filePath);
+  if (name === "use-cases.js" || name === "user-helpers.js") {
+    return true;
+  }
+  return name.endsWith("-use-cases.js");
 }
 
 function isRouteFile(filePath) {
-  return filePath.includes("/presentation/");
+  const name = path.basename(filePath);
+  return name === "routes.js" || name === "middleware.js" || name === "image-upload.js";
 }
 
 const SOURCE_FILES = collectSourceFiles(SRC_DIR);
@@ -76,9 +92,22 @@ describe("Architecture boundaries", function () {
       "express",
       "node:sqlite",
       "sqlite-repo",
-      "/application/",
-      "/infrastructure/",
-      "/presentation/",
+      "queries.js",
+      "use-cases.js",
+      "routes.js",
+      "middleware.js",
+      "crypto.js",
+      "rate-limiter.js",
+      "image-service.js",
+      "cloud-sync.js",
+      "sqlite-backup.js",
+      "image-upload.js",
+      "csv.js",
+      "xlsx.js",
+      "url-security.js",
+      "http-error-handler.js",
+      "cors.js",
+      "security-headers.js",
       "/db/"
     ]);
     expect(violations).toEqual([]);
@@ -89,8 +118,15 @@ describe("Architecture boundaries", function () {
       "express",
       "node:sqlite",
       "sqlite-repo",
-      "../infrastructure/",
-      "/presentation/",
+      "queries.js",
+      "routes.js",
+      "middleware.js",
+      "crypto.js",
+      "rate-limiter.js",
+      "image-service.js",
+      "cloud-sync.js",
+      "sqlite-backup.js",
+      "image-upload.js",
       "/db/"
     ]);
     expect(violations).toEqual([]);
@@ -100,6 +136,7 @@ describe("Architecture boundaries", function () {
     const violations = findForbiddenImports(SOURCE_FILES, isRouteFile, [
       "node:sqlite",
       "sqlite-repo",
+      "queries.js",
       "/db/"
     ]);
     expect(violations).toEqual([]);

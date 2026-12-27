@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { createFeatureConfig } from "../src/shared/domain/features.js";
+import { createFeatureConfig } from "../src/shared/features.js";
 
 let activeServer = null;
 let activeDatabase = null;

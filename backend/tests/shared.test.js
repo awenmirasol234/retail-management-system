@@ -7,8 +7,8 @@ import {
   multiplyQuantitiesInt,
   toMoneyInt,
   toQuantityInt
-} from "../src/shared/domain/decimal.js";
-import { formatManilaDateParts } from "../src/shared/domain/ports.js";
+} from "../src/shared/decimal.js";
+import { formatManilaDateParts } from "../src/shared/ports.js";
 import {
   normalizeBoolean,
   normalizeOptionalEnum,
@@ -19,8 +19,8 @@ import {
   requireObjectBody,
   requireRouteParam,
   requireNonEmptyText
-} from "../src/shared/domain/validation.js";
-import { ValidationError } from "../src/shared/domain/errors.js";
+} from "../src/shared/validation.js";
+import { ValidationError } from "../src/shared/errors.js";
 
 describe("shared decimal and clock helpers", function () {
   it("converts exact DECIMAL(12,2) money and DECIMAL(12,4) quantities", function () {

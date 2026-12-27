@@ -21,24 +21,24 @@ Dependencies must strictly point inward:
 ```
 
 1. **Domain Layer**:
-   - Resides in `modules/<module>/domain/` (such as `domain.js`).
+   - Resides in `<module>/domain.js` (and `*-domain.js`, `image-constants.js`).
    - Defines core entities, business validation, domain errors, and repository port contracts.
    - Must remain pure JavaScript: zero imports from Express, SQLite, React, or third-party libraries.
 2. **Application Layer**:
-   - Resides in `modules/<module>/application/` (such as `use-cases.js` or `<feature>-use-cases.js`).
+   - Resides in `<module>/use-cases.js` (or `<feature>-use-cases.js`).
    - Coordinates business workflows, validates use-case input, orchestrates transactions via `UnitOfWork`.
    - Injects repository ports, system clocks, ID generators, and security adapters; never directly references databases or HTTP code.
 3. **Infrastructure Layer**:
-   - Resides in `modules/<module>/infrastructure/` (such as `sqlite-repo.js`, `queries.js`, `modules/auth/infrastructure/crypto.js`, `modules/settings/infrastructure/sqlite-backup.js`, and `modules/inventory/infrastructure/image-service.js`) and `db/sqlite.js`.
+   - Resides in `<module>/sqlite-repo.js`, `<module>/queries.js` (plus `auth/crypto.js`, `settings/sqlite-backup.js`, `settings/cloud-sync.js`, `inventory/image-service.js`), and `db/sqlite.js`.
    - Implements domain repository ports using plain SQL with `node:sqlite`.
    - Manages DDL, pragmas (`PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL` for disk databases), and parameter binding.
    - Exposes all repository and unit-of-work methods as asynchronous (`async`).
 4. **Presentation Layer**:
-   - Backend routes (`modules/<module>/presentation/routes.js`) translate HTTP requests, parse query/body inputs, and delegate to application use cases.
+   - Backend routes (`<module>/routes.js`, `auth/middleware.js`, `inventory/image-upload.js`) translate HTTP requests, parse query/body inputs, and delegate to application use cases.
    - Frontend UI (`frontend/src/pages/` and `frontend/src/components/`) renders views and delegates API operations to `frontend/src/api.js`.
    - Routes and UI components must never execute database queries or implement core business rules.
 
-Each business module lives under `backend/src/modules/<module>/` with `module.js` at the module root and four explicit layer folders: `domain/`, `application/`, `infrastructure/`, and `presentation/`. Shared cross-cutting helpers live under `backend/src/shared/{domain,http,infrastructure}/`.
+Each business module lives directly under `backend/src/<module>/` with `module.js` and flat layer-named files (`domain.js`, `use-cases.js`, `sqlite-repo.js`, `queries.js`, `routes.js`, etc.). Shared cross-cutting helpers live flat under `backend/src/shared/`.
 
 Authentication use cases and the session repository receive the same auth-crypto adapter from `app.js`. Keep PIN hashing, token creation, and token hashing out of the auth domain module.
 
@@ -50,18 +50,14 @@ The backend uses a modular monolith with layered architecture:
 
 ```text
 backend/src/
-├── shared/
-│   ├── domain/              # Decimal helpers, errors, base validation, features, ID and clock ports
-│   ├── http/                # CORS, security headers, HTTP error handler
-│   └── infrastructure/      # CSV/XLSX helpers, URL SSRF security
+├── shared/                  # Decimal helpers, errors, validation, features, ports, HTTP & CSV/XLSX helpers
 ├── db/                      # SQLite connection, schema.sql, UnitOfWork, seed execution, row mapping
-├── modules/
-│   └── <module>/            # auth, inventory, sales, credit, shifts, expenses, reports, settings
-│       ├── module.js        # Module composition (wires repos, use cases, RBAC, and routes)
-│       ├── domain/          # Entities, business rules, domain errors, port contracts
-│       ├── application/     # Application use cases
-│       ├── infrastructure/  # SQLite repositories and external adapters
-│       └── presentation/    # Express routes and upload/auth middleware
+├── <module>/                # auth, inventory, sales, credit, shifts, expenses, reports, settings
+│   ├── module.js            # Module composition (wires repos, use cases, RBAC, and routes)
+│   ├── domain.js            # Entities, business rules, domain errors, port contracts
+│   ├── use-cases.js         # Application use cases (or <feature>-use-cases.js)
+│   ├── sqlite-repo.js       # SQLite repositories (plus queries.js and external adapters)
+│   └── routes.js            # Express routes and upload/auth middleware
 ├── app.js                   # Composition root: registers modules and shared middleware
 └── server.js                # Environment configuration, HTTP listener, and graceful shutdown
 

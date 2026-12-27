@@ -3,15 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { openSqliteDatabase } from "../src/db/sqlite.js";
-import { createSystemClock } from "../src/shared/domain/ports.js";
+import { createSystemClock } from "../src/shared/ports.js";
 import { createApp } from "../src/app.js";
-import { DEFAULT_STORE_SETTINGS, validateStoreSettings } from "../src/modules/settings/domain/domain.js";
-import { createSqliteSettingsRepository } from "../src/modules/settings/infrastructure/sqlite-repo.js";
+import { DEFAULT_STORE_SETTINGS, validateStoreSettings } from "../src/settings/domain.js";
+import { createSqliteSettingsRepository } from "../src/settings/sqlite-repo.js";
 import {
   createGetSettingsUseCase,
   createUpdateSettingsUseCase
-} from "../src/modules/settings/application/use-cases.js";
-import { ROLES } from "../src/modules/auth/domain/domain.js";
+} from "../src/settings/use-cases.js";
+import { ROLES } from "../src/auth/domain.js";
 
 describe("Store Settings Module", function () {
   describe("Domain Validation", function () {

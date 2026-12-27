@@ -1,29 +1,29 @@
 import path from "node:path";
 import express from "express";
-import { createSecurityHeadersMiddleware } from "./shared/http/security-headers.js";
-import { createErrorHandler } from "./shared/http/http-error-handler.js";
-import { createCorsMiddleware } from "./shared/http/cors.js";
-import { createDefaultIdGenerator, createSystemClock } from "./shared/domain/ports.js";
-import { createFeatureConfig, getFeatureCapabilities } from "./shared/domain/features.js";
-import { NotFoundError } from "./shared/domain/errors.js";
+import { createSecurityHeadersMiddleware } from "./shared/security-headers.js";
+import { createErrorHandler } from "./shared/http-error-handler.js";
+import { createCorsMiddleware } from "./shared/cors.js";
+import { createDefaultIdGenerator, createSystemClock } from "./shared/ports.js";
+import { createFeatureConfig, getFeatureCapabilities } from "./shared/features.js";
+import { NotFoundError } from "./shared/errors.js";
 import { createSqliteUnitOfWork, openSqliteDatabase } from "./db/sqlite.js";
-import { createAuthCrypto } from "./modules/auth/infrastructure/crypto.js";
-import { createAuthMiddleware } from "./modules/auth/presentation/middleware.js";
-import { createInMemoryRateLimiter } from "./modules/auth/infrastructure/rate-limiter.js";
-import { createProductImageService } from "./modules/inventory/infrastructure/image-service.js";
-import { createSqliteBackupService } from "./modules/settings/infrastructure/sqlite-backup.js";
+import { createAuthCrypto } from "./auth/crypto.js";
+import { createAuthMiddleware } from "./auth/middleware.js";
+import { createInMemoryRateLimiter } from "./auth/rate-limiter.js";
+import { createProductImageService } from "./inventory/image-service.js";
+import { createSqliteBackupService } from "./settings/sqlite-backup.js";
 import {
   createCloudSyncScheduler,
   createHttpCloudSyncUploader
-} from "./modules/settings/infrastructure/cloud-sync.js";
-import { authModule } from "./modules/auth/module.js";
-import { inventoryModule } from "./modules/inventory/module.js";
-import { salesModule } from "./modules/sales/module.js";
-import { reportsModule } from "./modules/reports/module.js";
-import { creditModule } from "./modules/credit/module.js";
-import { shiftsModule } from "./modules/shifts/module.js";
-import { settingsModule } from "./modules/settings/module.js";
-import { expensesModule } from "./modules/expenses/module.js";
+} from "./settings/cloud-sync.js";
+import { authModule } from "./auth/module.js";
+import { inventoryModule } from "./inventory/module.js";
+import { salesModule } from "./sales/module.js";
+import { reportsModule } from "./reports/module.js";
+import { creditModule } from "./credit/module.js";
+import { shiftsModule } from "./shifts/module.js";
+import { settingsModule } from "./settings/module.js";
+import { expensesModule } from "./expenses/module.js";
 
 const MODULES = [
   authModule,

@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createSqliteUnitOfWork, openSqliteDatabase } from "../src/db/sqlite.js";
-import { createDefaultIdGenerator } from "../src/shared/domain/ports.js";
+import { createDefaultIdGenerator } from "../src/shared/ports.js";
 import {
   createSqliteInventoryTransactionRepository,
   createSqliteProductRepository,
   createSqliteSellingOptionRepository
-} from "../src/modules/inventory/infrastructure/sqlite-repo.js";
-import { createCreateProductUseCase } from "../src/modules/inventory/application/product-use-cases.js";
-import { createSqliteSalesRepository } from "../src/modules/sales/infrastructure/sqlite-repo.js";
-import { PAYMENT_METHODS } from "../src/modules/sales/domain/domain.js";
-import { createProcessSaleUseCase } from "../src/modules/sales/application/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/modules/sales/application/return-use-cases.js";
-import { createSqliteReportsRepository } from "../src/modules/reports/infrastructure/sqlite-repo.js";
+} from "../src/inventory/sqlite-repo.js";
+import { createCreateProductUseCase } from "../src/inventory/product-use-cases.js";
+import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
+import { PAYMENT_METHODS } from "../src/sales/domain.js";
+import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
+import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
+import { createSqliteReportsRepository } from "../src/reports/sqlite-repo.js";
 import {
   createGetCategorySalesUseCase,
   createGetDailyBreakdownUseCase,
@@ -19,7 +19,7 @@ import {
   createGetStockMovementReportUseCase,
   createGetTopProductsUseCase,
   createGetTransactionsReportUseCase
-} from "../src/modules/reports/application/use-cases.js";
+} from "../src/reports/use-cases.js";
 import {
   buildCategorySales,
   buildDailyBreakdown,
@@ -31,8 +31,8 @@ import {
   countLowStockProducts,
   countOutOfStockProducts,
   resolveReportDate
-} from "../src/modules/reports/domain/domain.js";
-import { ValidationError } from "../src/shared/domain/errors.js";
+} from "../src/reports/domain.js";
+import { ValidationError } from "../src/shared/errors.js";
 
 let activeDatabase = null;
 
