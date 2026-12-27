@@ -1,6 +1,15 @@
 import { createElement, lazy, Suspense, useEffect, useState } from "react";
 import { Store } from "lucide-react";
-import { api, clearAuthToken, getAuthToken, subscribeToSessionExpiry } from "./api.js";
+import {
+  clearAuthToken,
+  getActiveShift,
+  getAuthStatus,
+  getAuthToken,
+  getCapabilities,
+  getMe,
+  logout,
+  subscribeToSessionExpiry
+} from "./api.js";
 import { sanitizeCartItems } from "./cart.js";
 import { useFullscreen } from "./fullscreen.js";
 import { Sidebar } from "./components/Sidebar.jsx";
@@ -171,7 +180,7 @@ function AuthenticatedApp(props) {
       return;
     }
     try {
-      const result = await api.getActiveShift(userId);
+      const result = await getActiveShift(userId);
       if (token !== getAuthToken()) {
         return;
       }
@@ -238,10 +247,10 @@ function AuthenticatedApp(props) {
 
     async function checkAuth() {
       try {
-        const status = await api.getAuthStatus();
+        const status = await getAuthStatus();
         let loadedCapabilities = DEFAULT_CAPABILITIES;
         try {
-          const capabilityResult = await api.getCapabilities();
+          const capabilityResult = await getCapabilities();
           if (capabilityResult && capabilityResult.cash_drawer !== undefined) {
             loadedCapabilities = capabilityResult;
           }
@@ -260,7 +269,7 @@ function AuthenticatedApp(props) {
 
         const token = getAuthToken();
         if (token) {
-          const user = await api.getMe();
+          const user = await getMe();
           if (isCancelled || token !== getAuthToken()) {
             return;
           }
@@ -305,7 +314,7 @@ function AuthenticatedApp(props) {
   }
 
   function handleLogout() {
-    api.logout().catch(function () {
+    logout().catch(function () {
       // ignore network error on logout
     });
     clearAuthToken();

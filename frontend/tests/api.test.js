@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  api,
-  clearAuthToken,
-  getAuthToken,
-  resolveImageUrl,
-  setAuthToken,
-  subscribeToSessionExpiry
-} from "../src/api.js";
+import { clearAuthToken, getAuthToken, resolveImageUrl, setAuthToken, subscribeToSessionExpiry } from "../src/api.js";
+import * as api from "../src/api.js";
 
 function stubFetchSuccess(data) {
   const fetchMock = vi.fn(function mockFetch() {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Banknote, Plus, Users, Wallet } from "lucide-react";
-import { api } from "../api.js";
+import { listCustomers } from "../api.js";
 import { formatPeso } from "../format.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
@@ -49,7 +49,7 @@ export function CustomersPage(props) {
     setCustomerLoadFailed(false);
     setLoading(true);
     try {
-      const list = await api.listCustomers(queryText);
+      const list = await listCustomers(queryText);
       if (currentRequest !== requestVersion.current) {
         return;
       }

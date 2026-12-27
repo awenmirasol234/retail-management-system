@@ -3,7 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { api } from "../src/api.js";
+import * as api from "../src/api.js";
+
+vi.mock("../src/api.js", { spy: true });
 import { PosPage } from "../src/pages/PosPage.jsx";
 
 describe("POS product catalog loading", function () {
@@ -29,7 +31,8 @@ describe("POS product catalog loading", function () {
       container = null;
     }
     vi.useRealTimers();
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
   });
 
   function makeProduct(index) {
@@ -68,8 +71,8 @@ describe("POS product catalog loading", function () {
     const productsRequest = new Promise(function (resolve) {
       resolveProducts = resolve;
     });
-    vi.spyOn(api, "listProducts").mockReturnValue(productsRequest);
-    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+    api.listAllProducts.mockReturnValueOnce(productsRequest);
+    api.listLowStockProducts.mockResolvedValue([]);
 
     await act(async function () {
       renderPosPage();
@@ -100,8 +103,8 @@ describe("POS product catalog loading", function () {
   });
 
   it("does not flash skeleton cards for a fast response", async function () {
-    vi.spyOn(api, "listProducts").mockResolvedValue([]);
-    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+    api.listAllProducts.mockResolvedValueOnce([]);
+    api.listLowStockProducts.mockResolvedValue([]);
 
     await act(async function () {
       renderPosPage();
@@ -115,8 +118,8 @@ describe("POS product catalog loading", function () {
   });
 
   it("shows a catalog error instead of the empty state when the initial request fails", async function () {
-    vi.spyOn(api, "listProducts").mockRejectedValue(new Error("Catalog unavailable"));
-    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+    api.listAllProducts.mockRejectedValueOnce(new Error("Catalog unavailable"));
+    api.listLowStockProducts.mockResolvedValue([]);
 
     await act(async function () {
       renderPosPage();
@@ -129,21 +132,26 @@ describe("POS product catalog loading", function () {
   });
 
   it("fetches every product page before showing the catalog", async function () {
-    const listProductsSpy = vi.spyOn(api, "listProducts").mockImplementation(function fetchPage(options) {
-      if (options.offset === 0) {
-        return Promise.resolve(makeFullPage());
-      }
-      return Promise.resolve([makeProduct(200)]);
+    const fetchMock = vi.fn(function (url) {
+      const data = url.includes("offset=0") ? makeFullPage() : [makeProduct(200)];
+      return Promise.resolve({
+        ok: true,
+        json: function () { return Promise.resolve({ data: data }); }
+      });
     });
-    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+    vi.stubGlobal("fetch", fetchMock);
+    api.listLowStockProducts.mockResolvedValue([]);
 
     await act(async function () {
       renderPosPage();
     });
 
-    expect(listProductsSpy).toHaveBeenCalledTimes(2);
-    expect(listProductsSpy.mock.calls[0][0]).toEqual({ limit: 200, offset: 0 });
-    expect(listProductsSpy.mock.calls[1][0]).toEqual({ limit: 200, offset: 200 });
+    const productCalls = fetchMock.mock.calls.filter(function (c) {
+      return String(c[0]).startsWith("/api/products?");
+    });
+    expect(productCalls).toHaveLength(2);
+    expect(productCalls[0][0]).toBe("/api/products?limit=200&offset=0");
+    expect(productCalls[1][0]).toBe("/api/products?limit=200&offset=200");
     const gridText = container.querySelector(".pos-product-grid").textContent;
     expect(gridText).toContain("Page Product 0");
     expect(gridText).toContain("Page Product 199");
@@ -151,13 +159,21 @@ describe("POS product catalog loading", function () {
   }, 15000);
 
   it("shows a catalog error when a later product page fails", async function () {
-    vi.spyOn(api, "listProducts").mockImplementation(function fetchPage(options) {
-      if (options.offset === 0) {
-        return Promise.resolve(makeFullPage());
+    const fetchMock = vi.fn(function (url) {
+      if (url.includes("offset=0")) {
+        return Promise.resolve({
+          ok: true,
+          json: function () { return Promise.resolve({ data: makeFullPage() }); }
+        });
       }
-      return Promise.reject(new Error("Page unavailable"));
+      return Promise.resolve({
+        ok: false,
+        status: 500,
+        json: function () { return Promise.resolve({ error: { message: "Page unavailable" } }); }
+      });
     });
-    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
+    vi.stubGlobal("fetch", fetchMock);
+    api.listLowStockProducts.mockResolvedValue([]);
 
     await act(async function () {
       renderPosPage();

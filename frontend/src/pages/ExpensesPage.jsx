@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { CalendarDays, Pencil, Plus, Trash2, WalletCards } from "lucide-react";
-import { api } from "../api.js";
+import {
+  createExpense,
+  deleteExpense,
+  listExpenseCategories,
+  listExpenses,
+  updateExpense
+} from "../api.js";
 import { formatPeso, getManilaIsoDateOffset } from "../format.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
@@ -94,7 +100,7 @@ export function ExpensesPage(props) {
     setLoading(true);
     setErrorBanner("");
     try {
-      const list = await api.listExpenses({
+      const list = await listExpenses({
         category: categoryFilter,
         from_date: fromDate,
         to_date: toDate,
@@ -112,7 +118,7 @@ export function ExpensesPage(props) {
 
   async function loadCategories() {
     try {
-      const list = await api.listExpenseCategories();
+      const list = await listExpenseCategories();
       setCategories(list || []);
       if (!editingExpense) {
         setForm(createEmptyForm(list || []));
@@ -192,9 +198,9 @@ export function ExpensesPage(props) {
       }
       let saved;
       if (editingExpense) {
-        saved = await api.updateExpense(editingExpense.expense_id, payload);
+        saved = await updateExpense(editingExpense.expense_id, payload);
       } else {
-        saved = await api.createExpense(payload);
+        saved = await createExpense(payload);
       }
       setExpenses(function replaceSaved(previous) {
         if (!editingExpense) {
@@ -227,7 +233,7 @@ export function ExpensesPage(props) {
     }
     setErrorBanner("");
     try {
-      await api.deleteExpense(expense.expense_id);
+      await deleteExpense(expense.expense_id);
       setExpenses(function removeDeleted(previous) {
         const next = [];
         for (let index = 0; index < previous.length; index = index + 1) {

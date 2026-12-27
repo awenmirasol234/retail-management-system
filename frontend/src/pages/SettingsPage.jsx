@@ -12,7 +12,13 @@ import {
   Store,
   Users
 } from "lucide-react";
-import { api } from "../api.js";
+import {
+  changePin,
+  downloadBackup,
+  getSettings,
+  syncDatabaseToCloud,
+  updateSettings
+} from "../api.js";
 import {
   getPrinterPreferences,
   savePrinterPreferences,
@@ -130,7 +136,7 @@ export function SettingsPage(props) {
     let isMounted = true;
     setLoading(true);
 
-    api.getSettings()
+    getSettings()
       .then(function (result) {
         if (!isMounted) {
           return;
@@ -211,7 +217,7 @@ export function SettingsPage(props) {
         cloud_sync_interval: formData.cloud_sync_interval
       };
 
-      const result = await api.updateSettings(payload);
+      const result = await updateSettings(payload);
       let saved = result;
       if (result && result.data) {
         saved = result.data;
@@ -239,7 +245,7 @@ export function SettingsPage(props) {
     setDownloadingBackup(true);
     setErrorMessage("");
     try {
-      await api.downloadBackup();
+      await downloadBackup();
       setSuccessMessage("Database backup downloaded successfully");
     } catch (error) {
       setErrorMessage(error.message || "Failed to download backup");
@@ -296,7 +302,7 @@ export function SettingsPage(props) {
 
     setChangingPin(true);
     try {
-      await api.changePin({
+      await changePin({
         current_pin: currentPin,
         new_pin: newPin
       });
@@ -376,7 +382,7 @@ export function SettingsPage(props) {
     setErrorMessage("");
     setSuccessMessage("");
     try {
-      const result = await api.syncDatabaseToCloud();
+      const result = await syncDatabaseToCloud();
       let syncData = result;
       if (result && result.data) {
         syncData = result.data;

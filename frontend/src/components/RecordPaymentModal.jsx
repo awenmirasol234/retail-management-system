@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api.js";
+import { recordPayment } from "../api.js";
 import { formatPeso } from "../format.js";
 import { ErrorBanner } from "./ErrorBanner.jsx";
 import { FormActions } from "./FormActions.jsx";
@@ -82,7 +82,7 @@ export function RecordPaymentModal(props) {
         payload.remarks = cleanRemarks;
       }
 
-      const result = await api.recordPayment(customer.customer_id, payload);
+      const result = await recordPayment(customer.customer_id, payload);
       if (props.onPaymentRecorded) {
         props.onPaymentRecorded(result);
       }

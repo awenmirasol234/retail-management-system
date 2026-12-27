@@ -5,7 +5,9 @@ import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { ShoppingBag } from "lucide-react";
 import { PosPage } from "../src/pages/PosPage.jsx";
-import { api } from "../src/api.js";
+import * as api from "../src/api.js";
+
+vi.mock("../src/api.js", { spy: true });
 import { ProductThumb } from "../src/components/ProductThumb.jsx";
 
 describe("PosPage SSR test", function () {
@@ -22,10 +24,10 @@ describe("PosPage SSR test", function () {
       posRoot = null;
       posContainer = null;
     }
-    vi.spyOn(api, "listProducts").mockResolvedValue(productList);
-    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
-    vi.spyOn(api, "listCategories").mockResolvedValue([]);
-    vi.spyOn(api, "listCustomers").mockResolvedValue([]);
+    api.listAllProducts.mockResolvedValue(productList);
+    api.listLowStockProducts.mockResolvedValue([]);
+    api.listCategories.mockResolvedValue([]);
+    api.listCustomers.mockResolvedValue([]);
     posContainer = document.createElement("div");
     document.body.appendChild(posContainer);
     posRoot = createRoot(posContainer);
@@ -48,7 +50,7 @@ describe("PosPage SSR test", function () {
       posRoot = null;
       posContainer = null;
     }
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   it("renders without throwing an error", function () {

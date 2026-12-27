@@ -7,7 +7,10 @@ import { renderToString } from "react-dom/server";
 import { useFullscreen } from "../src/fullscreen.js";
 import { Sidebar } from "../src/components/Sidebar.jsx";
 import { App } from "../src/App.jsx";
-import { api, clearAuthToken, setAuthToken } from "../src/api.js";
+import { clearAuthToken, setAuthToken } from "../src/api.js";
+import * as api from "../src/api.js";
+
+vi.mock("../src/api.js", { spy: true });
 
 function FullscreenTestConsumer() {
   const { isFullscreen, toggleFullscreen } = useFullscreen();
@@ -63,7 +66,7 @@ describe("Fullscreen functionality & useFullscreen hook", function () {
     document.documentElement.requestFullscreen = originalRequestFullscreen;
     document.exitFullscreen = originalExitFullscreen;
 
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   it("initializes with isFullscreen false when no fullscreenElement exists", async function () {
@@ -200,15 +203,15 @@ describe("Fullscreen functionality & useFullscreen hook", function () {
 
   it("renders Fullscreen button in App header when authenticated", async function () {
     setAuthToken("test-token");
-    vi.spyOn(api, "getAuthStatus").mockResolvedValue({ is_setup_required: false });
-    vi.spyOn(api, "getCapabilities").mockResolvedValue({ cash_drawer: false });
-    vi.spyOn(api, "getMe").mockResolvedValue({
+    api.getAuthStatus.mockResolvedValue({ is_setup_required: false });
+    api.getCapabilities.mockResolvedValue({ cash_drawer: false });
+    api.getMe.mockResolvedValue({
       user_id: "user-1",
       username: "cashier",
       full_name: "Cashier One",
       role: "CASHIER"
     });
-    vi.spyOn(api, "getSettings").mockResolvedValue({
+    api.getSettings.mockResolvedValue({
       store_name: "Retail Management System",
       capabilities: {}
     });

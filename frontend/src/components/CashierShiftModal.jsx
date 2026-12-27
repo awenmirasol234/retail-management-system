@@ -6,7 +6,11 @@ import {
   Plus,
   Wallet
 } from "lucide-react";
-import { api } from "../api.js";
+import {
+  closeShift,
+  openShift,
+  recordCashMovement
+} from "../api.js";
 import { formatPeso, formatSmartDateTime } from "../format.js";
 import { Badge } from "./Badge.jsx";
 import { Button } from "./Button.jsx";
@@ -57,7 +61,7 @@ export function CashierShiftModal(props) {
 
     setSubmitting(true);
     try {
-      await api.openShift({
+      await openShift({
         opening_cash: amount,
         notes: openingNotesInput
       });
@@ -87,7 +91,7 @@ export function CashierShiftModal(props) {
 
     setSubmitting(true);
     try {
-      await api.recordCashMovement(props.activeShift.shift_id, {
+      await recordCashMovement(props.activeShift.shift_id, {
         type: movementType,
         amount: amount,
         remarks: movementRemarksInput.trim()
@@ -116,7 +120,7 @@ export function CashierShiftModal(props) {
 
     setSubmitting(true);
     try {
-      await api.closeShift(props.activeShift.shift_id, {
+      await closeShift(props.activeShift.shift_id, {
         actual_cash: actual,
         notes: closingNotesInput
       });

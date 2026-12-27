@@ -3,7 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { api } from "../src/api.js";
+import * as api from "../src/api.js";
+
+vi.mock("../src/api.js", { spy: true });
 import { InventoryPage } from "../src/pages/InventoryPage.jsx";
 
 describe("Inventory product loading", function () {
@@ -29,7 +31,8 @@ describe("Inventory product loading", function () {
       container = null;
     }
     vi.useRealTimers();
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
   });
 
   function makeProduct(index) {
@@ -68,34 +71,47 @@ describe("Inventory product loading", function () {
   }
 
   it("fetches every product page before showing inventory", async function () {
-    const listProductsSpy = vi.spyOn(api, "listProducts").mockImplementation(function fetchPage(options) {
-      if (options.offset === 0) {
-        return Promise.resolve(makeFullPage());
-      }
-      return Promise.resolve([makeProduct(200)]);
+    const fetchMock = vi.fn(function (url) {
+      const data = url.includes("offset=0") ? makeFullPage() : [makeProduct(200)];
+      return Promise.resolve({
+        ok: true,
+        json: function () { return Promise.resolve({ data: data }); }
+      });
     });
-    vi.spyOn(api, "listUnits").mockResolvedValue([]);
+    vi.stubGlobal("fetch", fetchMock);
+    api.listUnits.mockResolvedValue([]);
 
     await act(async function () {
       renderInventoryPage();
     });
 
-    expect(listProductsSpy).toHaveBeenCalledTimes(2);
-    expect(listProductsSpy.mock.calls[0][0]).toEqual({ limit: 200, offset: 0 });
-    expect(listProductsSpy.mock.calls[1][0]).toEqual({ limit: 200, offset: 200 });
+    const productCalls = fetchMock.mock.calls.filter(function (c) {
+      return String(c[0]).startsWith("/api/products?");
+    });
+    expect(productCalls).toHaveLength(2);
+    expect(productCalls[0][0]).toBe("/api/products?limit=200&offset=0");
+    expect(productCalls[1][0]).toBe("/api/products?limit=200&offset=200");
     expect(container.textContent).toContain("Page Product 0");
     expect(container.textContent).toContain("Page Product 199");
     expect(container.textContent).toContain("Page Product 200");
   }, 15000);
 
   it("shows an error when a later product page fails", async function () {
-    vi.spyOn(api, "listProducts").mockImplementation(function fetchPage(options) {
-      if (options.offset === 0) {
-        return Promise.resolve(makeFullPage());
+    const fetchMock = vi.fn(function (url) {
+      if (url.includes("offset=0")) {
+        return Promise.resolve({
+          ok: true,
+          json: function () { return Promise.resolve({ data: makeFullPage() }); }
+        });
       }
-      return Promise.reject(new Error("Page unavailable"));
+      return Promise.resolve({
+        ok: false,
+        status: 500,
+        json: function () { return Promise.resolve({ error: { message: "Page unavailable" } }); }
+      });
     });
-    vi.spyOn(api, "listUnits").mockResolvedValue([]);
+    vi.stubGlobal("fetch", fetchMock);
+    api.listUnits.mockResolvedValue([]);
 
     await act(async function () {
       renderInventoryPage();

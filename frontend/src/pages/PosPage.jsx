@@ -12,7 +12,15 @@ import {
   Trash2,
   Wallet
 } from "lucide-react";
-import { api } from "../api.js";
+import {
+  listAllProducts,
+  listCategories,
+  listCustomers,
+  listLowStockProducts,
+  listSellingOptions,
+  lookupBarcode,
+  processSale
+} from "../api.js";
 import { DEFAULT_CAPABILITIES } from "../navigation.js";
 import {
   buildCartKey,
@@ -185,7 +193,7 @@ export function PosPage(props) {
       let customerList = [];
       if (capabilities.customer_credit) {
         try {
-          customerList = await api.listCustomers();
+          customerList = await listCustomers();
         } catch (customerError) {
           customerList = [];
         }
@@ -193,10 +201,10 @@ export function PosPage(props) {
 
       let categoriesPromise = Promise.resolve([]);
       if (capabilities.catalog_extras) {
-        categoriesPromise = api.listCategories();
+        categoriesPromise = listCategories();
       }
       const results = await Promise.all([
-        api.listAllProducts({
+        listAllProducts({
           pageSize: PRODUCT_PAGE_SIZE,
           shouldContinue: function isRequestCurrent() {
             if (!isMounted.current) {
@@ -206,7 +214,7 @@ export function PosPage(props) {
           }
         }),
         categoriesPromise,
-        api.listLowStockProducts()
+        listLowStockProducts()
       ]);
       if (!isMounted.current || currentRequest !== catalogRequestVersion.current) {
         return;
@@ -402,7 +410,7 @@ export function PosPage(props) {
     try {
       let options = [];
       if (capabilities.selling_options) {
-        options = await api.listSellingOptions(product.product_id);
+        options = await listSellingOptions(product.product_id);
       }
       if (!isMounted.current) {
         return;
@@ -466,7 +474,7 @@ export function PosPage(props) {
     }
     event.preventDefault();
     try {
-      const match = await api.lookupBarcode(trimmed);
+      const match = await lookupBarcode(trimmed);
       if (!isMounted.current) {
         return;
       }
@@ -700,7 +708,7 @@ export function PosPage(props) {
         payload.amount_paid = 0;
       }
 
-      const result = await api.processSale(payload);
+      const result = await processSale(payload);
       playCheckoutSound();
       if (props.onShiftChange) {
         props.onShiftChange();
@@ -1617,7 +1625,7 @@ export function PosPage(props) {
           });
           setCustomerIdInput(newCustomer.customer_id);
           if (capabilities.customer_credit) {
-            api.listCustomers().then(function syncCustomers(freshList) {
+            listCustomers().then(function syncCustomers(freshList) {
               if (isMounted.current && Array.isArray(freshList)) {
                 setCustomers(freshList);
               }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { api } from "../api.js";
+import { createCustomer, updateCustomer } from "../api.js";
 import { ErrorBanner } from "./ErrorBanner.jsx";
 import { FormActions } from "./FormActions.jsx";
 import { Input } from "./Input.jsx";
@@ -67,9 +67,9 @@ function buildCustomerPayload(fields) {
 export async function saveCustomerRecord(fields, existingCustomer) {
   const payload = buildCustomerPayload(fields);
   if (existingCustomer && existingCustomer.customer_id) {
-    return api.updateCustomer(existingCustomer.customer_id, payload);
+    return updateCustomer(existingCustomer.customer_id, payload);
   }
-  return api.createCustomer(payload);
+  return createCustomer(payload);
 }
 
 export function CustomerModal(props) {

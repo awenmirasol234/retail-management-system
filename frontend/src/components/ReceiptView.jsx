@@ -4,7 +4,7 @@ import { formatPeso, formatQuantity, formatSmartDateTime } from "../format.js";
 import { thermalPrinter } from "../printer.js";
 import { Button } from "./Button.jsx";
 import { ErrorBanner } from "./ErrorBanner.jsx";
-import { api } from "../api.js";
+import { getSettings } from "../api.js";
 
 export function ReceiptView(props) {
   const sale = props.sale;
@@ -20,7 +20,7 @@ export function ReceiptView(props) {
     }
 
     let isMounted = true;
-    api.getSettings()
+    getSettings()
       .then(function (result) {
         let data = result;
         if (result && result.data) {

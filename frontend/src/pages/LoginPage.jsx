@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Delete, Store, User } from "lucide-react";
-import { api, setAuthToken } from "../api.js";
+import { login, setAuthToken } from "../api.js";
 import { Button } from "../components/Button.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 
@@ -47,7 +47,7 @@ export function LoginPage(props) {
     setErrorBanner("");
 
     try {
-      const result = await api.login({
+      const result = await login({
         username: trimmedUsername,
         pin: pin
       });

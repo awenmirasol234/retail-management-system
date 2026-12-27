@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { TransactionsPage, filterSales } from "../src/pages/TransactionsPage.jsx";
-import { api } from "../src/api.js";
+import * as api from "../src/api.js";
+
+vi.mock("../src/api.js", { spy: true });
 
 describe("filterSales", function () {
   const sampleSales = [
@@ -71,7 +73,7 @@ describe("TransactionsPage receipt details modal", function () {
       container.remove();
       container = null;
     }
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   it("constrains modal height, adds scrollable item lists, and supports mobile tabs", async function () {
@@ -86,7 +88,7 @@ describe("TransactionsPage receipt details modal", function () {
       });
     }
 
-    vi.spyOn(api, "listSales").mockResolvedValue([
+    api.listSales.mockResolvedValue([
       {
         sale_id: "sale-1",
         receipt_number: "20261130-0010",
@@ -96,7 +98,7 @@ describe("TransactionsPage receipt details modal", function () {
         status: "COMPLETED"
       }
     ]);
-    vi.spyOn(api, "getSale").mockResolvedValue({
+    api.getSale.mockResolvedValue({
       sale: {
         sale_id: "sale-1",
         receipt_number: "20261130-0010",
@@ -111,7 +113,7 @@ describe("TransactionsPage receipt details modal", function () {
       },
       items: bulkItems
     });
-    vi.spyOn(api, "getSettings").mockResolvedValue({ store_name: "Retail Management System" });
+    api.getSettings.mockResolvedValue({ store_name: "Retail Management System" });
 
     await act(async function () {
       root.render(React.createElement(TransactionsPage));

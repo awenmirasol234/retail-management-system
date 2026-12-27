@@ -13,7 +13,24 @@ import {
   Trash2,
   Upload
 } from "lucide-react";
-import { api } from "../api.js";
+import {
+  adjustStock,
+  createCategory,
+  createProduct,
+  createSellingOption,
+  deleteProduct,
+  downloadFile,
+  listAllProducts,
+  listCategories,
+  listSellingOptions,
+  listSuppliers,
+  listUnits,
+  saveProductImageUrl,
+  stockIn,
+  updateProduct,
+  updateSellingOption,
+  uploadProductImage
+} from "../api.js";
 import { exportToCsv } from "../export.js";
 import { DEFAULT_CAPABILITIES } from "../navigation.js";
 import {
@@ -205,11 +222,11 @@ export function InventoryPage(props) {
       let categoriesPromise = Promise.resolve([]);
       let suppliersPromise = Promise.resolve([]);
       if (capabilities.catalog_extras) {
-        categoriesPromise = api.listCategories();
-        suppliersPromise = api.listSuppliers();
+        categoriesPromise = listCategories();
+        suppliersPromise = listSuppliers();
       }
       const results = await Promise.all([
-        api.listAllProducts({
+        listAllProducts({
           pageSize: PRODUCT_PAGE_SIZE,
           shouldContinue: function isLoadCurrent() {
             if (!isMounted.current) {
@@ -220,7 +237,7 @@ export function InventoryPage(props) {
         }),
         categoriesPromise,
         suppliersPromise,
-        api.listUnits().catch(function handleUnitsError() {
+        listUnits().catch(function handleUnitsError() {
           return null;
         })
       ]);
@@ -535,11 +552,11 @@ export function InventoryPage(props) {
       let productId = productForm.product_id;
       if (productForm !== savedProductForm.current) {
         if (productId) {
-          await api.updateProduct(productId, payload);
+          await updateProduct(productId, payload);
           savedProductForm.current = productForm;
         } else {
           payload.current_stock = Number(productForm.current_stock);
-          const savedProduct = await api.createProduct(payload);
+          const savedProduct = await createProduct(payload);
           productId = savedProduct.product_id;
           const savedForm = Object.assign({}, productForm, { product_id: productId });
           savedProductForm.current = savedForm;
@@ -549,7 +566,7 @@ export function InventoryPage(props) {
 
       if (imageSourceMode === "url" && imageUrlInput.trim().length > 0) {
         try {
-          await api.saveProductImageUrl(productId, imageUrlInput.trim());
+          await saveProductImageUrl(productId, imageUrlInput.trim());
         } catch (error) {
           setModalError("Product saved, but image download failed: " + error.message);
           await loadAll();
@@ -557,7 +574,7 @@ export function InventoryPage(props) {
         }
       } else if (imageSourceMode === "file" && imageFile) {
         try {
-          await api.uploadProductImage(productId, imageFile);
+          await uploadProductImage(productId, imageFile);
         } catch (error) {
           setModalError("Product saved. Image upload failed: " + error.message);
           await loadAll();
@@ -565,7 +582,7 @@ export function InventoryPage(props) {
         }
       } else if (productForm.product_id && !existingImageUrl && !imageFile && !imageUrlInput.trim()) {
         try {
-          await api.updateProduct(productId, { image_url: null });
+          await updateProduct(productId, { image_url: null });
         } catch (error) {
           // ignore clear error
         }
@@ -586,7 +603,7 @@ export function InventoryPage(props) {
   async function handleDeleteProduct(product) {
     setErrorBanner("");
     try {
-      await api.deleteProduct(product.product_id);
+      await deleteProduct(product.product_id);
       await loadAll();
     } catch (error) {
       setErrorBanner(error.message);
@@ -602,7 +619,7 @@ export function InventoryPage(props) {
       return;
     }
     try {
-      await api.createCategory({ category_name: categoryName });
+      await createCategory({ category_name: categoryName });
       setCategoryNameInput("");
       setCategoryModalOpen(false);
       await loadAll();
@@ -619,7 +636,7 @@ export function InventoryPage(props) {
     setOptionQty("");
     setOptionPrice("");
     try {
-      const list = await api.listSellingOptions(product.product_id);
+      const list = await listSellingOptions(product.product_id);
       setProductOptions(list);
       setOptionsModalProduct(product);
     } catch (error) {
@@ -653,13 +670,13 @@ export function InventoryPage(props) {
       if (optionBarcode.trim().length > 0) {
         barcode = optionBarcode.trim();
       }
-      await api.createSellingOption(optionsModalProduct.product_id, {
+      await createSellingOption(optionsModalProduct.product_id, {
         option_name: optionNameValue,
         barcode: barcode,
         quantity: optionQuantity,
         price: optionPriceValue
       });
-      const updatedList = await api.listSellingOptions(optionsModalProduct.product_id);
+      const updatedList = await listSellingOptions(optionsModalProduct.product_id);
       setProductOptions(updatedList);
       setOptionName("");
       setOptionBarcode("");
@@ -679,7 +696,7 @@ export function InventoryPage(props) {
     setStockInUnitCost(String(product.cost_price));
     setStockInRef("");
     try {
-      const list = await api.listSellingOptions(product.product_id);
+      const list = await listSellingOptions(product.product_id);
       setStockInOptions(list);
       setStockInProduct(product);
     } catch (error) {
@@ -742,7 +759,7 @@ export function InventoryPage(props) {
       if (stockInRef.trim().length > 0) {
         payload.reference_number = stockInRef.trim();
       }
-      await api.stockIn(payload);
+      await stockIn(payload);
     }, function closeStockIn() {
       setStockInProduct(null);
     });
@@ -786,7 +803,7 @@ export function InventoryPage(props) {
         createdBy = props.currentUser.username;
       }
 
-      await api.adjustStock({
+      await adjustStock({
         product_id: adjustProduct.product_id,
         transaction_type: adjustType,
         quantity: qtyValue,
@@ -804,10 +821,10 @@ export function InventoryPage(props) {
     }
     setModalError("");
     try {
-      await api.updateSellingOption(optionsModalProduct.product_id, option.option_id, {
+      await updateSellingOption(optionsModalProduct.product_id, option.option_id, {
         is_active: !option.is_active
       });
-      const updatedList = await api.listSellingOptions(optionsModalProduct.product_id);
+      const updatedList = await listSellingOptions(optionsModalProduct.product_id);
       setProductOptions(updatedList);
     } catch (error) {
       setModalError(error.message);
@@ -1132,7 +1149,7 @@ export function InventoryPage(props) {
   async function handleExportXlsx() {
     try {
       const today = getManilaIsoDateOffset(0);
-      await api.downloadFile("/api/products/export-xlsx", "products_inventory_" + today + ".xlsx");
+      await downloadFile("/api/products/export-xlsx", "products_inventory_" + today + ".xlsx");
     } catch (err) {
       setErrorBanner("Could not export Excel file: " + err.message);
     }

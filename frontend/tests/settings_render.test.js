@@ -5,7 +5,9 @@ import { SettingsPage } from "../src/pages/SettingsPage.jsx";
 import { ReceiptView } from "../src/components/ReceiptView.jsx";
 import { getFilteredNavItems, getPageFromPath, getPageTitle } from "../src/navigation.js";
 import { App } from "../src/App.jsx";
-import { api } from "../src/api.js";
+import * as api from "../src/api.js";
+
+vi.mock("../src/api.js", { spy: true });
 
 describe("Settings Page & Navigation Integration", function () {
   it("filters settings navigation item by role", function () {
@@ -125,7 +127,7 @@ describe("Settings Page & Navigation Integration", function () {
   });
 
   it("ReceiptView fetches settings when storeSettings prop is omitted", async function () {
-    const getSettingsSpy = vi.spyOn(api, "getSettings").mockResolvedValue({
+    const getSettingsSpy = api.getSettings.mockResolvedValue({
       store_name: "Tindahan Ni Aling Nena"
     });
     const mockSale = {

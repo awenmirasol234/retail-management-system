@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { PosPage } from "../src/pages/PosPage.jsx";
-import { api } from "../src/api.js";
+import * as api from "../src/api.js";
+
+vi.mock("../src/api.js", { spy: true });
 
 describe("POS Add to Cart button micro-interactions", function () {
   let container = null;
@@ -37,14 +39,14 @@ describe("POS Add to Cart button micro-interactions", function () {
       container = null;
     }
     vi.useRealTimers();
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   function mockCatalog(productList) {
-    vi.spyOn(api, "listProducts").mockResolvedValue(productList);
-    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
-    vi.spyOn(api, "listCategories").mockResolvedValue([]);
-    vi.spyOn(api, "listCustomers").mockResolvedValue([]);
+    api.listAllProducts.mockResolvedValue(productList);
+    api.listLowStockProducts.mockResolvedValue([]);
+    api.listCategories.mockResolvedValue([]);
+    api.listCustomers.mockResolvedValue([]);
   }
 
   function findAddToCartButton(containerElement) {

@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { api } from "../api.js";
+import {
+  createUser,
+  listUsers,
+  updateUser
+} from "../api.js";
 import { Badge } from "./Badge.jsx";
 import { Button } from "./Button.jsx";
 import { ErrorBanner } from "./ErrorBanner.jsx";
@@ -27,7 +31,7 @@ export function UserManagementModal(props) {
     setLoading(true);
     setErrorBanner("");
     try {
-      const data = await api.listUsers();
+      const data = await listUsers();
       setUsers(data);
     } catch (error) {
       setErrorBanner(error.message || "Failed to load staff list");
@@ -69,7 +73,7 @@ export function UserManagementModal(props) {
     setErrorBanner("");
 
     try {
-      await api.createUser({
+      await createUser({
         username: trimmedUsername,
         full_name: trimmedFullName,
         role: newRole,
@@ -90,7 +94,7 @@ export function UserManagementModal(props) {
   async function handleToggleActive(user) {
     setErrorBanner("");
     try {
-      await api.updateUser(user.user_id, {
+      await updateUser(user.user_id, {
         is_active: !user.is_active
       });
       await loadUsers();

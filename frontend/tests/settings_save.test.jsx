@@ -5,7 +5,9 @@ import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { SettingsPage } from "../src/pages/SettingsPage.jsx";
-import { api } from "../src/api.js";
+import * as api from "../src/api.js";
+
+vi.mock("../src/api.js", { spy: true });
 
 describe("SettingsPage save flow", function () {
   let container = null;
@@ -34,17 +36,17 @@ describe("SettingsPage save flow", function () {
       container.remove();
       container = null;
     }
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   it("loads settings and saves the edited store name", async function () {
-    const getSettings = vi.spyOn(api, "getSettings").mockResolvedValue({
+    const getSettings = api.getSettings.mockResolvedValue({
       store_name: "Old Store",
       default_low_stock_threshold: 5,
       sound_enabled: 1,
       show_cashier_on_receipt: 1
     });
-    const updateSettings = vi.spyOn(api, "updateSettings").mockResolvedValue({
+    const updateSettings = api.updateSettings.mockResolvedValue({
       store_name: "New Store",
       default_low_stock_threshold: 5,
       sound_enabled: 1,
@@ -81,13 +83,13 @@ describe("SettingsPage save flow", function () {
   });
 
   it("opens Change PIN modal, validates confirmation, and calls api.changePin", async function () {
-    vi.spyOn(api, "getSettings").mockResolvedValue({
+    api.getSettings.mockResolvedValue({
       store_name: "Test Store",
       default_low_stock_threshold: 5,
       sound_enabled: 1,
       show_cashier_on_receipt: 1
     });
-    const changePin = vi.spyOn(api, "changePin").mockResolvedValue({ success: true });
+    const changePin = api.changePin.mockResolvedValue({ success: true });
 
     await act(async function () {
       root.render(
@@ -154,13 +156,13 @@ describe("SettingsPage save flow", function () {
   });
 
   it("shows backend error message when Change PIN fails", async function () {
-    vi.spyOn(api, "getSettings").mockResolvedValue({
+    api.getSettings.mockResolvedValue({
       store_name: "Test Store",
       default_low_stock_threshold: 5,
       sound_enabled: 1,
       show_cashier_on_receipt: 1
     });
-    vi.spyOn(api, "changePin").mockRejectedValue(new Error("Current PIN is incorrect"));
+    api.changePin.mockRejectedValue(new Error("Current PIN is incorrect"));
 
     await act(async function () {
       root.render(

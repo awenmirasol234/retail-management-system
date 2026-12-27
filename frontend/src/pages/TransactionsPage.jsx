@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { RotateCcw, Receipt } from "lucide-react";
-import { api } from "../api.js";
+import {
+  getSale,
+  listSales,
+  processReturn
+} from "../api.js";
 import { formatPeso, formatQuantity, formatSmartDateTime } from "../format.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
@@ -95,7 +99,7 @@ export function TransactionsPage(props) {
     setSalesLoadFailed(false);
     setLoadingSales(true);
     try {
-      const list = await api.listSales(50);
+      const list = await listSales(50);
       setSales(list);
       setHasLoadedSales(true);
     } catch (error) {
@@ -119,7 +123,7 @@ export function TransactionsPage(props) {
     setReturnRemarks("");
     setActiveModalTab("details");
     try {
-      const details = await api.getSale(saleId);
+      const details = await getSale(saleId);
       setSelectedOrder(details);
     } catch (error) {
       setErrorBanner(error.message);
@@ -167,7 +171,7 @@ export function TransactionsPage(props) {
         createdBy = props.currentUser.username;
       }
 
-      const result = await api.processReturn(selectedOrder.sale.sale_id, {
+      const result = await processReturn(selectedOrder.sale.sale_id, {
         items: itemsToReturn,
         remarks: returnRemarks,
         created_by: createdBy

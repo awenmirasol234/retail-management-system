@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ShieldCheck, Store } from "lucide-react";
-import { api, setAuthToken } from "../api.js";
+import { setAuthToken, setupInitialOwner } from "../api.js";
 import { Button } from "../components/Button.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 import { Input } from "../components/Input.jsx";
@@ -41,7 +41,7 @@ export function SetupPage(props) {
     setErrorBanner("");
 
     try {
-      const result = await api.setupInitialOwner({
+      const result = await setupInitialOwner({
         username: trimmedUsername,
         full_name: trimmedFullName,
         pin: pin

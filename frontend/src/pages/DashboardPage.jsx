@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../api.js";
+import {
+  getCategorySalesReport,
+  getDailyReport,
+  getReportsSummary,
+  getTopProducts,
+  listLowStockProducts
+} from "../api.js";
 import {
   calculatePercentageTrend,
   formatPeso,
@@ -127,7 +133,7 @@ export function DashboardPage(props) {
     setDashboardLoadFailed(false);
     try {
       if (!isOwner) {
-        const products = await api.listLowStockProducts();
+        const products = await listLowStockProducts();
         if (currentRequest !== requestVersion.current) {
           return;
         }
@@ -145,13 +151,13 @@ export function DashboardPage(props) {
       const startDate = getManilaIsoDateOffset(daysOffset);
 
       const results = await Promise.all([
-        api.getReportsSummary(today, today),
-        api.getReportsSummary(yesterday, yesterday),
-        api.getReportsSummary(startDate, today),
-        api.listLowStockProducts(),
-        api.getTopProducts(null, null, 5),
-        api.getDailyReport(startDate, today),
-        api.getCategorySalesReport(startDate, today)
+        getReportsSummary(today, today),
+        getReportsSummary(yesterday, yesterday),
+        getReportsSummary(startDate, today),
+        listLowStockProducts(),
+        getTopProducts(null, null, 5),
+        getDailyReport(startDate, today),
+        getCategorySalesReport(startDate, today)
       ]);
       if (currentRequest !== requestVersion.current) {
         return;

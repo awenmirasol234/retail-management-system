@@ -10,7 +10,14 @@ import {
   Printer,
   TrendingUp
 } from "lucide-react";
-import { api } from "../api.js";
+import {
+  getCategorySalesReport,
+  getDailyReport,
+  getReportsSummary,
+  getStockMovementsReport,
+  getTopProducts,
+  getTransactionsReport
+} from "../api.js";
 import { formatPeso, formatQuantity, formatQuantityWithUnit, formatSmartDate, formatSmartDateTime, getManilaIsoDateOffset } from "../format.js";
 import { exportToCsv, triggerPrintReport } from "../export.js";
 import { Badge } from "../components/Badge.jsx";
@@ -131,12 +138,12 @@ export function ReportsPage(props) {
         const { fromDate: start, toDate: end } = range;
         try {
           const results = await Promise.all([
-            api.getReportsSummary(start, end),
-            api.getDailyReport(start, end),
-            api.getTopProducts(start, end, 50),
-            api.getCategorySalesReport(start, end),
-            api.getStockMovementsReport(start, end),
-            api.getTransactionsReport(start, end)
+            getReportsSummary(start, end),
+            getDailyReport(start, end),
+            getTopProducts(start, end, 50),
+            getCategorySalesReport(start, end),
+            getStockMovementsReport(start, end),
+            getTransactionsReport(start, end)
           ]);
           if (!isCancelled) {
             setReport({ range: range, results: results });

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Download, FileSpreadsheet, Loader2, Upload, X } from "lucide-react";
-import { api } from "../api.js";
+import { downloadFile, importProductsFile } from "../api.js";
 import { exportToCsv } from "../export.js";
 import { getImportFileTypeLabel, getImportStageLabel } from "../products.js";
 import { Button } from "./Button.jsx";
@@ -20,7 +20,7 @@ export function InventoryImportModal(props) {
 
   async function handleDownloadTemplateXlsx() {
     try {
-      await api.downloadFile("/api/products/template-xlsx", "product_import_template.xlsx");
+      await downloadFile("/api/products/template-xlsx", "product_import_template.xlsx");
     } catch (err) {
       setImportError("Could not download Excel template: " + err.message);
     }
@@ -80,7 +80,7 @@ export function InventoryImportModal(props) {
       total: 0
     });
     try {
-      const result = await api.importProductsFile(
+      const result = await importProductsFile(
         importFile,
         importUpdateExisting,
         function handleProgress(update) {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api.js";
+import { listCreditTransactions } from "../api.js";
 import { formatPeso, formatSmartDateTime } from "../format.js";
 import { Badge } from "./Badge.jsx";
 import { Button } from "./Button.jsx";
@@ -26,7 +26,7 @@ export function CustomerLedgerModal(props) {
 
       async function loadHistory() {
         try {
-          const list = await api.listCreditTransactions(customer.customer_id, 50);
+          const list = await listCreditTransactions(customer.customer_id, 50);
           if (!isCancelled) {
             setTransactions(list || []);
           }

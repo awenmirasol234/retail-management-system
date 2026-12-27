@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { api } from "../src/api.js";
+import * as api from "../src/api.js";
+
+vi.mock("../src/api.js", { spy: true });
 import {
   canAddStockToCart,
   calculateProductCartStockUsage,
@@ -288,10 +290,10 @@ describe("POS cart stock quantity validation", function () {
       base_quantity_per_unit: 1
     };
 
-    vi.spyOn(api, "listProducts").mockResolvedValue([productItem]);
-    vi.spyOn(api, "listLowStockProducts").mockResolvedValue([]);
-    vi.spyOn(api, "listCategories").mockResolvedValue([]);
-    vi.spyOn(api, "listCustomers").mockResolvedValue([]);
+    api.listAllProducts.mockResolvedValue([productItem]);
+    api.listLowStockProducts.mockResolvedValue([]);
+    api.listCategories.mockResolvedValue([]);
+    api.listCustomers.mockResolvedValue([]);
 
     async function renderCard(cartValue) {
       const cardContainer = document.createElement("div");
@@ -315,6 +317,6 @@ describe("POS cart stock quantity validation", function () {
 
     expect(await renderCard([cartItem])).toContain("Stock: 8");
     expect(await renderCard([])).toContain("Stock: 10");
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 });
