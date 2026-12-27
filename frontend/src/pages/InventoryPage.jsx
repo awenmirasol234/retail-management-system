@@ -1190,12 +1190,6 @@ export function InventoryPage(props) {
                       role="menuitem"
                       onClick={function handleOpenImport() {
                         setDataMenuOpen(false);
-                        setImportError("");
-                        setImportFile(null);
-                        setIsDraggingFile(false);
-                        setImportUpdateExisting(false);
-                        setImportProgress(null);
-                        setImportResult(null);
                         setImportModalOpen(true);
                       }}
                       className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#EEEEED] transition-colors cursor-pointer"

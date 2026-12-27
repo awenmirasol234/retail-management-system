@@ -121,4 +121,39 @@ describe("Inventory product loading", function () {
     expect(container.textContent).toContain("Page unavailable");
     expect(container.textContent).not.toContain("Page Product 0");
   }, 15000);
+
+  it("opens the Import Products modal from the Import / Export menu", async function () {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+    api.listAllProducts.mockResolvedValue([]);
+    api.listUnits.mockResolvedValue([]);
+
+    await act(async function () {
+      renderInventoryPage();
+    });
+
+    const menuButton = Array.from(container.querySelectorAll("button")).find(function (btn) {
+      return btn.textContent.includes("Import / Export");
+    });
+    expect(menuButton).toBeTruthy();
+
+    await act(async function () {
+      menuButton.click();
+    });
+
+    const importButton = Array.from(container.querySelectorAll("button")).find(function (btn) {
+      return btn.textContent.includes("Import Products");
+    });
+    expect(importButton).toBeTruthy();
+
+    await act(async function () {
+      importButton.click();
+    });
+
+    expect(container.textContent).toContain("Choose spreadsheet or drag & drop");
+  });
 });

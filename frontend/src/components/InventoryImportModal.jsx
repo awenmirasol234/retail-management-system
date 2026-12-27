@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, FileSpreadsheet, Loader2, Upload, X } from "lucide-react";
 import { downloadFile, importProductsFile } from "../api.js";
 import { exportToCsv } from "../export.js";
@@ -17,6 +17,17 @@ export function InventoryImportModal(props) {
   const [importProgress, setImportProgress] = useState(null);
   const [importResult, setImportResult] = useState(null);
   const importInFlightRef = useRef(false);
+
+  useEffect(function resetImportStateOnOpen() {
+    if (props.open) {
+      setImportError("");
+      setImportFile(null);
+      setIsDraggingFile(false);
+      setImportUpdateExisting(false);
+      setImportProgress(null);
+      setImportResult(null);
+    }
+  }, [props.open]);
 
   async function handleDownloadTemplateXlsx() {
     try {
