@@ -366,33 +366,6 @@ describe("Security Features & Hardening", function () {
     expect(ownerTransactions.status).toBe(200);
   });
 
-  it("requires the configured setup token for first-time setup", async function () {
-    const server = await startSecurityTestServer({ setupToken: "test-setup-secret" });
-
-    const missing = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
-      username: "owner",
-      full_name: "Maria Santos",
-      pin: "1234"
-    });
-    expect(missing.status).toBe(403);
-
-    const wrong = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
-      username: "owner",
-      full_name: "Maria Santos",
-      pin: "1234",
-      setup_token: "wrong"
-    });
-    expect(wrong.status).toBe(403);
-
-    const correct = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {
-      username: "owner",
-      full_name: "Maria Santos",
-      pin: "1234",
-      setup_token: "test-setup-secret"
-    });
-    expect(correct.status).toBe(201);
-  });
-
   it("revokes all sessions on PIN change and owner PIN reset", async function () {
     const server = await startSecurityTestServer();
     const setupRes = await requestJson(server.baseUrl, "POST", "/api/auth/setup", {

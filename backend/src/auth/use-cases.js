@@ -1,4 +1,4 @@
-import { ConflictError, ForbiddenError, UnauthorizedError, ValidationError } from "../shared/errors.js";
+import { ConflictError, UnauthorizedError, ValidationError } from "../shared/errors.js";
 import {
   DEFAULT_SESSION_DURATION_MS,
   ROLES,
@@ -73,12 +73,6 @@ export async function setupInitialOwner(dependencies, input) {
     const count = await userRepository.countUsers();
     if (count > 0) {
       throw new ConflictError("Initial setup has already been completed");
-    }
-
-    if (dependencies.setupToken) {
-      if (input.setup_token !== dependencies.setupToken) {
-        throw new ForbiddenError("Invalid setup token");
-      }
     }
 
     const fields = validateNewUserFields(input, false);

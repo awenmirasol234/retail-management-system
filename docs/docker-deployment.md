@@ -170,7 +170,6 @@ The root `compose.yaml` passes these required values to the backend:
 | `PORT` | `3001` | Internal HTTP listening port |
 | `DATABASE_PATH` | `/data/rms.db` | Absolute SQLite database file path on the `rms-data` volume |
 | `UPLOADS_DIR` | `/data/uploads` | Directory for product image attachments |
-| `SETUP_TOKEN` | empty | When set, first-time owner setup requires this token; leave empty only on trusted networks |
 
 The backend also supports these optional environment variables. Compose does
 not set them by default, so the application defaults apply unless they are

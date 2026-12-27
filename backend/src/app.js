@@ -76,8 +76,7 @@ export function createApp(options) {
       unitOfWork: createSqliteUnitOfWork(database),
       databaseBackupService: databaseBackupService,
       rateLimiter: createInMemoryRateLimiter({ nowMilliseconds: clock.nowMilliseconds }),
-      features: features,
-      setupToken: config.setupToken || process.env.SETUP_TOKEN || ""
+      features: features
     },
     repositories
   );
