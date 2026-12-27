@@ -10,7 +10,7 @@ Use this guide for the contributor process. `AGENTS.md` contains the persistent 
 
 Execute these steps before writing or editing code:
 
-1. **Read Instructions**: Review [AGENTS.md](AGENTS.md) and [.agents/skills/ponytail/SKILL.md](.agents/skills/ponytail/SKILL.md) (`full` mode).
+1. **Read Instructions**: Review [AGENTS.md](AGENTS.md) before making changes.
 2. **Inspect Callers**: Search for and inspect all callers, tests, fixtures, exports, and configuration for every function, endpoint, or component you plan to touch.
 3. **Check Working Tree**: Run `git status`. Do not discard, overwrite, or reset existing changes.
 4. **Define Minimal Scope**: Record the requested outcome, affected files and callers, success checks, and the smallest complete change. Do not refactor unrelated code.
@@ -21,7 +21,7 @@ Execute these steps before writing or editing code:
 
 Follow these rules during development:
 
-- **Clean Architecture Boundaries**: Follow layer boundaries defined in [ARCHITECTURE.md](ARCHITECTURE.md). Domain logic belongs in `domain.js` or `use-cases.js`, never in Express routes, SQLite repositories, or React components.
+- **Clean Architecture Boundaries**: Follow layer boundaries defined in [ARCHITECTURE.md](ARCHITECTURE.md). Domain and application logic belong in `modules/<module>/domain/` and `modules/<module>/application/`, never in Express routes, SQLite repositories, or React components.
 - **JavaScript Style**: Use plain, beginner-readable ESM JavaScript.
   - No object spread syntax (`...`). Use `Object.assign` or explicit property assignment.
   - No ternary operators (`? :`) for program flow. Use explicit `if` / `else` statements.

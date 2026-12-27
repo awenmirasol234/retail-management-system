@@ -33,7 +33,7 @@ Retail Management System is a local-first retail point-of-sale (POS) and invento
 
 ## 3. Implemented Modules & Capabilities
 
-### 3.1 Inventory Management (`backend/src/inventory/`)
+### 3.1 Inventory Management (`backend/src/modules/inventory/`)
 - Product catalog CRUD with soft delete (`deleted_at`) and temporary disablement (`is_active = 0`).
 - Category and supplier management.
 - Selling options (packs, bundles, promos, weight/volume presets).
@@ -42,34 +42,38 @@ Retail Management System is a local-first retail point-of-sale (POS) and invento
 - Initial stock is recorded in the inventory audit ledger, alongside bulk stock-in with pack multiplier, stock adjustments (`ADJUSTMENT`, `DAMAGED`, `EXPIRED`), and low-stock alerts.
 - Bulk product setup and export via RFC 4180 CSV and Excel (`.xlsx`) import, template download, and export with barcode conflict protection, auto-categorization, unit alias normalization, and stock adjustment auditing.
 
-### 3.2 Sales & POS Checkout (`backend/src/sales/`)
+### 3.2 Sales & POS Checkout (`backend/src/modules/sales/`)
 - Fast POS checkout supporting default base units, preset selling options, and ad-hoc custom peso ("tingi") sales.
 - Atomic stock deduction and sales item snapshots (`unit_price`, `unit_cost`, `base_quantity`, `option_name_snapshot`).
 - Daily sequential receipt generation (`YYYYMMDD-0001`).
 - Line-item and order-level discount handling.
 - Sales returns restoring inventory and processing cash or credit refunds.
 
-### 3.3 Customer Credit / Utang Ledger (`backend/src/credit/`)
+### 3.3 Customer Credit / Utang Ledger (`backend/src/modules/credit/`)
 - Customer profile management with credit limits and running balance tracking.
 - Payment breakdown support: `CASH` or `CREDIT`.
 - Credit transactions audit ledger (`CHARGE`, `PAYMENT`, `RETURN_ADJUSTMENT`).
 
-### 3.4 User Roles & Cashier Shifts (`backend/src/auth/` & `backend/src/shifts/`)
+### 3.4 User Roles & Cashier Shifts (`backend/src/modules/auth/` & `backend/src/modules/shifts/`)
 - Role-Based Access Control: `OWNER` (full administrative rights) and `CASHIER` (POS and shift duties).
 - First-time wizard creating the initial `OWNER` account; scrypt PIN hashing; hashed session-token storage; and protection against removing the last active owner.
 - Cashier shift tracking: opening cash, cash movements (`CASH_IN`, `CASH_OUT`), expected cash calculation, variance reconciliation, shift closing, and shift validation for drawer-related activity.
 
-### 3.5 Reports & Analytics (`backend/src/reports/`)
+### 3.5 Reports & Analytics (`backend/src/modules/reports/`)
 - Daily sales, gross revenue, net profit (`SUM(subtotal - base_quantity * unit_cost)`).
 - Product sales performance rankings.
 - Inventory valuation and stock movement audit logs.
 - Client-side CSV export, browser receipt print layout, and direct ESC/POS thermal printing (`frontend/src/escpos.js`, `frontend/src/printer.js`) over Web Serial and WebUSB.
 
-### 3.6 Store Settings, Backups & Cloud Sync (`backend/src/settings/`)
+### 3.6 Store Settings, Backups & Cloud Sync (`backend/src/modules/settings/`)
 - Store profile and receipt header/footer customization.
 - Downloadable SQLite backup snapshots (`/api/settings/backup`).
 - Manual and scheduled HTTP cloud backup sync (`cloud-sync.js`) using `OFF`, `HOURLY`, or `DAILY` intervals.
 - Sound, receipt cashier display, and low-stock threshold settings.
+
+### 3.7 Expense Tracking (`backend/src/modules/expenses/`)
+- Store expense recording with categories, amounts, and notes.
+- Expense history listing and filtering for daily and monthly operational tracking.
 
 ---
 
@@ -105,7 +109,7 @@ Execute tests before every commit:
 ## 5. Implemented Capabilities
 
 - **Direct Hardware ESC/POS Printer Adapter**: Implemented in `frontend/src/escpos.js` and `frontend/src/printer.js` using Web Serial and WebUSB for 58mm/80mm thermal printers, alongside `@media print` browser printing.
-- **Automated Cloud Sync**: Implemented in `backend/src/settings/cloud-sync.js` and `backend/src/settings/sqlite-backup.js` with configurable HTTP snapshot uploads (`HOURLY` / `DAILY`) and manual sync triggers.
+- **Automated Cloud Sync**: Implemented in `backend/src/modules/settings/infrastructure/cloud-sync.js` and `backend/src/modules/settings/infrastructure/sqlite-backup.js` with configurable HTTP snapshot uploads (`HOURLY` / `DAILY`) and manual sync triggers.
 
 ## 6. Operational Constraints
 

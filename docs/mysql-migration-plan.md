@@ -14,7 +14,7 @@ rules, while retaining the current domain and application layers.
 
 1. Add `mysql2` to the backend dependencies.
 2. Create `backend/src/db/mysql.js` for pooling and transactions.
-3. Convert all `*-sqlite-repo.js` files to MySQL adapters.
+3. Convert all `modules/*/infrastructure/sqlite-repo.js` adapters to MySQL.
 4. Convert `backend/src/db/schema.sql` to MySQL syntax, including foreign keys,
    indexes, and the one-open-shift trigger behavior.
 5. Update `app.js`, `server.js`, `seed.js`, and `create-admin.js`.

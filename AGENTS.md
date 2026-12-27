@@ -54,7 +54,7 @@ When not to be lazy:
 For each request:
 
 1. Define the requested outcome and scope. Ask before proceeding when a requirement or consequential choice is unclear.
-2. Read this file, `.agents/skills/ponytail/SKILL.md`, and the affected files, callers, tests, configuration, and documentation.
+2. Read this file and the affected files, callers, tests, configuration, and documentation.
 3. Check `git status` before editing and treat existing changes as user work.
 4. Identify the smallest complete change, including required callers, tests, fixtures, exports, configuration, and documentation.
 5. Implement only the requested behavior while following the architecture and specifications below.
@@ -95,7 +95,7 @@ For each request:
   - Application use cases depend on domain rules and injected ports.
   - Infrastructure implements domain ports.
   - Domain code does not import frameworks, databases, UI code, repositories, or use cases.
-- Keep business rules in `domain.js` or `use-cases.js`, not in routes, repositories, database adapters, or React components.
+- Keep business rules in `domain/` or `application/`, not in routes, repositories, database adapters, or React components.
 - Keep database, HTTP, Express, and third-party code outside the domain layer.
 - Use dependency injection for repositories, clocks, ID generators, and unit-of-work implementations.
 - Keep each module focused on one business area.
@@ -140,9 +140,9 @@ frontend/tests/                  # Frontend Vitest tests
 
 - Use Node.js, Express, ESM JavaScript, plain SQL, built-in `node:sqlite`, and Vitest.
 - Do not add TypeScript, Zod, or another state/validation framework unless the user explicitly requests it.
-- Define domain entities, validation, errors, and repository contracts in `domain.js`.
-- Define application workflows as small use cases in `use-cases.js`.
-- Implement repository contracts in `sqlite-repo.js` or another dialect-specific adapter.
+- Define domain entities, validation, errors, and repository contracts in `domain/`.
+- Define application workflows as small use cases in `application/`.
+- Implement repository contracts in `infrastructure/sqlite-repo.js` or another dialect-specific adapter.
 - Keep repository and unit-of-work methods asynchronous, even when SQLite operations are synchronous.
 - Generate IDs in the application through the injected ID generator.
 - Keep dialect-specific SQL, schema, pragmas, and parameter handling inside database adapters.

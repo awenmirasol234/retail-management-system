@@ -77,197 +77,31 @@ Registry (GHCR):
 - `ghcr.io/awenmirasol234/rms-frontend`
 
 After CI completes successfully, the separate `.github/workflows/cd.yml`
-workflow sends an authenticated `POST` request to the deployment webhook. Add
-this repository secret in GitHub:
+workflow sends an authenticated `POST` request to `$WEBHOOK_URL/rms` with the
+`X-Webhook-Secret` header. Add these repository secrets in GitHub:
 
 ```text
 Settings → Secrets and variables → Actions → New repository secret
-Name: RMS_DEPLOY_TOKEN
-Value: the same token configured on the deployment server
+Name: WEBHOOK_URL
+Value: base URL of your deployment webhook server
+
+Name: WEBHOOK_SECRET
+Value: the shared secret expected in the X-Webhook-Secret header
 ```
 
 The deployment job fails if the webhook cannot be reached or rejects the
 request.
 
-### Webhook Deployment
+### Updating Published Services
 
-Place `deploy/deploy-webhook.py` in the project. Run it from the project root
-with this environment variable:
-
-| Variable | Description |
-| :--- | :--- |
-| `RMS_DEPLOY_TOKEN` | A random token with at least 32 characters |
+From the project root on the host running Docker Compose, run:
 
 ```bash
-python deploy/deploy-webhook.py
+python deploy.py
 ```
 
-For a persistent Linux setup, copy `deploy/rms-deploy-webhook.service` to
-`/etc/systemd/system/` and copy `deploy/deploy-webhook.env.example` to
-`/etc/rms/deploy-webhook.env`:
-
-```env
-RMS_DEPLOY_TOKEN=replace-with-a-random-32-character-secret
-```
-
-The webhook automatically uses the project root, one folder above the script,
-as the Compose directory. Set `RMS_COMPOSE_DIR` only when `compose.yaml` is in
-a different folder.
-
-Protect the environment file and start the service:
-
-```bash
-sudo chmod 600 /etc/rms/deploy-webhook.env
-sudo systemctl daemon-reload
-sudo systemctl enable --now rms-deploy-webhook
-sudo systemctl status rms-deploy-webhook
-```
-
-The service keeps the webhook running after logout and restarts it after a
-failure or reboot.
-
-#### systemd Service File
-
-`deploy/rms-deploy-webhook.service` tells Linux how to run the webhook:
-
-- `After` and `Requires` wait for Docker and require it to be available.
-- `User=admin` runs the process without using root.
-- `Group=docker` allows the process to run Docker commands. Membership in this
-  group grants root-level control of Docker, so use a dedicated deployment
-  user.
-- `WorkingDirectory` and `ExecStart` identify the project and Python script.
-- `EnvironmentFile` loads the deployment token. The script uses its own folder
-  as the Compose directory unless `RMS_COMPOSE_DIR` is set.
-- `Restart=always` starts the webhook again after a failure or reboot.
-- `WantedBy=multi-user.target` enables startup during normal server boot.
-
-The service currently uses the `admin` user and the
-`/home/apps/retail-management-system` project path. Change them in
-`deploy/rms-deploy-webhook.service` if the deployment server uses different
-values.
-
-Use these commands to manage it:
-
-```bash
-sudo systemctl status rms-deploy-webhook
-sudo systemctl restart rms-deploy-webhook
-sudo journalctl -u rms-deploy-webhook -f
-```
-
-The webhook listens only on `127.0.0.1:18743`. Use Nginx as the HTTPS reverse
-proxy and forward `https://deploy.duane.sryze.cc/rms` to the local webhook.
-The Nginx configuration and Certbot commands are provided in the server setup
-steps below.
-
-Send a `POST /rms` request with this header:
-
-```text
-Authorization: Bearer <RMS_DEPLOY_TOKEN>
-```
-
-The webhook listens on port `18743`, runs `docker compose pull` followed by
-`docker compose up -d`, and writes command output to
-`deploy/deploy-rms.log`. Keep the endpoint behind HTTPS or restrict it to a
-trusted private network.
-
-#### Set Up a Linux Deployment Server
-
-Use these steps on the selected Ubuntu or Debian server. They assume:
-
-- Linux user: `admin`
-- Project directory: `/home/apps/retail-management-system`
-- Public hostname: `deploy.duane.sryze.cc`
-
-1. Install Docker, the Docker Compose plugin, Git, Python 3, Nginx, and
-   Certbot. Follow the Docker installation instructions for your Linux
-   distribution.
-
-2. Place the project in the selected directory and verify the required files:
-
-   ```bash
-   ls /home/apps/retail-management-system/compose.yaml
-   ls /home/apps/retail-management-system/deploy/deploy-webhook.py
-   ```
-
-3. Allow the `admin` user to run Docker:
-
-   ```bash
-   sudo usermod -aG docker admin
-   ```
-
-   Log out and back in before continuing so the new group membership applies.
-
-4. Create the protected webhook environment file:
-
-   ```bash
-   sudo mkdir -p /etc/rms
-   sudo cp /home/apps/retail-management-system/deploy/deploy-webhook.env.example \
-     /etc/rms/deploy-webhook.env
-   sudo nano /etc/rms/deploy-webhook.env
-   sudo chmod 600 /etc/rms/deploy-webhook.env
-   ```
-
-   Set a real random token:
-
-   ```env
-   RMS_DEPLOY_TOKEN=replace-with-a-random-secret-of-at-least-32-characters
-   ```
-
-5. Install and start the systemd service:
-
-   ```bash
-   sudo cp /home/apps/retail-management-system/deploy/rms-deploy-webhook.service \
-     /etc/systemd/system/rms-deploy-webhook.service
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now rms-deploy-webhook
-   sudo systemctl status rms-deploy-webhook
-   ```
-
-6. Configure Nginx to forward the HTTPS endpoint to the local webhook. Create
-   an Nginx site configuration with:
-
-   ```nginx
-   server {
-       listen 80;
-       server_name deploy.duane.sryze.cc;
-
-       location = /rms {
-           proxy_pass http://127.0.0.1:18743;
-           proxy_set_header Host $host;
-           proxy_set_header Authorization $http_authorization;
-           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-       }
-   }
-   ```
-
-   Enable the site, validate Nginx, and request the HTTPS certificate:
-
-   ```bash
-   sudo nginx -t
-   sudo systemctl reload nginx
-   sudo certbot --nginx -d deploy.duane.sryze.cc
-   ```
-
-7. Test the deployment endpoint from a trusted machine:
-
-   ```bash
-   curl -i -X POST https://deploy.duane.sryze.cc/rms \
-     -H "Authorization: Bearer YOUR_RMS_DEPLOY_TOKEN"
-   ```
-
-   A successful request returns `HTTP 202`. The deployment output is written
-   to `/home/apps/retail-management-system/deploy/deploy-rms.log`.
-
-8. Check the services when troubleshooting:
-
-   ```bash
-   sudo systemctl status rms-deploy-webhook
-   sudo journalctl -u rms-deploy-webhook -f
-   sudo systemctl status nginx
-   ```
-
-Do not expose port `18743` publicly. The webhook binds to `127.0.0.1`, and
-only Nginx should receive public traffic.
+This pulls the latest published images and runs
+`docker compose up -d --remove-orphans`.
 
 ### Deploying a Specific Release / Tag
 

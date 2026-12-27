@@ -21,20 +21,20 @@ Dependencies must strictly point inward:
 ```
 
 1. **Domain Layer**:
-   - Resides in `<module>/domain.js`.
+   - Resides in `modules/<module>/domain/` (such as `domain.js`).
    - Defines core entities, business validation, domain errors, and repository port contracts.
    - Must remain pure JavaScript: zero imports from Express, SQLite, React, or third-party libraries.
 2. **Application Layer**:
-   - Resides in `<module>/use-cases.js`.
+   - Resides in `modules/<module>/application/` (such as `use-cases.js` or `<feature>-use-cases.js`).
    - Coordinates business workflows, validates use-case input, orchestrates transactions via `UnitOfWork`.
    - Injects repository ports, system clocks, ID generators, and security adapters; never directly references databases or HTTP code.
 3. **Infrastructure Layer**:
-   - Resides in `<module>/sqlite-repo.js`, `db/sqlite.js`, and adapters such as `auth/crypto.js` and `settings/sqlite-backup.js`.
+   - Resides in `modules/<module>/infrastructure/` (such as `sqlite-repo.js`, `queries.js`, `modules/auth/infrastructure/crypto.js`, `modules/settings/infrastructure/sqlite-backup.js`, and `modules/inventory/infrastructure/image-service.js`) and `db/sqlite.js`.
    - Implements domain repository ports using plain SQL with `node:sqlite`.
    - Manages DDL, pragmas (`PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL` for disk databases), and parameter binding.
    - Exposes all repository and unit-of-work methods as asynchronous (`async`).
 4. **Presentation Layer**:
-   - Backend routes (`<module>/routes.js`) translate HTTP requests, parse query/body inputs, and delegate to application use cases.
+   - Backend routes (`modules/<module>/presentation/routes.js`) translate HTTP requests, parse query/body inputs, and delegate to application use cases.
    - Frontend UI (`frontend/src/pages/` and `frontend/src/components/`) renders views and delegates API operations to `frontend/src/api.js`.
    - Routes and UI components must never execute database queries or implement core business rules.
 
@@ -74,7 +74,12 @@ frontend/src/
 ├── escpos.js                # ESC/POS byte stream builder for 58mm/80mm thermal receipts
 ├── printer.js               # Web Serial / WebUSB thermal printer transport and preferences
 ├── export.js                # Client-side CSV generator and print helpers
+├── fullscreen.js            # Browser fullscreen toggle helpers
 ├── navigation.js            # Route keys, path mappings, role visibility definitions
+├── printer.js               # Web Serial / WebUSB thermal printer transport and preferences
+├── use-delayed-skeleton.js  # Delayed loading skeleton visibility hook
+├── use-pos-animation.js     # POS UI transition helpers
+├── version.js               # Frontend application version constant
 ├── components/              # Shared UI primitives (buttons, inputs, modals, layout, stat cards)
 ├── pages/                   # Page screens (POS, Inventory, Customers, Shifts, Reports, etc.)
 ├── App.jsx                  # Root state orchestration (auth check, page router, debug overlay)

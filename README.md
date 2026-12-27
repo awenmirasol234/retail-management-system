@@ -113,10 +113,10 @@ Open `http://localhost:8080`.
 The GitHub Actions workflow at `.github/workflows/ci.yml` runs backend and
 frontend tests on pushes to `main`. After tests pass, it builds and publishes
 the backend and frontend images to GitHub Container Registry. The separate
-`.github/workflows/cd.yml` workflow then triggers the deployment webhook after
-CI succeeds.
+`.github/workflows/cd.yml` workflow then triggers the configured deployment
+webhook (`WEBHOOK_URL/rms` with `X-Webhook-Secret`) after CI succeeds.
 
-Set the `RMS_DEPLOY_TOKEN` GitHub Actions secret to the same token used by the
+Set the `WEBHOOK_URL` and `WEBHOOK_SECRET` GitHub Actions secrets to match the
 deployment server.
 
 ### Update Published Services
@@ -129,16 +129,6 @@ python deploy.py
 
 The helper pulls the published images, then starts the services and removes
 orphaned containers.
-
-To trigger an update from a deployment webhook, set `RMS_DEPLOY_TOKEN` to a
-random 32-character-or-longer secret and run:
-
-```bash
-python deploy/deploy-webhook.py
-```
-
-Send an authenticated `POST /rms` request to port `18743`. Keep this endpoint
-behind HTTPS or a private network.
 
 ### Operational Commands
 
@@ -187,4 +177,5 @@ Run test suites before every commit:
 - [docs/design-system.md](docs/design-system.md): Tailwind v4 design tokens, POS cockpit layout, and UI component specifications.
 - [docs/docker-deployment.md](docs/docker-deployment.md): Container architecture, image publishing, and volume maintenance.
 - [docs/feature-configuration.md](docs/feature-configuration.md): Beginner guide to optional feature flags and store modes.
+- [docs/mysql-migration-plan.md](docs/mysql-migration-plan.md): Deferred plan for migrating SQLite persistence to MySQL.
 - [.github/workflows/ci.yml](.github/workflows/ci.yml): Continuous integration, tests, and container image publishing.

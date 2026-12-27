@@ -65,8 +65,8 @@ Maintains the audit ledger of all physical stock movements.
 - `created_by`: User or system ID.
 - `created_at`: ISO timestamp.
 - Creating a product with positive initial stock records a `STOCK_IN` ledger
-  entry in the same transaction as the product row. Product creation uses
-  the `INITIAL-STOCK` reference; the demo seed command uses `INIT-STOCK`.
+  entry in the same transaction as the product row, using the `INITIAL-STOCK`
+  reference.
 
 ### 2.4 SalesTransaction & SalesItem
 Stores completed checkout transactions and line-item snapshots.
