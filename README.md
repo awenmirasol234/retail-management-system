@@ -1,4 +1,4 @@
-# Store Management System
+# Retail Management System
 
 Retail Management System is a local-first point-of-sale (POS) and inventory management system
 for Philippine retail stores such as sari-sari stores and mini-groceries.
@@ -173,7 +173,7 @@ Run test suites before every commit:
 - [CONTRIBUTING.md](CONTRIBUTING.md): Pre-change requirements, development constraints, and verification procedures.
 - [AGENTS.md](AGENTS.md): Mandatory rules, code conventions, and execution boundaries for coding agents.
 - [docs/product-inventory-and-selling-options.md](docs/product-inventory-and-selling-options.md): Core domain specifications, selling modes, and inventory calculation formulas.
-- [docs/store-management-system-plan.md](docs/store-management-system-plan.md): Architectural roadmap and current implementation status.
+- [docs/retail-management-system-plan.md](docs/retail-management-system-plan.md): Architectural roadmap and current implementation status.
 - [docs/design-system.md](docs/design-system.md): Tailwind v4 design tokens, POS cockpit layout, and UI component specifications.
 - [docs/docker-deployment.md](docs/docker-deployment.md): Container architecture, image publishing, and volume maintenance.
 - [docs/feature-configuration.md](docs/feature-configuration.md): Beginner guide to optional feature flags and store modes.

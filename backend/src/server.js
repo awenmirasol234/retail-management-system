@@ -22,7 +22,7 @@ const runtime = createApp({
 });
 
 const server = runtime.app.listen(portValue, function onStarted() {
-  console.log("Store Management API running on http://localhost:" + String(portValue));
+  console.log("Retail Management System API running on http://localhost:" + String(portValue));
 });
 
 let shuttingDown = false;

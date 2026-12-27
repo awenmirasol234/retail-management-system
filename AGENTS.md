@@ -66,7 +66,7 @@ For each request:
 - Use `CONTRIBUTING.md` for the contributor workflow and verification checklist.
 - Use `ARCHITECTURE.md` for layer boundaries and API contracts.
 - Use `docs/product-inventory-and-selling-options.md` for inventory and selling rules.
-- Use `docs/store-management-system-plan.md` for project scope, implementation status, and roadmap.
+- Use `docs/retail-management-system-plan.md` for project scope, implementation status, and roadmap.
 - Use `docs/design-system.md` for frontend visual and component specifications.
 - Use `docs/docker-deployment.md` before deployment or container operations.
 - Keep `AGENTS.md` limited to persistent rules for coding agents.
@@ -75,7 +75,7 @@ For each request:
 - Put contribution workflow and collaboration procedures in `CONTRIBUTING.md`.
 - Put specialized repeatable procedures in the applicable `SKILL.md`.
 - Keep `docs/product-inventory-and-selling-options.md` as the source for inventory and selling rules.
-- Keep `docs/store-management-system-plan.md` as the source for the broader architecture and implementation plan.
+- Keep `docs/retail-management-system-plan.md` as the source for the broader architecture and implementation plan.
 - Update related documentation when a code change makes documented behavior inaccurate.
 - Do not copy detailed specifications, roadmaps, or setup procedures into `AGENTS.md`.
 

@@ -1,4 +1,4 @@
-# Store Management System — Architecture & Implementation Status
+# Retail Management System — Architecture & Implementation Status
 
 Authoritative status, architectural contracts, implemented capabilities, and remaining deployment notes.
 
