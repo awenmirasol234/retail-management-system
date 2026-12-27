@@ -40,7 +40,7 @@ Dependencies must strictly point inward:
 
 Each business module lives directly under `backend/src/<module>/` with `module.js` and flat layer-named files (`domain.js`, `use-cases.js`, `sqlite-repo.js`, `queries.js`, `routes.js`, etc.). Shared cross-cutting helpers live flat under `backend/src/shared/`.
 
-Authentication use cases and the session repository receive the same auth-crypto adapter from `app.js`. Keep PIN hashing, token creation, and token hashing out of the auth domain module.
+Authentication use cases and the session repository import the named utilities from `auth/crypto.js`. Keep PIN hashing, token creation, and token hashing out of `auth/domain.js`.
 
 ---
 

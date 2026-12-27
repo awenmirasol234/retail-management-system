@@ -1,36 +1,31 @@
-import { createRequireAuthOrOwnerForWrite } from "../auth/middleware.js";
+import { requireAuthOrOwnerForWrite } from "../auth/middleware.js";
 import { createSqliteExpenseRepository } from "./sqlite-repo.js";
 import {
-  createCreateExpenseUseCase,
-  createDeleteExpenseUseCase,
-  createGetExpenseUseCase,
-  createListExpensesUseCase,
-  createUpdateExpenseUseCase
+  createExpense,
+  deleteExpense,
+  getExpense,
+  listExpenses,
+  updateExpense
 } from "./use-cases.js";
 import { createExpensesRouter } from "./routes.js";
 
-export const expensesModule = {
-  key: "expenses",
+export function createExpensesRepositories(database) {
+  return {
+    expenseRepository: createSqliteExpenseRepository(database)
+  };
+}
 
-  createRepositories(database) {
-    return {
-      expenseRepository: createSqliteExpenseRepository(database)
-    };
-  },
+export function createExpensesUseCases(sharedDeps) {
+  return {
+    createExpense: function (input) { return createExpense(sharedDeps, input); },
+    updateExpense: function (input) { return updateExpense(sharedDeps, input); },
+    deleteExpense: function (input) { return deleteExpense(sharedDeps, input); },
+    getExpense: function (input) { return getExpense(sharedDeps, input); },
+    listExpenses: function (input) { return listExpenses(sharedDeps, input); }
+  };
+}
 
-  createUseCases(sharedDeps) {
-    return {
-      createExpense: createCreateExpenseUseCase(sharedDeps),
-      updateExpense: createUpdateExpenseUseCase(sharedDeps),
-      deleteExpense: createDeleteExpenseUseCase(sharedDeps),
-      getExpense: createGetExpenseUseCase(sharedDeps),
-      listExpenses: createListExpensesUseCase(sharedDeps)
-    };
-  },
-
-  mount(app, context) {
-    const requireAuthOrOwnerForWrite = createRequireAuthOrOwnerForWrite(context.authMiddleware);
-    app.use("/api/expenses", requireAuthOrOwnerForWrite);
-    app.use("/api", createExpensesRouter({ useCases: context.useCases }));
-  }
-};
+export function mountExpensesRoutes(app, useCases) {
+  app.use("/api/expenses", requireAuthOrOwnerForWrite);
+  app.use("/api", createExpensesRouter({ useCases: useCases }));
+}

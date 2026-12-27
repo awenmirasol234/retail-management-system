@@ -1,5 +1,6 @@
 import express from "express";
 import { ROLES } from "./domain.js";
+import { requireRole } from "./middleware.js";
 import { UnauthorizedError } from "../shared/errors.js";
 import { requireObjectBody, requireRouteParam } from "../shared/validation.js";
 
@@ -62,12 +63,10 @@ export function createAuthRouter(authUseCases) {
   return router;
 }
 
-export function createUsersRouter(dependencies) {
+export function createUsersRouter(authUseCases) {
   const router = express.Router();
-  const authUseCases = dependencies.useCases;
-  const authMiddleware = dependencies.authMiddleware;
 
-  router.use(authMiddleware.requireRole([ROLES.OWNER]));
+  router.use(requireRole([ROLES.OWNER]));
 
   router.get("/", async function listUsers(request, response) {
     const users = await authUseCases.listUsers();

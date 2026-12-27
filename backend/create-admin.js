@@ -2,9 +2,8 @@ import fs from "node:fs";
 import readline from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { openSqliteDatabase } from "./src/db/sqlite.js";
-import { createAuthCrypto } from "./src/auth/crypto.js";
 import { createSqliteUserRepository } from "./src/auth/sqlite-repo.js";
-import { createCreateUserUseCase } from "./src/auth/user-use-cases.js";
+import { createUser } from "./src/auth/user-use-cases.js";
 import { createDefaultIdGenerator, createSystemClock } from "./src/shared/ports.js";
 
 function readHiddenInput(promptText, input, output) {
@@ -76,18 +75,19 @@ async function main() {
     }
 
     database = openSqliteDatabase(databasePath);
-    const createUser = createCreateUserUseCase({
-      userRepository: createSqliteUserRepository(database),
-      authCrypto: createAuthCrypto(),
-      idGenerator: createDefaultIdGenerator(),
-      clock: createSystemClock()
-    });
-    const user = await createUser({
-      username: username,
-      full_name: fullName,
-      role: "OWNER",
-      pin: pin
-    });
+    const user = await createUser(
+      {
+        userRepository: createSqliteUserRepository(database),
+        idGenerator: createDefaultIdGenerator(),
+        clock: createSystemClock()
+      },
+      {
+        username: username,
+        full_name: fullName,
+        role: "OWNER",
+        pin: pin
+      }
+    );
 
     stdout.write("Created OWNER account for " + user.username + ". Sign in through the app.\n");
   } finally {

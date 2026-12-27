@@ -8,12 +8,12 @@ import {
   SHIFT_STATUSES
 } from "../src/shifts/domain.js";
 import {
-  createCloseShiftUseCase,
-  createGetActiveShiftUseCase,
-  createGetShiftUseCase,
-  createListShiftsUseCase,
-  createOpenShiftUseCase,
-  createRecordCashMovementUseCase
+  closeShift as _closeShift,
+  getActiveShift,
+  getShift,
+  listShifts,
+  openShift as _openShift,
+  recordCashMovement
 } from "../src/shifts/use-cases.js";
 import {
   createSqliteCashMovementRepository,
@@ -170,7 +170,7 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         }
       };
 
-      const openShift = createOpenShiftUseCase(deps);
+      const openShift = function (input) { return _openShift(deps, input); };
       const res1 = await openShift({
         user_id: "user-1",
         opening_cash: 500,
@@ -222,7 +222,7 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         status: SHIFT_STATUSES.CLOSED
       });
 
-      const recordMovement = createRecordCashMovementUseCase(deps);
+      const recordMovement = function (input) { return recordCashMovement(deps, input); };
 
       const inRes = await recordMovement({
         shift_id: "s-open",
@@ -271,7 +271,7 @@ describe("Cashier Shifts & Cash Drawer Reconciliation", function () {
         status: SHIFT_STATUSES.OPEN
       });
 
-      const closeShift = createCloseShiftUseCase(deps);
+      const closeShift = function (input) { return _closeShift(deps, input); };
       const result = await closeShift({
         shift_id: "shift-reconcile",
         actual_cash: 2700,

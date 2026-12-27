@@ -75,88 +75,76 @@ function mapTransactionRow(row) {
   };
 }
 
-export function createGetReportsSummaryUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeReportInput(input);
-    const range = resolveReportRange(dependencies, safeInput);
-    const rows = await dependencies.reportsRepository.getSummaryRows(range.fromDate, range.toDate);
-    const totalCogsInt = calculateTotalCogsInt(rows.items);
-    const totalItemsSoldInt = calculateTotalItemsSoldInt(rows.items);
-    const netSalesInt = rows.sales.gross_sales_int - rows.returns.total_refund_int;
+export async function getReportsSummary(dependencies, input) {
+  const safeInput = normalizeReportInput(input);
+  const range = resolveReportRange(dependencies, safeInput);
+  const rows = await dependencies.reportsRepository.getSummaryRows(range.fromDate, range.toDate);
+  const totalCogsInt = calculateTotalCogsInt(rows.items);
+  const totalItemsSoldInt = calculateTotalItemsSoldInt(rows.items);
+  const netSalesInt = rows.sales.gross_sales_int - rows.returns.total_refund_int;
 
-    return {
-      from_date: range.fromDate,
-      to_date: range.toDate,
-      sale_count: rows.sales.sale_count,
-      total_items_sold: fromQuantityInt(totalItemsSoldInt),
-      gross_sales: fromMoneyInt(rows.sales.gross_sales_int),
-      net_sales: fromMoneyInt(netSalesInt),
-      cash_sales: fromMoneyInt(rows.sales.cash_sales_int),
-      credit_sales: fromMoneyInt(rows.sales.credit_sales_int),
-      total_discount: fromMoneyInt(rows.sales.total_discount_int),
-      total_refunds: fromMoneyInt(rows.returns.total_refund_int),
-      cogs: fromMoneyInt(totalCogsInt),
-      net_profit: fromMoneyInt(
-        calculateNetProfitInt(rows.sales.gross_sales_int, totalCogsInt, rows.returns.total_refund_int)
-      ),
-      active_product_count: rows.products.length,
-      low_stock_count: countLowStockProducts(rows.products),
-      out_of_stock_count: countOutOfStockProducts(rows.products),
-      inventory_valuation: fromMoneyInt(calculateInventoryValuationInt(rows.products))
-    };
+  return {
+    from_date: range.fromDate,
+    to_date: range.toDate,
+    sale_count: rows.sales.sale_count,
+    total_items_sold: fromQuantityInt(totalItemsSoldInt),
+    gross_sales: fromMoneyInt(rows.sales.gross_sales_int),
+    net_sales: fromMoneyInt(netSalesInt),
+    cash_sales: fromMoneyInt(rows.sales.cash_sales_int),
+    credit_sales: fromMoneyInt(rows.sales.credit_sales_int),
+    total_discount: fromMoneyInt(rows.sales.total_discount_int),
+    total_refunds: fromMoneyInt(rows.returns.total_refund_int),
+    cogs: fromMoneyInt(totalCogsInt),
+    net_profit: fromMoneyInt(
+      calculateNetProfitInt(rows.sales.gross_sales_int, totalCogsInt, rows.returns.total_refund_int)
+    ),
+    active_product_count: rows.products.length,
+    low_stock_count: countLowStockProducts(rows.products),
+    out_of_stock_count: countOutOfStockProducts(rows.products),
+    inventory_valuation: fromMoneyInt(calculateInventoryValuationInt(rows.products))
   };
 }
 
-export function createGetTopProductsUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeReportInput(input);
-    const range = resolveReportRange(dependencies, safeInput);
-    const limit = parsePositiveLimit(safeInput.limit, 10, "limit");
-    const itemRows = await dependencies.reportsRepository.getSalesItems(range.fromDate, range.toDate);
-    return buildTopProducts(itemRows, limit);
-  };
+export async function getTopProducts(dependencies, input) {
+  const safeInput = normalizeReportInput(input);
+  const range = resolveReportRange(dependencies, safeInput);
+  const limit = parsePositiveLimit(safeInput.limit, 10, "limit");
+  const itemRows = await dependencies.reportsRepository.getSalesItems(range.fromDate, range.toDate);
+  return buildTopProducts(itemRows, limit);
 }
 
-export function createGetDailyBreakdownUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeReportInput(input);
-    const range = resolveReportRange(dependencies, safeInput);
-    const dailyRows = await dependencies.reportsRepository.getDailySalesRows(
-      range.fromDate,
-      range.toDate
-    );
-    const itemRows = await dependencies.reportsRepository.getSalesItems(range.fromDate, range.toDate);
-    return buildDailyBreakdown(dailyRows, itemRows);
-  };
+export async function getDailyBreakdown(dependencies, input) {
+  const safeInput = normalizeReportInput(input);
+  const range = resolveReportRange(dependencies, safeInput);
+  const dailyRows = await dependencies.reportsRepository.getDailySalesRows(
+    range.fromDate,
+    range.toDate
+  );
+  const itemRows = await dependencies.reportsRepository.getSalesItems(range.fromDate, range.toDate);
+  return buildDailyBreakdown(dailyRows, itemRows);
 }
 
-export function createGetCategorySalesUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeReportInput(input);
-    const range = resolveReportRange(dependencies, safeInput);
-    const itemRows = await dependencies.reportsRepository.getSalesItems(range.fromDate, range.toDate);
-    return buildCategorySales(itemRows);
-  };
+export async function getCategorySales(dependencies, input) {
+  const safeInput = normalizeReportInput(input);
+  const range = resolveReportRange(dependencies, safeInput);
+  const itemRows = await dependencies.reportsRepository.getSalesItems(range.fromDate, range.toDate);
+  return buildCategorySales(itemRows);
 }
 
-export function createGetStockMovementReportUseCase(dependencies) {
-  return async function execute(input) {
-    const rows = await getReportRows(dependencies, input, "getStockMovementRows");
-    const results = [];
-    for (let index = 0; index < rows.length; index++) {
-      results.push(mapStockMovementRow(rows[index]));
-    }
-    return results;
-  };
+export async function getStockMovementReport(dependencies, input) {
+  const rows = await getReportRows(dependencies, input, "getStockMovementRows");
+  const results = [];
+  for (let index = 0; index < rows.length; index++) {
+    results.push(mapStockMovementRow(rows[index]));
+  }
+  return results;
 }
 
-export function createGetTransactionsReportUseCase(dependencies) {
-  return async function execute(input) {
-    const rows = await getReportRows(dependencies, input, "getTransactionRows");
-    const results = [];
-    for (let index = 0; index < rows.length; index++) {
-      results.push(mapTransactionRow(rows[index]));
-    }
-    return results;
-  };
+export async function getTransactionsReport(dependencies, input) {
+  const rows = await getReportRows(dependencies, input, "getTransactionRows");
+  const results = [];
+  for (let index = 0; index < rows.length; index++) {
+    results.push(mapTransactionRow(rows[index]));
+  }
+  return results;
 }

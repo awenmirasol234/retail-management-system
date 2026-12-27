@@ -10,7 +10,7 @@ import {
   requireRouteParam
 } from "../shared/validation.js";
 import { getRequestActor } from "../auth/middleware.js";
-import { createProductImageUpload } from "./image-upload.js";
+import { productImageUpload } from "./image-upload.js";
 
 function createImportStream(response, wantsStream) {
   function writeEvent(payload) {
@@ -69,7 +69,7 @@ function executeProductImport(useCases, request, isXlsx, onProgress) {
 
 export function createInventoryRouter(dependencies) {
   const router = express.Router();
-  const upload = createProductImageUpload();
+  const upload = productImageUpload;
 
   const features = dependencies.features;
   function featureMiddleware(featureName) {

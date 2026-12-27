@@ -1,5 +1,6 @@
 import { fromSqliteBool, mapRows, toSqliteBool } from "../db/sqlite-mapping.js";
 import { SESSION_QUERIES, USER_QUERIES } from "./queries.js";
+import { hashSessionToken } from "./crypto.js";
 
 function mapUserRow(row) {
   if (!row) {
@@ -97,7 +98,7 @@ export function createSqliteUserRepository(database) {
   };
 }
 
-export function createSqliteSessionRepository(database, authCrypto) {
+export function createSqliteSessionRepository(database) {
   const sessionColumns = database.prepare(SESSION_QUERIES.TABLE_INFO).all();
   let hasTokenHashedColumn = false;
   for (let index = 0; index < sessionColumns.length; index++) {
@@ -115,7 +116,7 @@ export function createSqliteSessionRepository(database, authCrypto) {
   for (let index = 0; index < legacySessions.length; index++) {
     const legacySession = legacySessions[index];
     migrateSessionStmt.run(
-      authCrypto.hashSessionToken(legacySession.token),
+      hashSessionToken(legacySession.token),
       legacySession.session_id
     );
   }
@@ -130,7 +131,7 @@ export function createSqliteSessionRepository(database, authCrypto) {
       insertStmt.run(
         session.session_id,
         session.user_id,
-        authCrypto.hashSessionToken(session.token),
+        hashSessionToken(session.token),
         session.expires_at,
         session.created_at
       );
@@ -138,12 +139,12 @@ export function createSqliteSessionRepository(database, authCrypto) {
     },
 
     async findByToken(token) {
-      const row = findByTokenStmt.get(authCrypto.hashSessionToken(token));
+      const row = findByTokenStmt.get(hashSessionToken(token));
       return mapSessionRow(row);
     },
 
     async deleteByToken(token) {
-      deleteByTokenStmt.run(authCrypto.hashSessionToken(token));
+      deleteByTokenStmt.run(hashSessionToken(token));
       return true;
     },
 

@@ -127,97 +127,85 @@ function buildPaymentTransaction(dependencies, input, customerId, shiftId, now) 
   });
 }
 
-export function createCreateCustomerUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeInput(input);
-    const fullName = requireNonEmptyText(safeInput.full_name, "full_name");
-    const customerId = dependencies.idGenerator.nextId();
-    const now = dependencies.clock.nowIso();
+export async function createCustomer(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  const fullName = requireNonEmptyText(safeInput.full_name, "full_name");
+  const customerId = dependencies.idGenerator.nextId();
+  const now = dependencies.clock.nowIso();
 
-    const customer = createCustomerEntity({
-      customer_id: customerId,
-      full_name: fullName,
-      phone: safeInput.phone,
-      address: safeInput.address,
-      credit_limit: safeInput.credit_limit,
-      current_balance: 0,
-      is_active: safeInput.is_active,
-      created_at: now,
-      updated_at: now
-    });
+  const customer = createCustomerEntity({
+    customer_id: customerId,
+    full_name: fullName,
+    phone: safeInput.phone,
+    address: safeInput.address,
+    credit_limit: safeInput.credit_limit,
+    current_balance: 0,
+    is_active: safeInput.is_active,
+    created_at: now,
+    updated_at: now
+  });
 
-    await dependencies.customerRepository.save(customer);
-    return customer;
-  };
+  await dependencies.customerRepository.save(customer);
+  return customer;
 }
 
-export function createUpdateCustomerUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeInput(input);
+export async function updateCustomer(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
+  const existing = await findCustomerOrThrow(dependencies.customerRepository, customerId);
+
+  const now = dependencies.clock.nowIso();
+  const updated = createCustomerEntity(buildCustomerInput(existing, safeInput, now));
+
+  await dependencies.customerRepository.save(updated);
+  return updated;
+}
+
+export async function getCustomer(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
+  return findCustomerOrThrow(dependencies.customerRepository, customerId);
+}
+
+export async function listCustomers(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  const query = normalizeOptionalText(safeInput.query, "query");
+  if (query !== null) {
+    return dependencies.customerRepository.search(query);
+  }
+  return dependencies.customerRepository.listAll();
+}
+
+export async function recordPayment(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  return runInUnitOfWork(dependencies.unitOfWork, async function runRecordPayment() {
     const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
-    const existing = await findCustomerOrThrow(dependencies.customerRepository, customerId);
-
-    const now = dependencies.clock.nowIso();
-    const updated = createCustomerEntity(buildCustomerInput(existing, safeInput, now));
-
-    await dependencies.customerRepository.save(updated);
-    return updated;
-  };
-}
-
-export function createGetCustomerUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeInput(input);
-    const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
-    return findCustomerOrThrow(dependencies.customerRepository, customerId);
-  };
-}
-
-export function createListCustomersUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeInput(input);
-    const query = normalizeOptionalText(safeInput.query, "query");
-    if (query !== null) {
-      return dependencies.customerRepository.search(query);
+    requireNonEmptyText(safeInput.created_by, "created_by");
+    const shiftId = await validatePaymentShift(dependencies, safeInput);
+    const customer = await findCustomerOrThrow(dependencies.customerRepository, customerId);
+    if (!customer.is_active) {
+      throw new ValidationError("Cannot record payment for inactive customer");
     }
-    return dependencies.customerRepository.listAll();
-  };
+
+    const payment = validatePaymentAmount(customer, safeInput.amount);
+    const nextBalanceInt = payment.balanceInt - payment.paymentInt;
+    const now = dependencies.clock.nowIso();
+    const updatedCustomer = updateCustomerBalance(customer, nextBalanceInt, now);
+    const transaction = buildPaymentTransaction(dependencies, safeInput, customerId, shiftId, now);
+
+    await dependencies.customerRepository.save(updatedCustomer);
+    await dependencies.creditTransactionRepository.save(transaction);
+
+    return {
+      customer: updatedCustomer,
+      credit_transaction: transaction
+    };
+  });
 }
 
-export function createRecordPaymentUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeInput(input);
-    return runInUnitOfWork(dependencies.unitOfWork, async function runRecordPayment() {
-      const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
-      requireNonEmptyText(safeInput.created_by, "created_by");
-      const shiftId = await validatePaymentShift(dependencies, safeInput);
-      const customer = await findCustomerOrThrow(dependencies.customerRepository, customerId);
-      if (!customer.is_active) {
-        throw new ValidationError("Cannot record payment for inactive customer");
-      }
-
-      const payment = validatePaymentAmount(customer, safeInput.amount);
-      const nextBalanceInt = payment.balanceInt - payment.paymentInt;
-      const now = dependencies.clock.nowIso();
-      const updatedCustomer = updateCustomerBalance(customer, nextBalanceInt, now);
-      const transaction = buildPaymentTransaction(dependencies, safeInput, customerId, shiftId, now);
-
-      await dependencies.customerRepository.save(updatedCustomer);
-      await dependencies.creditTransactionRepository.save(transaction);
-
-      return {
-        customer: updatedCustomer,
-        credit_transaction: transaction
-      };
-    });
-  };
-}
-
-export function createListCreditTransactionsUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = normalizeInput(input);
-    const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
-    const limit = parsePositiveLimit(safeInput.limit, 50, "limit");
-    return dependencies.creditTransactionRepository.listByCustomerId(customerId, limit);
-  };
+export async function listCreditTransactions(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  const customerId = requireNonEmptyText(safeInput.customer_id, "customer_id");
+  const limit = parsePositiveLimit(safeInput.limit, 50, "limit");
+  return dependencies.creditTransactionRepository.listByCustomerId(customerId, limit);
 }

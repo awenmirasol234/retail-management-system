@@ -121,7 +121,6 @@ describe("Architecture boundaries", function () {
       "queries.js",
       "routes.js",
       "middleware.js",
-      "crypto.js",
       "rate-limiter.js",
       "image-service.js",
       "cloud-sync.js",

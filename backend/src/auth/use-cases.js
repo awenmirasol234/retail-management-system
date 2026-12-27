@@ -7,6 +7,7 @@ import {
   validateUsername
 } from "./domain.js";
 import { runInUnitOfWork } from "../shared/ports.js";
+import { generateSessionToken, verifyPin } from "./crypto.js";
 import {
   buildNewUserRecord,
   requireInput,
@@ -22,7 +23,7 @@ function createSessionExpiry(nowIso) {
 }
 
 async function issueSession(dependencies, user, nowIso) {
-  const token = dependencies.authCrypto.generateSessionToken();
+  const token = generateSessionToken();
   const expiresAt = createSessionExpiry(nowIso);
   const session = {
     session_id: dependencies.idGenerator.nextId(),
@@ -41,11 +42,11 @@ async function issueSession(dependencies, user, nowIso) {
   };
 }
 
-function isValidLogin(user, authCrypto, pin) {
+function isValidLogin(user, pin) {
   if (!user || !user.is_active) {
     return false;
   }
-  return authCrypto.verifyPin(pin, user.pin_salt, user.pin_hash);
+  return verifyPin(pin, user.pin_salt, user.pin_hash);
 }
 
 function getClientKey(input, username) {
@@ -55,124 +56,103 @@ function getClientKey(input, username) {
   return username;
 }
 
-export function createGetAuthStatusUseCase(dependencies) {
-  const userRepository = dependencies.userRepository;
-
-  return async function getAuthStatus() {
-    const count = await userRepository.countUsers();
-    return {
-      is_setup_required: count === 0,
-      user_count: count
-    };
+export async function getAuthStatus(dependencies) {
+  const count = await dependencies.userRepository.countUsers();
+  return {
+    is_setup_required: count === 0,
+    user_count: count
   };
 }
 
-export function createSetupInitialOwnerUseCase(dependencies) {
+export async function setupInitialOwner(dependencies, input) {
   const userRepository = dependencies.userRepository;
 
-  return async function setupInitialOwner(input) {
-    const createOwner = async function createOwner() {
-      requireInput(input);
-
-      const count = await userRepository.countUsers();
-      if (count > 0) {
-        throw new ConflictError("Initial setup has already been completed");
-      }
-
-      if (dependencies.setupToken) {
-        if (input.setup_token !== dependencies.setupToken) {
-          throw new ForbiddenError("Invalid setup token");
-        }
-      }
-
-      const fields = validateNewUserFields(input, false);
-
-      const user = buildNewUserRecord(dependencies, {
-        username: fields.username,
-        full_name: fields.full_name,
-        role: ROLES.OWNER,
-        pin: fields.pin
-      });
-
-      await userRepository.createUser(user);
-      return issueSession(dependencies, user, user.created_at);
-    };
-
-    return runInUnitOfWork(dependencies.unitOfWork, createOwner);
-  };
-}
-
-export function createLoginUseCase(dependencies) {
-  const userRepository = dependencies.userRepository;
-  const authCrypto = dependencies.authCrypto;
-  const clock = dependencies.clock;
-  const rateLimiter = dependencies.rateLimiter;
-
-  return async function login(input) {
+  const createOwner = async function createOwner() {
     requireInput(input);
 
-    const validUsername = validateUsername(input.username);
-    const validPin = validatePin(input.pin);
-
-    const clientKey = getClientKey(input, validUsername);
-    if (rateLimiter) {
-      rateLimiter.check(clientKey);
+    const count = await userRepository.countUsers();
+    if (count > 0) {
+      throw new ConflictError("Initial setup has already been completed");
     }
 
-    const user = await userRepository.findByUsername(validUsername);
-    if (!isValidLogin(user, authCrypto, validPin)) {
-      if (rateLimiter) {
-        rateLimiter.recordFailure(clientKey);
+    if (dependencies.setupToken) {
+      if (input.setup_token !== dependencies.setupToken) {
+        throw new ForbiddenError("Invalid setup token");
       }
-      throw new UnauthorizedError("Invalid username or PIN");
     }
 
+    const fields = validateNewUserFields(input, false);
+
+    const user = buildNewUserRecord(dependencies, {
+      username: fields.username,
+      full_name: fields.full_name,
+      role: ROLES.OWNER,
+      pin: fields.pin
+    });
+
+    await userRepository.createUser(user);
+    return issueSession(dependencies, user, user.created_at);
+  };
+
+  return runInUnitOfWork(dependencies.unitOfWork, createOwner);
+}
+
+export async function login(dependencies, input) {
+  requireInput(input);
+
+  const validUsername = validateUsername(input.username);
+  const validPin = validatePin(input.pin);
+  const rateLimiter = dependencies.rateLimiter;
+
+  const clientKey = getClientKey(input, validUsername);
+  if (rateLimiter) {
+    rateLimiter.check(clientKey);
+  }
+
+  const user = await dependencies.userRepository.findByUsername(validUsername);
+  if (!isValidLogin(user, validPin)) {
     if (rateLimiter) {
-      rateLimiter.reset(clientKey);
+      rateLimiter.recordFailure(clientKey);
     }
+    throw new UnauthorizedError("Invalid username or PIN");
+  }
 
-    return issueSession(dependencies, user, clock.nowIso());
-  };
+  if (rateLimiter) {
+    rateLimiter.reset(clientKey);
+  }
+
+  return issueSession(dependencies, user, dependencies.clock.nowIso());
 }
 
-export function createLogoutUseCase(dependencies) {
-  const sessionRepository = dependencies.sessionRepository;
-
-  return async function logout(input) {
-    if (input && input.token) {
-      await sessionRepository.deleteByToken(input.token);
-    }
-    return { success: true };
-  };
+export async function logout(dependencies, input) {
+  if (input && input.token) {
+    await dependencies.sessionRepository.deleteByToken(input.token);
+  }
+  return { success: true };
 }
 
-export function createGetCurrentUserUseCase(dependencies) {
-  const userRepository = dependencies.userRepository;
+export async function getCurrentUser(dependencies, input) {
+  if (!input || !input.token) {
+    return null;
+  }
+
   const sessionRepository = dependencies.sessionRepository;
-  const clock = dependencies.clock;
+  const session = await sessionRepository.findByToken(input.token);
+  if (!session) {
+    return null;
+  }
 
-  return async function getCurrentUser(input) {
-    if (!input || !input.token) {
-      return null;
-    }
+  const nowIso = dependencies.clock.nowIso();
+  if (session.expires_at <= nowIso) {
+    await sessionRepository.deleteByToken(input.token);
+    return null;
+  }
 
-    const session = await sessionRepository.findByToken(input.token);
-    if (!session) {
-      return null;
-    }
+  const user = await dependencies.userRepository.findById(session.user_id);
+  if (!user || !user.is_active) {
+    await sessionRepository.deleteByToken(input.token);
+    return null;
+  }
 
-    const nowIso = clock.nowIso();
-    if (session.expires_at <= nowIso) {
-      await sessionRepository.deleteByToken(input.token);
-      return null;
-    }
-
-    const user = await userRepository.findById(session.user_id);
-    if (!user || !user.is_active) {
-      await sessionRepository.deleteByToken(input.token);
-      return null;
-    }
-
-    return sanitizeUser(user);
-  };
+  return sanitizeUser(user);
 }

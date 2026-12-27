@@ -7,6 +7,7 @@ import {
   validateUsername
 } from "./domain.js";
 import { normalizeBoolean } from "../shared/validation.js";
+import { generateSalt, hashPin } from "./crypto.js";
 
 export function requireInput(input) {
   if (!input) {
@@ -14,16 +15,16 @@ export function requireInput(input) {
   }
 }
 
-function buildUserCredentials(authCrypto, pin) {
-  const salt = authCrypto.generateSalt();
+function buildUserCredentials(pin) {
+  const salt = generateSalt();
   return {
-    pin_hash: authCrypto.hashPin(pin, salt),
+    pin_hash: hashPin(pin, salt),
     pin_salt: salt
   };
 }
 
 export function buildNewUserRecord(dependencies, fields) {
-  const credentials = buildUserCredentials(dependencies.authCrypto, fields.pin);
+  const credentials = buildUserCredentials(fields.pin);
   const nowIso = dependencies.clock.nowIso();
 
   return {
@@ -57,7 +58,7 @@ export function validateUserId(userId) {
   }
 }
 
-export function resolveUpdatedUserFields(user, input, dependencies) {
+export function resolveUpdatedUserFields(user, input) {
   let fullName = user.full_name;
   if (input.full_name !== undefined) {
     fullName = validateFullName(input.full_name);
@@ -73,7 +74,7 @@ export function resolveUpdatedUserFields(user, input, dependencies) {
     isActive = normalizeBoolean(input.is_active, user.is_active, "is_active");
   }
 
-  const credentials = resolveUpdatedCredentials(user, input, dependencies.authCrypto);
+  const credentials = resolveUpdatedCredentials(user, input);
   return {
     full_name: fullName,
     role: role,
@@ -83,7 +84,7 @@ export function resolveUpdatedUserFields(user, input, dependencies) {
   };
 }
 
-function resolveUpdatedCredentials(user, input, authCrypto) {
+function resolveUpdatedCredentials(user, input) {
   if (input.pin === undefined || input.pin === "") {
     return {
       pin_hash: user.pin_hash,
@@ -92,7 +93,7 @@ function resolveUpdatedCredentials(user, input, authCrypto) {
   }
 
   const validPin = validatePin(input.pin);
-  return buildUserCredentials(authCrypto, validPin);
+  return buildUserCredentials(validPin);
 }
 
 export async function ensureActiveOwnerRemains(user, updatedFields, userRepository) {

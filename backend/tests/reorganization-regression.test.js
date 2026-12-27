@@ -7,43 +7,43 @@ import { openSqliteDatabase } from "../src/db/sqlite.js";
 import { createDefaultIdGenerator, createSystemClock } from "../src/shared/ports.js";
 import { ValidationError } from "../src/shared/errors.js";
 import { fromSqliteBool, mapRows, toSqliteBool } from "../src/db/sqlite-mapping.js";
-import { createErrorHandler } from "../src/shared/http-error-handler.js";
+import { errorHandler } from "../src/shared/http-error-handler.js";
 import {
-  createRequireAuthOrOwnerForWrite,
-  createRequireOwnerForProductTransactions,
-  getRequestActor
+  getRequestActor,
+  requireAuthOrOwnerForWrite,
+  requireOwnerForProductTransactions
 } from "../src/auth/middleware.js";
 import { createHttpCloudSyncUploader } from "../src/settings/cloud-sync.js";
 import { CloudSyncFailedError } from "../src/settings/domain.js";
 import {
-  createCreateProductUseCase,
-  createDeleteProductUseCase,
-  createGetProductUseCase,
-  createListProductsUseCase,
-  createListSellingOptionsUseCase,
-  createLookupBarcodeUseCase,
-  createSaveProductImageUseCase,
-  createSaveSellingOptionUseCase,
-  createUpdateProductUseCase
+  createProduct as _createProduct,
+  deleteProduct,
+  getProduct,
+  listProducts,
+  listSellingOptions,
+  lookupBarcode,
+  saveProductImage,
+  saveSellingOption,
+  updateProduct
 } from "../src/inventory/product-use-cases.js";
 import {
-  createAdjustStockUseCase,
-  createGetLowStockProductsUseCase,
-  createListInventoryTransactionsUseCase,
-  createStockInUseCase
+  adjustStock,
+  getLowStockProducts,
+  listInventoryTransactions,
+  stockIn
 } from "../src/inventory/stock-use-cases.js";
 import {
-  createCreateCategoryUseCase,
-  createCreateSupplierUseCase,
-  createListCategoriesUseCase,
-  createListSuppliersUseCase,
-  createListUnitsUseCase
+  createCategory,
+  createSupplier,
+  listCategories,
+  listSuppliers,
+  listUnits
 } from "../src/inventory/catalog-use-cases.js";
-import { createImportProductsFromCsvUseCase } from "../src/inventory/import-export-use-cases.js";
+import { importProductsFromCsv } from "../src/inventory/import-export-use-cases.js";
 import {
-  createExportProductsToCsvUseCase,
-  createExportProductsToXlsxUseCase,
-  createGenerateProductXlsxTemplateUseCase
+  exportProductsToCsv,
+  exportProductsToXlsx,
+  generateProductXlsxTemplate
 } from "../src/inventory/export-use-cases.js";
 import {
   MAX_IMAGE_URL_LENGTH,
@@ -55,19 +55,19 @@ import {
   validateProductCsvHeaders,
   validateProductCsvRows
 } from "../src/inventory/csv-import-domain.js";
-import { createProductImageUpload } from "../src/inventory/image-upload.js";
+import { productImageUpload } from "../src/inventory/image-upload.js";
 import {
-  createGetAuthStatusUseCase,
-  createGetCurrentUserUseCase,
-  createLoginUseCase,
-  createLogoutUseCase,
-  createSetupInitialOwnerUseCase
+  getAuthStatus,
+  getCurrentUser,
+  login,
+  logout,
+  setupInitialOwner
 } from "../src/auth/use-cases.js";
 import {
-  createChangePinUseCase,
-  createCreateUserUseCase,
-  createListUsersUseCase,
-  createUpdateUserUseCase
+  changePin,
+  createUser,
+  listUsers,
+  updateUser
 } from "../src/auth/user-use-cases.js";
 import {
   createSqliteProductRepository,
@@ -80,11 +80,11 @@ import {
   createSqliteCreditTransactionRepository
 } from "../src/credit/sqlite-repo.js";
 import { createSqliteShiftRepository } from "../src/shifts/sqlite-repo.js";
-import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
+import { processSale as _processSale } from "../src/sales/sale-use-cases.js";
+import { processReturn as _processReturn } from "../src/sales/return-use-cases.js";
 import {
-  createCreateCustomerUseCase,
-  createRecordPaymentUseCase
+  createCustomer as _createCustomer,
+  recordPayment as _recordPayment
 } from "../src/credit/use-cases.js";
 
 function createFakeResponse(headersSent) {
@@ -103,21 +103,52 @@ function createFakeResponse(headersSent) {
   };
 }
 
-function createFakeAuthMiddleware(calls) {
-  return {
-    requireAuth(request, response, next) {
-      calls.push("requireAuth");
-      next();
-    },
-    requireRole(roles) {
-      calls.push("requireRole:" + roles.join(","));
-      return function handleRole(request, response, next) {
-        calls.push("roleHandler");
-        next();
-      };
+describe("reorganization: extracted auth middleware functions", function () {
+  it("requires auth for GET and owner role for writes", function () {
+    let nextCalls = 0;
+    function next() {
+      nextCalls = nextCalls + 1;
     }
-  };
-}
+
+    requireAuthOrOwnerForWrite({ method: "GET", user: { user_id: "u1", role: "CASHIER" } }, {}, next);
+    expect(nextCalls).toBe(1);
+
+    expect(function () {
+      requireAuthOrOwnerForWrite({ method: "POST", user: { user_id: "u1", role: "CASHIER" } }, {}, next);
+    }).toThrow("Insufficient permissions");
+
+    requireAuthOrOwnerForWrite({ method: "POST", user: { user_id: "u2", role: "OWNER" } }, {}, next);
+    expect(nextCalls).toBe(2);
+  });
+
+  it("requires owner only for GET product transactions paths", function () {
+    let nextCalls = 0;
+    function next() {
+      nextCalls = nextCalls + 1;
+    }
+
+    expect(function () {
+      requireOwnerForProductTransactions(
+        { method: "GET", path: "/42/transactions", user: { user_id: "u1", role: "CASHIER" } },
+        {},
+        next
+      );
+    }).toThrow("Insufficient permissions");
+
+    requireOwnerForProductTransactions(
+      { method: "GET", path: "/42/transactions/", user: { user_id: "u2", role: "OWNER" } },
+      {},
+      next
+    );
+    expect(nextCalls).toBe(1);
+
+    requireOwnerForProductTransactions({ method: "GET", path: "/42" }, {}, next);
+    expect(nextCalls).toBe(2);
+
+    requireOwnerForProductTransactions({ method: "POST", path: "/42/transactions" }, {}, next);
+    expect(nextCalls).toBe(3);
+  });
+});
 
 function setupDepsWithoutUnitOfWork() {
   const database = openSqliteDatabase(":memory:");
@@ -177,54 +208,9 @@ describe("reorganization: getRequestActor", function () {
   });
 });
 
-describe("reorganization: extracted auth middleware factories", function () {
-  it("requires auth for GET and owner role for writes", function () {
-    const calls = [];
-    const middleware = createRequireAuthOrOwnerForWrite(createFakeAuthMiddleware(calls));
-    let nextCalls = 0;
-    function next() {
-      nextCalls = nextCalls + 1;
-    }
-
-    middleware({ method: "GET" }, {}, next);
-    expect(calls).toEqual(["requireAuth"]);
-    expect(nextCalls).toBe(1);
-
-    calls.length = 0;
-    middleware({ method: "POST" }, {}, next);
-    expect(calls).toEqual(["requireRole:OWNER", "roleHandler"]);
-    expect(nextCalls).toBe(2);
-  });
-
-  it("requires owner only for GET product transactions paths", function () {
-    const calls = [];
-    const middleware = createRequireOwnerForProductTransactions(createFakeAuthMiddleware(calls));
-    let nextCalls = 0;
-    function next() {
-      nextCalls = nextCalls + 1;
-    }
-
-    middleware({ method: "GET", path: "/42/transactions" }, {}, next);
-    expect(calls).toEqual(["requireRole:OWNER", "roleHandler"]);
-
-    calls.length = 0;
-    middleware({ method: "GET", path: "/42/transactions/" }, {}, next);
-    expect(calls).toEqual(["requireRole:OWNER", "roleHandler"]);
-
-    calls.length = 0;
-    middleware({ method: "GET", path: "/42" }, {}, next);
-    expect(calls).toEqual([]);
-    expect(nextCalls).toBe(3);
-
-    middleware({ method: "POST", path: "/42/transactions" }, {}, next);
-    expect(calls).toEqual([]);
-    expect(nextCalls).toBe(4);
-  });
-});
-
 describe("reorganization: extracted http error handler", function () {
   it("returns domain error code, status, and message", function () {
-    const handler = createErrorHandler();
+    const handler = errorHandler;
     const response = createFakeResponse(false);
     handler(new ValidationError("name is required"), {}, response, function () {});
     expect(response.statusCode).toBe(400);
@@ -234,7 +220,7 @@ describe("reorganization: extracted http error handler", function () {
   });
 
   it("returns upload error for multer errors", function () {
-    const handler = createErrorHandler();
+    const handler = errorHandler;
     const response = createFakeResponse(false);
     handler(new multer.MulterError("LIMIT_FILE_SIZE"), {}, response, function () {});
     expect(response.statusCode).toBe(400);
@@ -242,7 +228,7 @@ describe("reorganization: extracted http error handler", function () {
   });
 
   it("returns validation error for malformed JSON bodies", function () {
-    const handler = createErrorHandler();
+    const handler = errorHandler;
     const response = createFakeResponse(false);
     const error = new SyntaxError("Unexpected token");
     error.type = "entity.parse.failed";
@@ -257,7 +243,7 @@ describe("reorganization: extracted http error handler", function () {
   });
 
   it("delegates to next when headers are already sent", function () {
-    const handler = createErrorHandler();
+    const handler = errorHandler;
     const response = createFakeResponse(true);
     const originalError = new Error("boom");
     let nextError = null;
@@ -271,7 +257,7 @@ describe("reorganization: extracted http error handler", function () {
   it("hides internal error details behind a generic 500 response", function () {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(function () {});
     try {
-      const handler = createErrorHandler();
+      const handler = errorHandler;
       const response = createFakeResponse(false);
       handler(new Error("secret database path C:/private/store.db"), {}, response, function () {});
       expect(response.statusCode).toBe(500);
@@ -322,9 +308,9 @@ describe("reorganization: cloud sync falsy response handling", function () {
 describe("reorganization: sales and credit run without a unit of work", function () {
   it("processes a cash sale and a return with no unitOfWork injected", async function () {
     const deps = setupDepsWithoutUnitOfWork();
-    const createProduct = createCreateProductUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
-    const processReturn = createProcessReturnUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
+    const processReturn = function (input) { return _processReturn(deps, input); };
 
     const product = await createProduct({
       product_name: "Regression Rice",
@@ -359,8 +345,8 @@ describe("reorganization: sales and credit run without a unit of work", function
 
   it("records a credit payment with no unitOfWork injected", async function () {
     const deps = setupDepsWithoutUnitOfWork();
-    const createCustomer = createCreateCustomerUseCase(deps);
-    const recordPayment = createRecordPaymentUseCase(deps);
+    const createCustomer = function (input) { return _createCustomer(deps, input); };
+    const recordPayment = function (input) { return _recordPayment(deps, input); };
 
     const customer = await createCustomer({
       full_name: "Regression Tomas",
@@ -384,33 +370,33 @@ describe("reorganization: sales and credit run without a unit of work", function
 describe("reorganization: split inventory modules", function () {
   it("exports every factory from the new product, stock, catalog, and import files", function () {
     const factories = [
-      createCreateProductUseCase,
-      createUpdateProductUseCase,
-      createDeleteProductUseCase,
-      createSaveProductImageUseCase,
-      createSaveSellingOptionUseCase,
-      createListProductsUseCase,
-      createLookupBarcodeUseCase,
-      createGetProductUseCase,
-      createListSellingOptionsUseCase,
-      createStockInUseCase,
-      createAdjustStockUseCase,
-      createGetLowStockProductsUseCase,
-      createListInventoryTransactionsUseCase,
-      createListCategoriesUseCase,
-      createCreateCategoryUseCase,
-      createListSuppliersUseCase,
-      createCreateSupplierUseCase,
-      createListUnitsUseCase,
-      createImportProductsFromCsvUseCase,
-      createExportProductsToCsvUseCase,
-      createGenerateProductXlsxTemplateUseCase,
-      createExportProductsToXlsxUseCase
+      _createProduct,
+      updateProduct,
+      deleteProduct,
+      saveProductImage,
+      saveSellingOption,
+      listProducts,
+      lookupBarcode,
+      getProduct,
+      listSellingOptions,
+      stockIn,
+      adjustStock,
+      getLowStockProducts,
+      listInventoryTransactions,
+      listCategories,
+      createCategory,
+      listSuppliers,
+      createSupplier,
+      listUnits,
+      importProductsFromCsv,
+      exportProductsToCsv,
+      generateProductXlsxTemplate,
+      exportProductsToXlsx
     ];
     for (let index = 0; index < factories.length; index = index + 1) {
       expect(typeof factories[index]).toBe("function");
     }
-    const upload = createProductImageUpload();
+    const upload = productImageUpload;
     expect(typeof upload.single).toBe("function");
     expect(typeof upload.array).toBe("function");
   });
@@ -464,20 +450,20 @@ describe("reorganization: split inventory modules", function () {
 });
 
 describe("reorganization: split auth modules", function () {
-  it("exports session factories from use-cases.js and user factories from user-use-cases.js", function () {
-    const factories = [
-      createGetAuthStatusUseCase,
-      createSetupInitialOwnerUseCase,
-      createLoginUseCase,
-      createLogoutUseCase,
-      createGetCurrentUserUseCase,
-      createCreateUserUseCase,
-      createUpdateUserUseCase,
-      createListUsersUseCase,
-      createChangePinUseCase
+  it("exports session functions from use-cases.js and user functions from user-use-cases.js", function () {
+    const authFunctions = [
+      getAuthStatus,
+      setupInitialOwner,
+      login,
+      logout,
+      getCurrentUser,
+      createUser,
+      updateUser,
+      listUsers,
+      changePin
     ];
-    for (let index = 0; index < factories.length; index = index + 1) {
-      expect(typeof factories[index]).toBe("function");
+    for (let index = 0; index < authFunctions.length; index = index + 1) {
+      expect(typeof authFunctions[index]).toBe("function");
     }
   });
 });

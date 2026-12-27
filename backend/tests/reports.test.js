@@ -6,19 +6,19 @@ import {
   createSqliteProductRepository,
   createSqliteSellingOptionRepository
 } from "../src/inventory/sqlite-repo.js";
-import { createCreateProductUseCase } from "../src/inventory/product-use-cases.js";
+import { createProduct as _createProduct } from "../src/inventory/product-use-cases.js";
 import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
 import { PAYMENT_METHODS } from "../src/sales/domain.js";
-import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
+import { processSale as _processSale } from "../src/sales/sale-use-cases.js";
+import { processReturn as _processReturn } from "../src/sales/return-use-cases.js";
 import { createSqliteReportsRepository } from "../src/reports/sqlite-repo.js";
 import {
-  createGetCategorySalesUseCase,
-  createGetDailyBreakdownUseCase,
-  createGetReportsSummaryUseCase,
-  createGetStockMovementReportUseCase,
-  createGetTopProductsUseCase,
-  createGetTransactionsReportUseCase
+  getCategorySales as _getCategorySales,
+  getDailyBreakdown as _getDailyBreakdown,
+  getReportsSummary,
+  getStockMovementReport,
+  getTopProducts as _getTopProducts,
+  getTransactionsReport
 } from "../src/reports/use-cases.js";
 import {
   buildCategorySales,
@@ -68,19 +68,19 @@ describe("reports SQLite repository", function () {
       salesRepository: createSqliteSalesRepository(database)
     };
 
-    const createProduct = createCreateProductUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
     const reportsRepo = createSqliteReportsRepository(database);
     const reportDeps = {
       reportsRepository: reportsRepo,
       clock: deps.clock
     };
-    const getSummary = createGetReportsSummaryUseCase(reportDeps);
-    const getTopProducts = createGetTopProductsUseCase(reportDeps);
-    const getDailyBreakdown = createGetDailyBreakdownUseCase(reportDeps);
-    const getCategorySales = createGetCategorySalesUseCase(reportDeps);
-    const getStockMovements = createGetStockMovementReportUseCase(reportDeps);
-    const getTransactions = createGetTransactionsReportUseCase(reportDeps);
+    const getSummary = function (input) { return getReportsSummary(reportDeps, input); };
+    const getTopProducts = function (input) { return _getTopProducts(reportDeps, input); };
+    const getDailyBreakdown = function (input) { return _getDailyBreakdown(reportDeps, input); };
+    const getCategorySales = function (input) { return _getCategorySales(reportDeps, input); };
+    const getStockMovements = function (input) { return getStockMovementReport(reportDeps, input); };
+    const getTransactions = function (input) { return getTransactionsReport(reportDeps, input); };
 
     const water = await createProduct({
       product_name: "Bottled Water",
@@ -97,7 +97,7 @@ describe("reports SQLite repository", function () {
       amount_paid: 100,
       created_by: "owner"
     });
-    const processReturn = createProcessReturnUseCase(deps);
+    const processReturn = function (input) { return _processReturn(deps, input); };
 
     const summary = await getSummary({ from: "2026-11-20", to: "2026-11-20" });
     expect(summary.sale_count).toBe(1);
@@ -183,14 +183,14 @@ describe("reports SQLite repository", function () {
   });
 
   it("rejects report ranges where the start is after the end", async function () {
-    const getSummary = createGetReportsSummaryUseCase({
+    const getSummary = function (input) { return getReportsSummary({
       reportsRepository: {},
       clock: {
         todayManilaIsoDate() {
           return "2026-11-20";
         }
       }
-    });
+    }, input); };
 
     await expect(
       getSummary({ from: "2026-11-21", to: "2026-11-20" })
@@ -239,11 +239,11 @@ describe("reports SQLite repository", function () {
         }
       }
     };
-    const summary = await createGetReportsSummaryUseCase(reportDeps)({
+    const summary = await getReportsSummary(reportDeps, {
       from: "2026-11-21",
       to: "2026-11-21"
     });
-    const topProducts = await createGetTopProductsUseCase(reportDeps)({
+    const topProducts = await _getTopProducts(reportDeps, {
       from: "2026-11-21",
       to: "2026-11-21",
       limit: 10

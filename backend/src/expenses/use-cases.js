@@ -105,54 +105,50 @@ function buildUpdatedExpenseInput(existing, input, now) {
   };
 }
 
-export function createCreateExpenseUseCase(dependencies) {
-  return async function createExpense(input) {
-    const safeInput = normalizeInput(input);
-    return runInUnitOfWork(dependencies.unitOfWork, async function saveExpense() {
-      const now = dependencies.clock.nowIso();
-      const cashMovementId = await validateCashExpense(
-        dependencies,
-        safeInput.payment_method,
-        safeInput.shift_id
-      );
-      const expenseInput = buildExpenseInput(
-        safeInput,
-        dependencies.idGenerator.nextId(),
-        cashMovementId,
-        now
-      );
-      const expense = createExpenseEntity(expenseInput);
-      if (expense.payment_method === EXPENSE_PAYMENT_METHODS.CASH) {
-        const cashMovement = buildCashMovement(expense, now);
-        await dependencies.cashMovementRepository.save(cashMovement);
-      }
-      await dependencies.expenseRepository.save(expense);
-      return expense;
-    });
-  };
+export async function createExpense(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  return runInUnitOfWork(dependencies.unitOfWork, async function saveExpense() {
+    const now = dependencies.clock.nowIso();
+    const cashMovementId = await validateCashExpense(
+      dependencies,
+      safeInput.payment_method,
+      safeInput.shift_id
+    );
+    const expenseInput = buildExpenseInput(
+      safeInput,
+      dependencies.idGenerator.nextId(),
+      cashMovementId,
+      now
+    );
+    const expense = createExpenseEntity(expenseInput);
+    if (expense.payment_method === EXPENSE_PAYMENT_METHODS.CASH) {
+      const cashMovement = buildCashMovement(expense, now);
+      await dependencies.cashMovementRepository.save(cashMovement);
+    }
+    await dependencies.expenseRepository.save(expense);
+    return expense;
+  });
 }
 
-export function createUpdateExpenseUseCase(dependencies) {
-  return async function updateExpense(input) {
-    const safeInput = normalizeInput(input);
-    return runInUnitOfWork(dependencies.unitOfWork, async function saveUpdatedExpense() {
-      const expenseId = requireNonEmptyText(safeInput.expense_id, "expense_id");
-      const existing = await findExpenseOrThrow(dependencies.expenseRepository, expenseId);
-      const updatedInput = buildUpdatedExpenseInput(
-        existing,
-        safeInput,
-        dependencies.clock.nowIso()
-      );
-      const updated = createExpenseEntity(updatedInput);
-      if (updated.payment_method === EXPENSE_PAYMENT_METHODS.CASH) {
-        await requireOpenShift(dependencies, updated.shift_id);
-        const cashMovement = buildCashMovement(updated, existing.created_at);
-        await dependencies.cashMovementRepository.update(cashMovement);
-      }
-      await dependencies.expenseRepository.save(updated);
-      return updated;
-    });
-  };
+export async function updateExpense(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  return runInUnitOfWork(dependencies.unitOfWork, async function saveUpdatedExpense() {
+    const expenseId = requireNonEmptyText(safeInput.expense_id, "expense_id");
+    const existing = await findExpenseOrThrow(dependencies.expenseRepository, expenseId);
+    const updatedInput = buildUpdatedExpenseInput(
+      existing,
+      safeInput,
+      dependencies.clock.nowIso()
+    );
+    const updated = createExpenseEntity(updatedInput);
+    if (updated.payment_method === EXPENSE_PAYMENT_METHODS.CASH) {
+      await requireOpenShift(dependencies, updated.shift_id);
+      const cashMovement = buildCashMovement(updated, existing.created_at);
+      await dependencies.cashMovementRepository.update(cashMovement);
+    }
+    await dependencies.expenseRepository.save(updated);
+    return updated;
+  });
 }
 
 function pickUpdatedValue(value, fallback) {
@@ -162,46 +158,40 @@ function pickUpdatedValue(value, fallback) {
   return value;
 }
 
-export function createDeleteExpenseUseCase(dependencies) {
-  return async function deleteExpense(input) {
-    const safeInput = normalizeInput(input);
-    const expenseId = requireNonEmptyText(safeInput.expense_id, "expense_id");
-    return runInUnitOfWork(dependencies.unitOfWork, async function removeExpense() {
-      const existing = await findExpenseOrThrow(dependencies.expenseRepository, expenseId);
-      if (existing.payment_method === EXPENSE_PAYMENT_METHODS.CASH) {
-        await requireOpenShift(dependencies, existing.shift_id);
-      }
-      await dependencies.expenseRepository.delete(expenseId);
-      if (
-        existing.payment_method === EXPENSE_PAYMENT_METHODS.CASH &&
-        existing.cash_movement_id
-      ) {
-        await dependencies.cashMovementRepository.delete(existing.cash_movement_id);
-      }
-      return existing;
-    });
-  };
+export async function deleteExpense(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  const expenseId = requireNonEmptyText(safeInput.expense_id, "expense_id");
+  return runInUnitOfWork(dependencies.unitOfWork, async function removeExpense() {
+    const existing = await findExpenseOrThrow(dependencies.expenseRepository, expenseId);
+    if (existing.payment_method === EXPENSE_PAYMENT_METHODS.CASH) {
+      await requireOpenShift(dependencies, existing.shift_id);
+    }
+    await dependencies.expenseRepository.delete(expenseId);
+    if (
+      existing.payment_method === EXPENSE_PAYMENT_METHODS.CASH &&
+      existing.cash_movement_id
+    ) {
+      await dependencies.cashMovementRepository.delete(existing.cash_movement_id);
+    }
+    return existing;
+  });
 }
 
-export function createGetExpenseUseCase(dependencies) {
-  return async function getExpense(input) {
-    const safeInput = normalizeInput(input);
-    const expenseId = requireNonEmptyText(safeInput.expense_id, "expense_id");
-    return findExpenseOrThrow(dependencies.expenseRepository, expenseId);
-  };
+export async function getExpense(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  const expenseId = requireNonEmptyText(safeInput.expense_id, "expense_id");
+  return findExpenseOrThrow(dependencies.expenseRepository, expenseId);
 }
 
-export function createListExpensesUseCase(dependencies) {
-  return async function listExpenses(input) {
-    const safeInput = normalizeInput(input);
-    const filters = normalizeExpenseFilters({
-      category: safeInput.category,
-      created_by: normalizeOptionalText(safeInput.created_by, "created_by"),
-      from_date: safeInput.from_date,
-      to_date: safeInput.to_date,
-      limit: parsePositiveLimit(safeInput.limit, undefined, "limit"),
-      offset: parseNonNegativeOffset(safeInput.offset, undefined, "offset")
-    });
-    return dependencies.expenseRepository.list(filters);
-  };
+export async function listExpenses(dependencies, input) {
+  const safeInput = normalizeInput(input);
+  const filters = normalizeExpenseFilters({
+    category: safeInput.category,
+    created_by: normalizeOptionalText(safeInput.created_by, "created_by"),
+    from_date: safeInput.from_date,
+    to_date: safeInput.to_date,
+    limit: parsePositiveLimit(safeInput.limit, undefined, "limit"),
+    offset: parseNonNegativeOffset(safeInput.offset, undefined, "offset")
+  });
+  return dependencies.expenseRepository.list(filters);
 }

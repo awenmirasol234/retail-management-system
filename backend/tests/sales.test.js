@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../src/shared/errors.js";
-import { createCreateProductUseCase, createSaveSellingOptionUseCase } from "../src/inventory/product-use-cases.js";
+import { createProduct as _createProduct, saveSellingOption } from "../src/inventory/product-use-cases.js";
 import {
   calculateReturnRefundSplit,
   calculateSaleLine,
@@ -9,10 +9,10 @@ import {
   validatePaymentBreakdown
 } from "../src/sales/domain.js";
 import {
-  createCalculateCartTotalsUseCase,
-  createProcessSaleUseCase
+  calculateCartTotals,
+  processSale as _processSale
 } from "../src/sales/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
+import { processReturn as _processReturn } from "../src/sales/return-use-cases.js";
 
 function createInMemorySalesDeps() {
   const products = new Map();
@@ -163,10 +163,10 @@ function createInMemorySalesDeps() {
 describe("sales domain and use cases", function () {
   it("allocates order discounts to sale items and refunds only the discounted amount", async function () {
     const deps = createInMemorySalesDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const calculateCart = createCalculateCartTotalsUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
-    const processReturn = createProcessReturnUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const calculateCart = function (input) { return calculateCartTotals(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
+    const processReturn = function (input) { return _processReturn(deps, input); };
     const product = await createProduct({
       product_name: "Discounted Product",
       base_unit: "piece",
@@ -201,10 +201,10 @@ describe("sales domain and use cases", function () {
 
   it("processes base-unit, option, and ad-hoc tingi sales with exact stock deduction and profit snapshots", async function () {
     const deps = createInMemorySalesDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const saveOption = createSaveSellingOptionUseCase(deps);
-    const calculateCart = createCalculateCartTotalsUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const saveOption = function (input) { return saveSellingOption(deps, input); };
+    const calculateCart = function (input) { return calculateCartTotals(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
 
     const candy = await createProduct({
       product_name: "Candy",
@@ -263,8 +263,8 @@ describe("sales domain and use cases", function () {
 
   it("blocks overselling when multiple lines share the same product", async function () {
     const deps = createInMemorySalesDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
 
     const water = await createProduct({
       product_name: "Water",
@@ -289,8 +289,8 @@ describe("sales domain and use cases", function () {
 
   it("rejects sale with out-of-stock validation error when product stock is 0", async function () {
     const deps = createInMemorySalesDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
 
     const outItem = await createProduct({
       product_name: "Out of Stock Soda",
@@ -312,8 +312,8 @@ describe("sales domain and use cases", function () {
 
   it("requires a shift to be open and owned by the authenticated cashier", async function () {
     const deps = createInMemorySalesDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
     const product = await createProduct({
       product_name: "Water",
       base_unit: "piece",
@@ -351,8 +351,8 @@ describe("sales domain and use cases", function () {
   it("requires a shift when the cash drawer feature is enabled", async function () {
     const deps = createInMemorySalesDeps();
     deps.features = { cashDrawer: true };
-    const createProduct = createCreateProductUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
     const product = await createProduct({
       product_name: "Drawer Product",
       base_unit: "piece",
@@ -373,8 +373,8 @@ describe("sales domain and use cases", function () {
 
   it("fails closed when credit repositories are missing", async function () {
     const deps = createInMemorySalesDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
 
     const water = await createProduct({
       product_name: "Water",
@@ -400,9 +400,9 @@ describe("sales domain and use cases", function () {
 
   it("enforces credit limit on CREDIT sale and refunds credit on ProcessReturn", async function () {
     const deps = createInMemorySalesDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
-    const processReturn = createProcessReturnUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
+    const processReturn = function (input) { return _processReturn(deps, input); };
 
     const rice = await createProduct({
       product_name: "Rice",
@@ -487,9 +487,9 @@ describe("sales domain and use cases", function () {
 
   it("refunds already-paid credit as cash instead of creating a negative balance", async function () {
     const deps = createInMemorySalesDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
-    const processReturn = createProcessReturnUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
+    const processReturn = function (input) { return _processReturn(deps, input); };
     const product = await createProduct({
       product_name: "Paid Credit Product",
       base_unit: "piece",

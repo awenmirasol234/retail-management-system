@@ -8,8 +8,8 @@ import { createApp } from "../src/app.js";
 import { DEFAULT_STORE_SETTINGS, validateStoreSettings } from "../src/settings/domain.js";
 import { createSqliteSettingsRepository } from "../src/settings/sqlite-repo.js";
 import {
-  createGetSettingsUseCase,
-  createUpdateSettingsUseCase
+  getSettings,
+  updateSettings
 } from "../src/settings/use-cases.js";
 import { ROLES } from "../src/auth/domain.js";
 
@@ -97,8 +97,8 @@ describe("Store Settings Module", function () {
       };
       const repo = createSqliteSettingsRepository(db, clock);
 
-      const getUseCase = createGetSettingsUseCase({ settingsRepository: repo });
-      const updateUseCase = createUpdateSettingsUseCase({ settingsRepository: repo, clock: clock });
+      const getUseCase = function (input) { return getSettings({ settingsRepository: repo }, input); };
+      const updateUseCase = function (input) { return updateSettings({ settingsRepository: repo, clock: clock }, input); };
 
       const updated = await updateUseCase({
         store_name: "Aling Nena Sari-Sari Store",

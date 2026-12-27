@@ -8,12 +8,12 @@ import {
   createCreditTransactionEntity
 } from "../src/credit/domain.js";
 import {
-  createCreateCustomerUseCase,
-  createUpdateCustomerUseCase,
-  createGetCustomerUseCase,
-  createListCustomersUseCase,
-  createRecordPaymentUseCase,
-  createListCreditTransactionsUseCase
+  createCustomer,
+  updateCustomer,
+  getCustomer,
+  listCustomers,
+  recordPayment,
+  listCreditTransactions
 } from "../src/credit/use-cases.js";
 import {
   createSqliteCustomerRepository,
@@ -26,8 +26,8 @@ import {
 } from "../src/inventory/sqlite-repo.js";
 import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
 import { createSqliteShiftRepository } from "../src/shifts/sqlite-repo.js";
-import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
+import { processSale } from "../src/sales/sale-use-cases.js";
+import { processReturn } from "../src/sales/return-use-cases.js";
 
 function setupCreditTestEnv() {
   const database = openSqliteDatabase(":memory:");
@@ -57,14 +57,14 @@ function setupCreditTestEnv() {
   };
 
   const useCases = {
-    createCustomer: createCreateCustomerUseCase(sharedDeps),
-    updateCustomer: createUpdateCustomerUseCase(sharedDeps),
-    getCustomer: createGetCustomerUseCase(sharedDeps),
-    listCustomers: createListCustomersUseCase(sharedDeps),
-    recordPayment: createRecordPaymentUseCase(sharedDeps),
-    listCreditTransactions: createListCreditTransactionsUseCase(sharedDeps),
-    processSale: createProcessSaleUseCase(sharedDeps),
-    processReturn: createProcessReturnUseCase(sharedDeps)
+    createCustomer: function (input) { return createCustomer(sharedDeps, input); },
+    updateCustomer: function (input) { return updateCustomer(sharedDeps, input); },
+    getCustomer: function (input) { return getCustomer(sharedDeps, input); },
+    listCustomers: function (input) { return listCustomers(sharedDeps, input); },
+    recordPayment: function (input) { return recordPayment(sharedDeps, input); },
+    listCreditTransactions: function (input) { return listCreditTransactions(sharedDeps, input); },
+    processSale: function (input) { return processSale(sharedDeps, input); },
+    processReturn: function (input) { return processReturn(sharedDeps, input); }
   };
 
   return {

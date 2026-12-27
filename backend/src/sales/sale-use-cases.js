@@ -277,35 +277,33 @@ async function priceCart(dependencies, safeInput) {
   };
 }
 
-export function createCalculateCartTotalsUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = input || {};
-    const priced = await priceCart(dependencies, safeInput);
-    const resolved = priced.resolved;
-    const totals = priced.totals;
-    const requiredByProduct = priced.requiredByProduct;
+export async function calculateCartTotals(dependencies, input) {
+  const safeInput = input || {};
+  const priced = await priceCart(dependencies, safeInput);
+  const resolved = priced.resolved;
+  const totals = priced.totals;
+  const requiredByProduct = priced.requiredByProduct;
 
-    const stockWarnings = [];
-    for (const [productId, requiredInt] of requiredByProduct.entries()) {
-      const product = resolved.productsById.get(productId);
-      const availableInt = toQuantityInt(product.current_stock, "current_stock");
-      if (requiredInt > availableInt) {
-        stockWarnings.push({
-          product_id: productId,
-          product_name: product.product_name,
-          available_stock: product.current_stock,
-          required_stock: fromQuantityInt(requiredInt)
-        });
-      }
+  const stockWarnings = [];
+  for (const [productId, requiredInt] of requiredByProduct.entries()) {
+    const product = resolved.productsById.get(productId);
+    const availableInt = toQuantityInt(product.current_stock, "current_stock");
+    if (requiredInt > availableInt) {
+      stockWarnings.push({
+        product_id: productId,
+        product_name: product.product_name,
+        available_stock: product.current_stock,
+        required_stock: fromQuantityInt(requiredInt)
+      });
     }
+  }
 
-    return {
-      lines: resolved.lines,
-      subtotal_amount: fromMoneyInt(resolved.subtotal_int),
-      discount_amount: fromMoneyInt(totals.discount_int),
-      total_amount: fromMoneyInt(totals.total_int),
-      stock_warnings: stockWarnings
-    };
+  return {
+    lines: resolved.lines,
+    subtotal_amount: fromMoneyInt(resolved.subtotal_int),
+    discount_amount: fromMoneyInt(totals.discount_int),
+    total_amount: fromMoneyInt(totals.total_int),
+    stock_warnings: stockWarnings
   };
 }
 
@@ -366,95 +364,89 @@ async function recordCustomerCreditCharge(dependencies, creditContext, chargeInp
   return creditTransaction;
 }
 
-export function createProcessSaleUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = input || {};
-    return runInUnitOfWork(dependencies.unitOfWork, async function runProcessSale() {
-      const createdBy = requireNonEmptyText(safeInput.created_by, "created_by");
-      const shiftId = normalizeOptionalText(safeInput.shift_id, "shift_id");
-      await validateActivityShift(dependencies, shiftId, safeInput.actor_user_id);
-      const priced = await priceCart(dependencies, safeInput);
-      const resolved = priced.resolved;
-      const totals = priced.totals;
-      const requiredByProduct = priced.requiredByProduct;
-      validateRequiredStock(resolved.productsById, requiredByProduct);
+export async function processSale(dependencies, input) {
+  const safeInput = input || {};
+  return runInUnitOfWork(dependencies.unitOfWork, async function runProcessSale() {
+    const createdBy = requireNonEmptyText(safeInput.created_by, "created_by");
+    const shiftId = normalizeOptionalText(safeInput.shift_id, "shift_id");
+    await validateActivityShift(dependencies, shiftId, safeInput.actor_user_id);
+    const priced = await priceCart(dependencies, safeInput);
+    const resolved = priced.resolved;
+    const totals = priced.totals;
+    const requiredByProduct = priced.requiredByProduct;
+    validateRequiredStock(resolved.productsById, requiredByProduct);
 
-      const payment = validatePaymentBreakdown({
-        payment_method: safeInput.payment_method,
-        total_amount: fromMoneyInt(totals.total_int),
-        cash_amount: safeInput.cash_amount,
-        credit_amount: safeInput.credit_amount,
-        amount_paid: safeInput.amount_paid,
-        customer_id: safeInput.customer_id
-      });
-
-      if (
-        payment.credit_amount > 0 &&
-        dependencies.features &&
-        !dependencies.features.customerCredit
-      ) {
-        throw new FeatureDisabledError("customer_credit");
-      }
-      const creditContext = await validateCustomerCredit(dependencies, payment);
-      const saleContext = await createSaleRecord(
-        dependencies,
-        resolved,
-        totals,
-        payment,
-        shiftId,
-        createdBy
-      );
-      const sale = saleContext.sale;
-      const now = saleContext.now;
-      const salesItems = createSaleItems(dependencies, sale.sale_id, resolved.lines);
-
-      await dependencies.salesRepository.saveSale(sale, salesItems);
-      await deductSaleStock(
-        dependencies,
-        resolved.productsById,
-        requiredByProduct,
-        sale.receipt_number,
-        createdBy,
-        now
-      );
-
-      const creditTransaction = await recordCustomerCreditCharge(
-        dependencies,
-        creditContext,
-        {
-          sale_id: sale.sale_id,
-          shift_id: shiftId,
-          credit_amount: payment.credit_amount,
-          created_by: createdBy,
-          created_at: now
-        }
-      );
-
-      return {
-        sale: sale,
-        items: salesItems,
-        credit_transaction: creditTransaction
-      };
+    const payment = validatePaymentBreakdown({
+      payment_method: safeInput.payment_method,
+      total_amount: fromMoneyInt(totals.total_int),
+      cash_amount: safeInput.cash_amount,
+      credit_amount: safeInput.credit_amount,
+      amount_paid: safeInput.amount_paid,
+      customer_id: safeInput.customer_id
     });
-  };
-}
 
-export function createListSalesUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = input || {};
-    const limit = parsePositiveLimit(safeInput.limit, 50, "limit");
-    return dependencies.salesRepository.listRecentSales(limit);
-  };
-}
-
-export function createGetSaleUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = input || {};
-    const saleId = requireNonEmptyText(safeInput.sale_id, "sale_id");
-    const record = await dependencies.salesRepository.findSaleById(saleId);
-    if (!record) {
-      throw new NotFoundError("Sale not found: " + saleId);
+    if (
+      payment.credit_amount > 0 &&
+      dependencies.features &&
+      !dependencies.features.customerCredit
+    ) {
+      throw new FeatureDisabledError("customer_credit");
     }
-    return record;
-  };
+    const creditContext = await validateCustomerCredit(dependencies, payment);
+    const saleContext = await createSaleRecord(
+      dependencies,
+      resolved,
+      totals,
+      payment,
+      shiftId,
+      createdBy
+    );
+    const sale = saleContext.sale;
+    const now = saleContext.now;
+    const salesItems = createSaleItems(dependencies, sale.sale_id, resolved.lines);
+
+    await dependencies.salesRepository.saveSale(sale, salesItems);
+    await deductSaleStock(
+      dependencies,
+      resolved.productsById,
+      requiredByProduct,
+      sale.receipt_number,
+      createdBy,
+      now
+    );
+
+    const creditTransaction = await recordCustomerCreditCharge(
+      dependencies,
+      creditContext,
+      {
+        sale_id: sale.sale_id,
+        shift_id: shiftId,
+        credit_amount: payment.credit_amount,
+        created_by: createdBy,
+        created_at: now
+      }
+    );
+
+    return {
+      sale: sale,
+      items: salesItems,
+      credit_transaction: creditTransaction
+    };
+  });
+}
+
+export async function listSales(dependencies, input) {
+  const safeInput = input || {};
+  const limit = parsePositiveLimit(safeInput.limit, 50, "limit");
+  return dependencies.salesRepository.listRecentSales(limit);
+}
+
+export async function getSale(dependencies, input) {
+  const safeInput = input || {};
+  const saleId = requireNonEmptyText(safeInput.sale_id, "sale_id");
+  const record = await dependencies.salesRepository.findSaleById(saleId);
+  if (!record) {
+    throw new NotFoundError("Sale not found: " + saleId);
+  }
+  return record;
 }

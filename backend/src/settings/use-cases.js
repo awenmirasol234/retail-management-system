@@ -70,108 +70,90 @@ const CLOUD_SYNC_FIELDS = [
   "cloud_sync_last_error"
 ];
 
-export function createGetSettingsUseCase(dependencies) {
-  const settingsRepository = dependencies.settingsRepository;
-  async function getSettings(input) {
-    const settings = await settingsRepository.getSettings();
-    if (!input) {
-      return settings;
-    }
-    if (input.role === "OWNER") {
-      return settings;
-    }
-    const publicSettings = Object.assign({}, settings);
-    for (let index = 0; index < CLOUD_SYNC_FIELDS.length; index = index + 1) {
-      delete publicSettings[CLOUD_SYNC_FIELDS[index]];
-    }
-    return publicSettings;
+export async function getSettings(dependencies, input) {
+  const settings = await dependencies.settingsRepository.getSettings();
+  if (!input) {
+    return settings;
   }
-  return getSettings;
+  if (input.role === "OWNER") {
+    return settings;
+  }
+  const publicSettings = Object.assign({}, settings);
+  for (let index = 0; index < CLOUD_SYNC_FIELDS.length; index = index + 1) {
+    delete publicSettings[CLOUD_SYNC_FIELDS[index]];
+  }
+  return publicSettings;
 }
 
-export function createUpdateSettingsUseCase(dependencies) {
-  const settingsRepository = dependencies.settingsRepository;
-  const clock = dependencies.clock;
+export async function updateSettings(dependencies, input) {
+  validateStoreSettings(input);
+  const current = await dependencies.settingsRepository.getSettings();
+  const nowIso = dependencies.clock.nowIso();
 
-  async function updateSettings(input) {
-    validateStoreSettings(input);
-    const current = await settingsRepository.getSettings();
-    const nowIso = clock.nowIso();
-
-    const updated = mergeSettings(current, input, nowIso);
-    await settingsRepository.saveSettings(updated);
-    return updated;
-  }
-
-  return updateSettings;
+  const updated = mergeSettings(current, input, nowIso);
+  await dependencies.settingsRepository.saveSettings(updated);
+  return updated;
 }
 
-export function createCreateDatabaseBackupUseCase(dependencies) {
-  const backupService = dependencies.databaseBackupService;
-  const clock = dependencies.clock;
-
-  return async function createDatabaseBackup() {
-    const backup = await backupService.createBackup();
-    const date = clock.nowIso().slice(0, 10);
-    return {
-      path: backup.path,
-      filename: "storeflow-backup-" + date + ".db",
-      cleanup: backup.cleanup
-    };
+export async function createDatabaseBackup(dependencies) {
+  const backup = await dependencies.databaseBackupService.createBackup();
+  const date = dependencies.clock.nowIso().slice(0, 10);
+  return {
+    path: backup.path,
+    filename: "storeflow-backup-" + date + ".db",
+    cleanup: backup.cleanup
   };
 }
 
-export function createSyncDatabaseToCloudUseCase(dependencies) {
+export async function syncDatabaseToCloud(dependencies) {
   const settingsRepository = dependencies.settingsRepository;
   const backupService = dependencies.databaseBackupService;
   const cloudSyncUploader = dependencies.cloudSyncUploader;
   const clock = dependencies.clock;
 
-  return async function syncDatabaseToCloud() {
-    const current = await settingsRepository.getSettings();
-    let syncUrl = "";
-    if (current && current.cloud_sync_url) {
-      syncUrl = current.cloud_sync_url.trim();
+  const current = await settingsRepository.getSettings();
+  let syncUrl = "";
+  if (current && current.cloud_sync_url) {
+    syncUrl = current.cloud_sync_url.trim();
+  }
+  if (!syncUrl) {
+    throw new ValidationError("Cloud sync URL is not configured");
+  }
+
+  const nowIso = clock.nowIso();
+  const date = nowIso.slice(0, 10);
+  const filename = "storeflow-backup-" + date + ".db";
+  const backup = await backupService.createBackup();
+
+  try {
+    await cloudSyncUploader.uploadBackup({
+      url: syncUrl,
+      filePath: backup.path,
+      filename: filename,
+      storeName: current.store_name || "Retail Management System",
+      syncedAt: nowIso
+    });
+
+    await saveSyncStatus(settingsRepository, current, nowIso, "SUCCESS", "");
+
+    return {
+      synced_at: nowIso,
+      status: "SUCCESS",
+      filename: filename
+    };
+  } catch (error) {
+    let errorMessage = "Cloud sync failed";
+    if (error instanceof CloudSyncFailedError && error.message) {
+      errorMessage = String(error.message).slice(0, 200);
     }
-    if (!syncUrl) {
-      throw new ValidationError("Cloud sync URL is not configured");
+    await saveSyncStatus(settingsRepository, current, nowIso, "FAILED", errorMessage);
+    if (error instanceof CloudSyncFailedError) {
+      throw error;
     }
-
-    const nowIso = clock.nowIso();
-    const date = nowIso.slice(0, 10);
-    const filename = "storeflow-backup-" + date + ".db";
-    const backup = await backupService.createBackup();
-
-    try {
-      await cloudSyncUploader.uploadBackup({
-        url: syncUrl,
-        filePath: backup.path,
-        filename: filename,
-        storeName: current.store_name || "Retail Management System",
-        syncedAt: nowIso
-      });
-
-      await saveSyncStatus(settingsRepository, current, nowIso, "SUCCESS", "");
-
-      return {
-        synced_at: nowIso,
-        status: "SUCCESS",
-        filename: filename
-      };
-    } catch (error) {
-      let errorMessage = "Cloud sync failed";
-      if (error instanceof CloudSyncFailedError && error.message) {
-        errorMessage = String(error.message).slice(0, 200);
-      }
-      await saveSyncStatus(settingsRepository, current, nowIso, "FAILED", errorMessage);
-      if (error instanceof CloudSyncFailedError) {
-        throw error;
-      }
-      throw new CloudSyncFailedError();
-    } finally {
-      if (typeof backup.cleanup === "function") {
-        backup.cleanup();
-      }
+    throw new CloudSyncFailedError();
+  } finally {
+    if (typeof backup.cleanup === "function") {
+      backup.cleanup();
     }
-  };
+  }
 }

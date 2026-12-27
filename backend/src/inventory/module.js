@@ -1,7 +1,9 @@
 import { ROLES } from "../auth/domain.js";
 import {
-  createRequireAuthOrOwnerForWrite,
-  createRequireOwnerForProductTransactions
+  requireAuth,
+  requireAuthOrOwnerForWrite,
+  requireOwnerForProductTransactions,
+  requireRole
 } from "../auth/middleware.js";
 import {
   createSqliteCategoryRepository,
@@ -12,110 +14,106 @@ import {
   createSqliteUnitRepository
 } from "./sqlite-repo.js";
 import {
-  createCreateProductUseCase,
-  createDeleteProductUseCase,
-  createGetProductUseCase,
-  createListProductsUseCase,
-  createListSellingOptionsUseCase,
-  createLookupBarcodeUseCase,
-  createSaveProductImageUseCase,
-  createSaveSellingOptionUseCase,
-  createUpdateProductUseCase
+  createProduct,
+  deleteProduct,
+  getProduct,
+  listProducts,
+  listSellingOptions,
+  lookupBarcode,
+  saveProductImage,
+  saveSellingOption,
+  updateProduct
 } from "./product-use-cases.js";
 import {
-  createAdjustStockUseCase,
-  createGetLowStockProductsUseCase,
-  createListInventoryTransactionsUseCase,
-  createStockInUseCase
+  adjustStock,
+  getLowStockProducts,
+  listInventoryTransactions,
+  stockIn
 } from "./stock-use-cases.js";
 import {
-  createCreateCategoryUseCase,
-  createCreateSupplierUseCase,
-  createListCategoriesUseCase,
-  createListSuppliersUseCase,
-  createListUnitsUseCase
+  createCategory,
+  createSupplier,
+  listCategories,
+  listSuppliers,
+  listUnits
 } from "./catalog-use-cases.js";
-import { createImportProductsFromCsvUseCase } from "./import-export-use-cases.js";
+import { importProductsFromCsv } from "./import-export-use-cases.js";
 import {
-  createExportProductsToCsvUseCase,
-  createExportProductsToXlsxUseCase,
-  createGenerateProductXlsxTemplateUseCase
+  exportProductsToCsv,
+  exportProductsToXlsx,
+  generateProductXlsxTemplate
 } from "./export-use-cases.js";
 import { createInventoryRouter } from "./routes.js";
 
-export const inventoryModule = {
-  key: "inventory",
+export function createInventoryRepositories(database) {
+  return {
+    productRepository: createSqliteProductRepository(database),
+    sellingOptionRepository: createSqliteSellingOptionRepository(database),
+    inventoryTransactionRepository: createSqliteInventoryTransactionRepository(database),
+    categoryRepository: createSqliteCategoryRepository(database),
+    supplierRepository: createSqliteSupplierRepository(database),
+    unitRepository: createSqliteUnitRepository(database)
+  };
+}
 
-  createRepositories(database) {
-    return {
-      productRepository: createSqliteProductRepository(database),
-      sellingOptionRepository: createSqliteSellingOptionRepository(database),
-      inventoryTransactionRepository: createSqliteInventoryTransactionRepository(database),
-      categoryRepository: createSqliteCategoryRepository(database),
-      supplierRepository: createSqliteSupplierRepository(database),
-      unitRepository: createSqliteUnitRepository(database)
-    };
-  },
+export function createInventoryUseCases(sharedDeps, productImageService) {
+  const boundUpdateProduct = function (input) {
+    return updateProduct(sharedDeps, input);
+  };
+  const saveImageDeps = {
+    imageService: productImageService,
+    updateProduct: boundUpdateProduct
+  };
+  const boundSaveProductImage = function (input) {
+    return saveProductImage(saveImageDeps, input);
+  };
+  const importProductsDeps = Object.assign({}, sharedDeps, {
+    saveProductImage: boundSaveProductImage
+  });
 
-  createUseCases(sharedDeps, services) {
-    const updateProduct = createUpdateProductUseCase(sharedDeps);
-    const saveProductImage = createSaveProductImageUseCase({
-      imageService: services.productImageService,
-      updateProduct: updateProduct
-    });
-    const importProductsDeps = Object.assign({}, sharedDeps, {
-      saveProductImage: saveProductImage
-    });
+  return {
+    createProduct: function (input) { return createProduct(sharedDeps, input); },
+    updateProduct: boundUpdateProduct,
+    deleteProduct: function (input) { return deleteProduct(sharedDeps, input); },
+    saveSellingOption: function (input) { return saveSellingOption(sharedDeps, input); },
+    stockIn: function (input) { return stockIn(sharedDeps, input); },
+    adjustStock: function (input) { return adjustStock(sharedDeps, input); },
+    getLowStockProducts: function () { return getLowStockProducts(sharedDeps); },
+    listProducts: function (input) { return listProducts(sharedDeps, input); },
+    lookupBarcode: function (input) { return lookupBarcode(sharedDeps, input); },
+    getProduct: function (input) { return getProduct(sharedDeps, input); },
+    listSellingOptions: function (input) { return listSellingOptions(sharedDeps, input); },
+    listInventoryTransactions: function (input) { return listInventoryTransactions(sharedDeps, input); },
+    listCategories: function () { return listCategories(sharedDeps); },
+    createCategory: function (input) { return createCategory(sharedDeps, input); },
+    listSuppliers: function () { return listSuppliers(sharedDeps); },
+    createSupplier: function (input) { return createSupplier(sharedDeps, input); },
+    listUnits: function () { return listUnits(sharedDeps); },
+    exportProductsToCsv: function () { return exportProductsToCsv(sharedDeps); },
+    exportProductsToXlsx: function () { return exportProductsToXlsx(sharedDeps); },
+    generateProductXlsxTemplate: function () { return generateProductXlsxTemplate(sharedDeps); },
+    importProductsFromCsv: function (input) { return importProductsFromCsv(importProductsDeps, input); },
+    saveProductImage: boundSaveProductImage
+  };
+}
 
-    return {
-      createProduct: createCreateProductUseCase(sharedDeps),
-      updateProduct: updateProduct,
-      deleteProduct: createDeleteProductUseCase(sharedDeps),
-      saveSellingOption: createSaveSellingOptionUseCase(sharedDeps),
-      stockIn: createStockInUseCase(sharedDeps),
-      adjustStock: createAdjustStockUseCase(sharedDeps),
-      getLowStockProducts: createGetLowStockProductsUseCase(sharedDeps),
-      listProducts: createListProductsUseCase(sharedDeps),
-      lookupBarcode: createLookupBarcodeUseCase(sharedDeps),
-      getProduct: createGetProductUseCase(sharedDeps),
-      listSellingOptions: createListSellingOptionsUseCase(sharedDeps),
-      listInventoryTransactions: createListInventoryTransactionsUseCase(sharedDeps),
-      listCategories: createListCategoriesUseCase(sharedDeps),
-      createCategory: createCreateCategoryUseCase(sharedDeps),
-      listSuppliers: createListSuppliersUseCase(sharedDeps),
-      createSupplier: createCreateSupplierUseCase(sharedDeps),
-      listUnits: createListUnitsUseCase(sharedDeps),
-      exportProductsToCsv: createExportProductsToCsvUseCase(sharedDeps),
-      exportProductsToXlsx: createExportProductsToXlsxUseCase(sharedDeps),
-      generateProductXlsxTemplate: createGenerateProductXlsxTemplateUseCase(sharedDeps),
-      importProductsFromCsv: createImportProductsFromCsvUseCase(importProductsDeps),
-      saveProductImage: saveProductImage
-    };
-  },
+export function mountInventoryRoutes(app, context) {
+  app.use("/api/products/export-csv", requireRole([ROLES.OWNER]));
+  app.use("/api/products/export-xlsx", requireRole([ROLES.OWNER]));
+  app.use("/api/products", requireOwnerForProductTransactions);
+  app.use("/api/products", requireAuthOrOwnerForWrite);
+  app.use("/api/inventory", requireRole([ROLES.OWNER]));
+  app.use("/api/categories", requireAuthOrOwnerForWrite);
+  app.use("/api/suppliers", requireAuthOrOwnerForWrite);
+  app.use("/api/units", requireAuth);
 
-  mount(app, context) {
-    const authMiddleware = context.authMiddleware;
-    const requireAuthOrOwnerForWrite = createRequireAuthOrOwnerForWrite(authMiddleware);
-    const requireOwnerForProductTransactions =
-      createRequireOwnerForProductTransactions(authMiddleware);
-
-    app.use("/api/products/export-csv", authMiddleware.requireRole([ROLES.OWNER]));
-    app.use("/api/products/export-xlsx", authMiddleware.requireRole([ROLES.OWNER]));
-    app.use("/api/products", requireOwnerForProductTransactions);
-    app.use("/api/products", requireAuthOrOwnerForWrite);
-    app.use("/api/inventory", authMiddleware.requireRole([ROLES.OWNER]));
-    app.use("/api/categories", requireAuthOrOwnerForWrite);
-    app.use("/api/suppliers", requireAuthOrOwnerForWrite);
-    app.use("/api/units", authMiddleware.requireAuth);
-
-    app.use(
-      "/api",
-      createInventoryRouter({
-        useCases: context.useCases,
-        fetch: context.config.fetch,
-        dnsLookup: context.config.dnsLookup,
-        features: context.features
-      })
-    );
-  }
-};
+  app.use(
+    "/api",
+    createInventoryRouter({
+      useCases: context.useCases,
+      fetch: context.config.fetch,
+      dnsLookup: context.config.dnsLookup,
+      features: context.features
+    })
+  );
+}

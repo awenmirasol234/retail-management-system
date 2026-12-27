@@ -9,8 +9,8 @@ import {
   PRODUCT_CSV_COLUMNS,
   REQUIRED_PRODUCT_CSV_COLUMNS
 } from "../src/inventory/csv-import-domain.js";
-import { createImportProductsFromCsvUseCase } from "../src/inventory/import-export-use-cases.js";
-import { createExportProductsToCsvUseCase } from "../src/inventory/export-use-cases.js";
+import { importProductsFromCsv } from "../src/inventory/import-export-use-cases.js";
+import { exportProductsToCsv } from "../src/inventory/export-use-cases.js";
 import { createApp } from "../src/app.js";
 
 let activeServer = null;
@@ -311,8 +311,8 @@ describe("Inventory CSV Domain Validation", function () {
 describe("Inventory CSV Use Cases (In-Memory Unit Tests)", function () {
   it("imports products, creates categories, and writes initial inventory audit transactions", async function () {
     const deps = createInMemoryDeps();
-    const importUseCase = createImportProductsFromCsvUseCase(deps);
-    const exportUseCase = createExportProductsToCsvUseCase(deps);
+    const importUseCase = function (input) { return importProductsFromCsv(deps, input); };
+    const exportUseCase = function (input) { return exportProductsToCsv(deps, input); };
 
     const csvText = [
       "product_name,barcode,category,image_url,base_unit,cost_price,selling_price,current_stock,reorder_level",
@@ -358,7 +358,7 @@ describe("Inventory CSV Use Cases (In-Memory Unit Tests)", function () {
 
   it("updates existing product when update_existing is true and adjusts stock diff", async function () {
     const deps = createInMemoryDeps();
-    const importUseCase = createImportProductsFromCsvUseCase(deps);
+    const importUseCase = function (input) { return importProductsFromCsv(deps, input); };
 
     deps.products.set("prod-existing", {
       product_id: "prod-existing",
@@ -407,7 +407,7 @@ describe("Inventory CSV Use Cases (In-Memory Unit Tests)", function () {
 
   it("records a negative inventory transaction when an import lowers stock", async function () {
     const deps = createInMemoryDeps();
-    const importUseCase = createImportProductsFromCsvUseCase(deps);
+    const importUseCase = function (input) { return importProductsFromCsv(deps, input); };
 
     deps.products.set("prod-existing", {
       product_id: "prod-existing",

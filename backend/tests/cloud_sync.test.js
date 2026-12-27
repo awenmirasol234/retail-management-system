@@ -13,7 +13,7 @@ import {
   getSyncIntervalMs,
   isSyncDue
 } from "../src/settings/cloud-sync.js";
-import { createSyncDatabaseToCloudUseCase } from "../src/settings/use-cases.js";
+import { syncDatabaseToCloud } from "../src/settings/use-cases.js";
 
 describe("Automated Cloud Sync (isolated unit tests)", function () {
   it("validates cloud sync settings fields", function () {
@@ -197,7 +197,7 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
       }
     };
 
-    const syncSuccess = createSyncDatabaseToCloudUseCase({
+    const syncSuccess = function (input) { return syncDatabaseToCloud({
       settingsRepository: settingsRepo,
       databaseBackupService: backupService,
       cloudSyncUploader: { uploadBackup: vi.fn().mockResolvedValue(undefined) },
@@ -206,7 +206,7 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
           return "2026-11-30T10:00:00.000Z";
         }
       }
-    });
+    }, input); };
 
     const result = await syncSuccess();
     expect(result).toEqual({
@@ -218,7 +218,7 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
     expect(stored.cloud_sync_last_error).toBe("");
     expect(cleanupSpy).toHaveBeenCalledTimes(1);
 
-    const syncFailure = createSyncDatabaseToCloudUseCase({
+    const syncFailure = function (input) { return syncDatabaseToCloud({
       settingsRepository: settingsRepo,
       databaseBackupService: backupService,
       cloudSyncUploader: {
@@ -229,7 +229,7 @@ describe("Automated Cloud Sync (isolated unit tests)", function () {
           return "2026-11-30T11:00:00.000Z";
         }
       }
-    });
+    }, input); };
 
     await expect(syncFailure()).rejects.toThrow("Endpoint offline");
     expect(stored.cloud_sync_last_status).toBe("FAILED");

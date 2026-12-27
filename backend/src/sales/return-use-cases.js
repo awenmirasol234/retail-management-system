@@ -155,122 +155,120 @@ async function recordRefundCreditAdjustment(
   return creditAdjustment;
 }
 
-export function createProcessReturnUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = input || {};
-    return runInUnitOfWork(dependencies.unitOfWork, async function runProcessReturn() {
-      const createdBy = requireNonEmptyText(safeInput.created_by, "created_by");
-      const remarks = requireNonEmptyText(safeInput.remarks, "remarks");
-      const saleId = requireNonEmptyText(safeInput.sale_id, "sale_id");
-      const shiftId = normalizeOptionalText(safeInput.shift_id, "shift_id");
-      await validateActivityShift(dependencies, shiftId, safeInput.actor_user_id);
+export async function processReturn(dependencies, input) {
+  const safeInput = input || {};
+  return runInUnitOfWork(dependencies.unitOfWork, async function runProcessReturn() {
+    const createdBy = requireNonEmptyText(safeInput.created_by, "created_by");
+    const remarks = requireNonEmptyText(safeInput.remarks, "remarks");
+    const saleId = requireNonEmptyText(safeInput.sale_id, "sale_id");
+    const shiftId = normalizeOptionalText(safeInput.shift_id, "shift_id");
+    await validateActivityShift(dependencies, shiftId, safeInput.actor_user_id);
 
-      if (!Array.isArray(safeInput.items) || safeInput.items.length === 0) {
-        throw new ValidationError("Return must include at least one item");
+    if (!Array.isArray(safeInput.items) || safeInput.items.length === 0) {
+      throw new ValidationError("Return must include at least one item");
+    }
+
+    const returnSale = await resolveReturnSale(dependencies, saleId);
+    const sale = returnSale.sale;
+    const itemsById = returnSale.itemsById;
+
+    const returnedSoFar = await dependencies.salesRepository.getReturnedQuantitiesBySaleId(
+      sale.sale_id
+    );
+
+    const now = dependencies.clock.nowIso();
+    let totalRefundInt = 0;
+    const returnItems = [];
+
+    for (let index = 0; index < safeInput.items.length; index++) {
+      const requestItem = safeInput.items[index];
+      if (!requestItem || typeof requestItem !== "object" || Array.isArray(requestItem)) {
+        throw new ValidationError("Each return item must be an object");
       }
-
-      const returnSale = await resolveReturnSale(dependencies, saleId);
-      const sale = returnSale.sale;
-      const itemsById = returnSale.itemsById;
-
-      const returnedSoFar = await dependencies.salesRepository.getReturnedQuantitiesBySaleId(
-        sale.sale_id
-      );
-
-      const now = dependencies.clock.nowIso();
-      let totalRefundInt = 0;
-      const returnItems = [];
-
-      for (let index = 0; index < safeInput.items.length; index++) {
-        const requestItem = safeInput.items[index];
-        if (!requestItem || typeof requestItem !== "object" || Array.isArray(requestItem)) {
-          throw new ValidationError("Each return item must be an object");
-        }
-        const saleItemId = requireNonEmptyText(requestItem.sale_item_id, "sale_item_id");
-        for (let previousIndex = 0; previousIndex < index; previousIndex++) {
-          if (safeInput.items[previousIndex].sale_item_id === saleItemId) {
-            throw new ValidationError("Each sale item can appear only once in a return");
-          }
-        }
-        const saleItem = itemsById.get(saleItemId);
-        if (!saleItem) {
-          throw new NotFoundError("Sale item not found in sale: " + saleItemId);
-        }
-
-        const restored = await restoreReturnedItem(
-          dependencies,
-          requestItem,
-          saleItem,
-          returnedSoFar,
-          sale,
-          remarks,
-          createdBy,
-          now
-        );
-        totalRefundInt = totalRefundInt + restored.refundInt;
-        returnItems.push(restored.returnItem);
-      }
-
-      const previouslyRefundedCredit = await dependencies.salesRepository.getRefundedCreditBySaleId(
-        sale.sale_id
-      );
-      let remainingCreditInt =
-        toMoneyInt(sale.credit_amount, "credit_amount") -
-        toMoneyInt(previouslyRefundedCredit, "previously_refunded_credit");
-      if (remainingCreditInt < 0) {
-        remainingCreditInt = 0;
-      }
-
-      let refundCustomer = null;
-      if (sale.customer_id !== null && remainingCreditInt > 0) {
-        if (!dependencies.customerRepository || !dependencies.creditTransactionRepository) {
-          throw new ValidationError("Credit refunds are not configured");
-        }
-        refundCustomer = await dependencies.customerRepository.findById(sale.customer_id);
-        if (!refundCustomer) {
-          throw new NotFoundError("Customer not found: " + sale.customer_id);
-        }
-        const currentBalanceInt = toMoneyInt(refundCustomer.current_balance, "current_balance");
-        if (remainingCreditInt > currentBalanceInt) {
-          remainingCreditInt = currentBalanceInt;
+      const saleItemId = requireNonEmptyText(requestItem.sale_item_id, "sale_item_id");
+      for (let previousIndex = 0; previousIndex < index; previousIndex++) {
+        if (safeInput.items[previousIndex].sale_item_id === saleItemId) {
+          throw new ValidationError("Each sale item can appear only once in a return");
         }
       }
+      const saleItem = itemsById.get(saleItemId);
+      if (!saleItem) {
+        throw new NotFoundError("Sale item not found in sale: " + saleItemId);
+      }
 
-      const refundSplit = calculateReturnRefundSplit(
-        fromMoneyInt(totalRefundInt),
-        fromMoneyInt(remainingCreditInt)
-      );
-
-      const creditAdjustment = await recordRefundCreditAdjustment(
+      const restored = await restoreReturnedItem(
         dependencies,
-        refundCustomer,
-        refundSplit.credit_refund_amount,
-        sale.sale_id,
-        shiftId,
+        requestItem,
+        saleItem,
+        returnedSoFar,
+        sale,
         remarks,
         createdBy,
         now
       );
+      totalRefundInt = totalRefundInt + restored.refundInt;
+      returnItems.push(restored.returnItem);
+    }
 
-      const returnRecord = {
-        return_id: dependencies.idGenerator.nextId(),
-        sale_id: sale.sale_id,
-        shift_id: shiftId,
-        total_refund_amount: fromMoneyInt(totalRefundInt),
-        credit_refund_amount: refundSplit.credit_refund_amount,
-        cash_refund_amount: refundSplit.cash_refund_amount,
-        remarks: remarks,
-        created_by: createdBy,
-        created_at: now,
-        items: returnItems
-      };
+    const previouslyRefundedCredit = await dependencies.salesRepository.getRefundedCreditBySaleId(
+      sale.sale_id
+    );
+    let remainingCreditInt =
+      toMoneyInt(sale.credit_amount, "credit_amount") -
+      toMoneyInt(previouslyRefundedCredit, "previously_refunded_credit");
+    if (remainingCreditInt < 0) {
+      remainingCreditInt = 0;
+    }
 
-      await dependencies.salesRepository.saveReturn(returnRecord);
+    let refundCustomer = null;
+    if (sale.customer_id !== null && remainingCreditInt > 0) {
+      if (!dependencies.customerRepository || !dependencies.creditTransactionRepository) {
+        throw new ValidationError("Credit refunds are not configured");
+      }
+      refundCustomer = await dependencies.customerRepository.findById(sale.customer_id);
+      if (!refundCustomer) {
+        throw new NotFoundError("Customer not found: " + sale.customer_id);
+      }
+      const currentBalanceInt = toMoneyInt(refundCustomer.current_balance, "current_balance");
+      if (remainingCreditInt > currentBalanceInt) {
+        remainingCreditInt = currentBalanceInt;
+      }
+    }
 
-      return {
-        return_record: returnRecord,
-        credit_transaction: creditAdjustment
-      };
-    });
-  };
+    const refundSplit = calculateReturnRefundSplit(
+      fromMoneyInt(totalRefundInt),
+      fromMoneyInt(remainingCreditInt)
+    );
+
+    const creditAdjustment = await recordRefundCreditAdjustment(
+      dependencies,
+      refundCustomer,
+      refundSplit.credit_refund_amount,
+      sale.sale_id,
+      shiftId,
+      remarks,
+      createdBy,
+      now
+    );
+
+    const returnRecord = {
+      return_id: dependencies.idGenerator.nextId(),
+      sale_id: sale.sale_id,
+      shift_id: shiftId,
+      total_refund_amount: fromMoneyInt(totalRefundInt),
+      credit_refund_amount: refundSplit.credit_refund_amount,
+      cash_refund_amount: refundSplit.cash_refund_amount,
+      remarks: remarks,
+      created_by: createdBy,
+      created_at: now,
+      items: returnItems
+    };
+
+    await dependencies.salesRepository.saveReturn(returnRecord);
+
+    return {
+      return_record: returnRecord,
+      credit_transaction: creditAdjustment
+    };
+  });
 }

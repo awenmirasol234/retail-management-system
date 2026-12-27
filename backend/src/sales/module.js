@@ -1,34 +1,31 @@
+import { requireAuth } from "../auth/middleware.js";
 import { createSqliteSalesRepository } from "./sqlite-repo.js";
 import {
-  createCalculateCartTotalsUseCase,
-  createGetSaleUseCase,
-  createListSalesUseCase,
-  createProcessSaleUseCase
+  calculateCartTotals,
+  getSale,
+  listSales,
+  processSale
 } from "./sale-use-cases.js";
-import { createProcessReturnUseCase } from "./return-use-cases.js";
+import { processReturn } from "./return-use-cases.js";
 import { createSalesRouter } from "./routes.js";
 
-export const salesModule = {
-  key: "sales",
+export function createSalesRepositories(database) {
+  return {
+    salesRepository: createSqliteSalesRepository(database)
+  };
+}
 
-  createRepositories(database) {
-    return {
-      salesRepository: createSqliteSalesRepository(database)
-    };
-  },
+export function createSalesUseCases(sharedDeps) {
+  return {
+    calculateCartTotals: function (input) { return calculateCartTotals(sharedDeps, input); },
+    processSale: function (input) { return processSale(sharedDeps, input); },
+    processReturn: function (input) { return processReturn(sharedDeps, input); },
+    listSales: function (input) { return listSales(sharedDeps, input); },
+    getSale: function (input) { return getSale(sharedDeps, input); }
+  };
+}
 
-  createUseCases(sharedDeps) {
-    return {
-      calculateCartTotals: createCalculateCartTotalsUseCase(sharedDeps),
-      processSale: createProcessSaleUseCase(sharedDeps),
-      processReturn: createProcessReturnUseCase(sharedDeps),
-      listSales: createListSalesUseCase(sharedDeps),
-      getSale: createGetSaleUseCase(sharedDeps)
-    };
-  },
-
-  mount(app, context) {
-    app.use("/api/sales", context.authMiddleware.requireAuth);
-    app.use("/api", createSalesRouter({ useCases: context.useCases }));
-  }
-};
+export function mountSalesRoutes(app, useCases) {
+  app.use("/api/sales", requireAuth);
+  app.use("/api", createSalesRouter({ useCases: useCases }));
+}

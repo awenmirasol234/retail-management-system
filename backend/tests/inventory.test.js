@@ -9,14 +9,14 @@ import {
   isProductLowStock
 } from "../src/inventory/domain.js";
 import {
-  createDeleteProductUseCase,
-  createCreateProductUseCase,
-  createSaveSellingOptionUseCase
+  deleteProduct as _deleteProduct,
+  createProduct as _createProduct,
+  saveSellingOption
 } from "../src/inventory/product-use-cases.js";
 import {
-  createAdjustStockUseCase,
-  createGetLowStockProductsUseCase,
-  createStockInUseCase
+  adjustStock as _adjustStock,
+  getLowStockProducts,
+  stockIn as _stockIn
 } from "../src/inventory/stock-use-cases.js";
 
 function createInMemoryInventoryDeps() {
@@ -92,8 +92,8 @@ function createInMemoryInventoryDeps() {
 describe("inventory domain and use cases", function () {
   it("creates a product with image_url and enforces cross-table barcode uniqueness", async function () {
     const deps = createInMemoryInventoryDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const saveOption = createSaveSellingOptionUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const saveOption = function (input) { return saveSellingOption(deps, input); };
 
     const noodles = await createProduct({
       product_name: "Instant Noodles",
@@ -143,9 +143,9 @@ describe("inventory domain and use cases", function () {
 
   it("stocks in by bulk pack/box multiplier and updates cost_price to latest unit_cost", async function () {
     const deps = createInMemoryInventoryDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const saveOption = createSaveSellingOptionUseCase(deps);
-    const stockIn = createStockInUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const saveOption = function (input) { return saveSellingOption(deps, input); };
+    const stockIn = function (input) { return _stockIn(deps, input); };
 
     const noodles = await createProduct({
       product_name: "Instant Noodles",
@@ -182,8 +182,8 @@ describe("inventory domain and use cases", function () {
 
   it("does not update a selling option through another product", async function () {
     const deps = createInMemoryInventoryDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const saveOption = createSaveSellingOptionUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const saveOption = function (input) { return saveSellingOption(deps, input); };
 
     const firstProduct = await createProduct({
       product_name: "First Product",
@@ -216,8 +216,8 @@ describe("inventory domain and use cases", function () {
 
   it("enforces sign rules, remarks, and non-negative stock on AdjustStock", async function () {
     const deps = createInMemoryInventoryDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const adjustStock = createAdjustStockUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const adjustStock = function (input) { return _adjustStock(deps, input); };
 
     const rice = await createProduct({
       product_name: "Rice",
@@ -270,9 +270,9 @@ describe("inventory domain and use cases", function () {
 
   it("soft-deletes products via deleted_at and excludes them from low-stock alerts", async function () {
     const deps = createInMemoryInventoryDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const deleteProduct = createDeleteProductUseCase(deps);
-    const getLowStock = createGetLowStockProductsUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const deleteProduct = function (input) { return _deleteProduct(deps, input); };
+    const getLowStock = function (input) { return getLowStockProducts(deps, input); };
 
     const water = await createProduct({
       product_name: "Bottled Water",

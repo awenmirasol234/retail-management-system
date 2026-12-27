@@ -10,29 +10,27 @@ function sendError(response, statusCode, code, message) {
   });
 }
 
-export function createErrorHandler() {
-  return function handleError(error, request, response, next) {
-    if (response.headersSent) {
-      next(error);
-      return;
-    }
+export function errorHandler(error, request, response, next) {
+  if (response.headersSent) {
+    next(error);
+    return;
+  }
 
-    if (error instanceof DomainError) {
-      sendError(response, error.statusCode, error.code, error.message);
-      return;
-    }
+  if (error instanceof DomainError) {
+    sendError(response, error.statusCode, error.code, error.message);
+    return;
+  }
 
-    if (error instanceof multer.MulterError) {
-      sendError(response, 400, "UPLOAD_ERROR", error.message);
-      return;
-    }
+  if (error instanceof multer.MulterError) {
+    sendError(response, 400, "UPLOAD_ERROR", error.message);
+    return;
+  }
 
-    if (error instanceof SyntaxError && error.type === "entity.parse.failed") {
-      sendError(response, 400, "VALIDATION_ERROR", "Request body must contain valid JSON");
-      return;
-    }
+  if (error instanceof SyntaxError && error.type === "entity.parse.failed") {
+    sendError(response, 400, "VALIDATION_ERROR", "Request body must contain valid JSON");
+    return;
+  }
 
-    console.error("Unhandled backend error", error);
-    sendError(response, 500, "INTERNAL_ERROR", "Internal server error");
-  };
+  console.error("Unhandled backend error", error);
+  sendError(response, 500, "INTERNAL_ERROR", "Internal server error");
 }

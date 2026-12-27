@@ -268,112 +268,110 @@ async function createProductFromImport(dependencies, record, categoryId, now, cr
   return product;
 }
 
-export function createImportProductsFromCsvUseCase(dependencies) {
-  return async function execute(input) {
-    const safeInput = input || {};
-    const onProgress = safeInput.onProgress;
-    const updateExisting = normalizeBoolean(
-      safeInput.update_existing,
-      false,
-      "update_existing"
-    );
-    const createdBy = safeInput.created_by || "system";
-    const now = dependencies.clock.nowIso();
+export async function importProductsFromCsv(dependencies, input) {
+  const safeInput = input || {};
+  const onProgress = safeInput.onProgress;
+  const updateExisting = normalizeBoolean(
+    safeInput.update_existing,
+    false,
+    "update_existing"
+  );
+  const createdBy = safeInput.created_by || "system";
+  const now = dependencies.clock.nowIso();
 
-    emitImportProgress(onProgress, "reading", 5, 0, 0);
-    const parsed = await parseProductImport(safeInput);
+  emitImportProgress(onProgress, "reading", 5, 0, 0);
+  const parsed = await parseProductImport(safeInput);
 
-    if (parsed.headers.length === 0) {
-      throw new ValidationError("File header is missing or empty.");
-    }
-    if (parsed.rowCount === 0) {
-      throw new ValidationError("File contains no product data rows.");
-    }
+  if (parsed.headers.length === 0) {
+    throw new ValidationError("File header is missing or empty.");
+  }
+  if (parsed.rowCount === 0) {
+    throw new ValidationError("File contains no product data rows.");
+  }
 
-    validateProductCsvHeaders(parsed.headers);
-    emitImportProgress(onProgress, "reading", 15, 0, parsed.rowCount);
+  validateProductCsvHeaders(parsed.headers);
+  emitImportProgress(onProgress, "reading", 15, 0, parsed.rowCount);
 
-    emitImportProgress(onProgress, "validating", 20, 0, parsed.rowCount);
-    const [existingProducts, existingCategories] = await Promise.all([
-      dependencies.productRepository.listAll(),
-      dependencies.categoryRepository.listAll()
-    ]);
+  emitImportProgress(onProgress, "validating", 20, 0, parsed.rowCount);
+  const [existingProducts, existingCategories] = await Promise.all([
+    dependencies.productRepository.listAll(),
+    dependencies.categoryRepository.listAll()
+  ]);
 
-    const allSellingOptions = await loadAllSellingOptions(dependencies, existingProducts);
+  const allSellingOptions = await loadAllSellingOptions(dependencies, existingProducts);
 
-    const validatedRecords = validateProductCsvRows(
-      parsed.rows,
-      existingProducts,
-      allSellingOptions,
-      updateExisting
-    );
-    emitImportProgress(onProgress, "validating", 35, parsed.rowCount, parsed.rowCount);
+  const validatedRecords = validateProductCsvRows(
+    parsed.rows,
+    existingProducts,
+    allSellingOptions,
+    updateExisting
+  );
+  emitImportProgress(onProgress, "validating", 35, parsed.rowCount, parsed.rowCount);
 
-    const categoryMap = indexCategoriesByName(existingCategories);
+  const categoryMap = indexCategoriesByName(existingCategories);
 
-    const performImport = async function performImport() {
-      let createdCount = 0;
-      let updatedCount = 0;
-      const resultProducts = [];
-      const totalRecords = validatedRecords.length;
-      const progressStep = Math.max(1, Math.floor(totalRecords / 30));
+  const performImport = async function performImport() {
+    let createdCount = 0;
+    let updatedCount = 0;
+    const resultProducts = [];
+    const totalRecords = validatedRecords.length;
+    const progressStep = Math.max(1, Math.floor(totalRecords / 30));
 
-      emitImportProgress(onProgress, "importing", 35, 0, totalRecords);
+    emitImportProgress(onProgress, "importing", 35, 0, totalRecords);
 
-      for (let i = 0; i < totalRecords; i = i + 1) {
-        const record = validatedRecords[i];
-        const categoryId = await resolveImportCategoryId(
+    for (let i = 0; i < totalRecords; i = i + 1) {
+      const record = validatedRecords[i];
+      const categoryId = await resolveImportCategoryId(
+        dependencies,
+        categoryMap,
+        record.category_name
+      );
+
+      let savedProduct = null;
+      if (record.existing_product && updateExisting) {
+        savedProduct = await updateProductFromImport(
           dependencies,
-          categoryMap,
-          record.category_name
+          record,
+          categoryId,
+          now,
+          createdBy
         );
+        updatedCount = updatedCount + 1;
+      } else {
+        savedProduct = await createProductFromImport(
+          dependencies,
+          record,
+          categoryId,
+          now,
+          createdBy
+        );
+        createdCount = createdCount + 1;
+      }
+      resultProducts.push(savedProduct);
 
-        let savedProduct = null;
-        if (record.existing_product && updateExisting) {
-          savedProduct = await updateProductFromImport(
-            dependencies,
-            record,
-            categoryId,
-            now,
-            createdBy
-          );
-          updatedCount = updatedCount + 1;
-        } else {
-          savedProduct = await createProductFromImport(
-            dependencies,
-            record,
-            categoryId,
-            now,
-            createdBy
-          );
-          createdCount = createdCount + 1;
+      const processed = i + 1;
+      if (typeof onProgress === "function") {
+        if (processed % progressStep === 0 || processed === totalRecords) {
+          const percent = 35 + Math.round((processed / totalRecords) * 60);
+          emitImportProgress(onProgress, "importing", percent, processed, totalRecords);
         }
-        resultProducts.push(savedProduct);
-
-        const processed = i + 1;
-        if (typeof onProgress === "function") {
-          if (processed % progressStep === 0 || processed === totalRecords) {
-            const percent = 35 + Math.round((processed / totalRecords) * 60);
-            emitImportProgress(onProgress, "importing", percent, processed, totalRecords);
-          }
-          if (processed < totalRecords && processed % 50 === 0) {
-            await new Promise(function yieldToLoop(resolve) {
-              setImmediate(resolve);
-            });
-          }
+        if (processed < totalRecords && processed % 50 === 0) {
+          await new Promise(function yieldToLoop(resolve) {
+            setImmediate(resolve);
+          });
         }
       }
+    }
 
-      return {
-        imported_count: createdCount + updatedCount,
-        created_count: createdCount,
-        updated_count: updatedCount,
-        products: resultProducts
-      };
+    return {
+      imported_count: createdCount + updatedCount,
+      created_count: createdCount,
+      updated_count: updatedCount,
+      products: resultProducts
     };
-
-    const result = await runInUnitOfWork(dependencies.unitOfWork, performImport);
-    await saveImportedProductImages(dependencies, result, onProgress);
-    return result;
   };
+
+  const result = await runInUnitOfWork(dependencies.unitOfWork, performImport);
+  await saveImportedProductImages(dependencies, result, onProgress);
+  return result;
 }

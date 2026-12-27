@@ -7,14 +7,14 @@ import {
   createSqliteSellingOptionRepository
 } from "../src/inventory/sqlite-repo.js";
 import {
-  createCreateProductUseCase,
-  createSaveSellingOptionUseCase
+  createProduct as _createProduct,
+  saveSellingOption
 } from "../src/inventory/product-use-cases.js";
-import { createStockInUseCase } from "../src/inventory/stock-use-cases.js";
+import { stockIn as _stockIn } from "../src/inventory/stock-use-cases.js";
 import { createSqliteSalesRepository } from "../src/sales/sqlite-repo.js";
 import { PAYMENT_METHODS } from "../src/sales/domain.js";
-import { createProcessSaleUseCase } from "../src/sales/sale-use-cases.js";
-import { createProcessReturnUseCase } from "../src/sales/return-use-cases.js";
+import { processSale as _processSale } from "../src/sales/sale-use-cases.js";
+import { processReturn as _processReturn } from "../src/sales/return-use-cases.js";
 
 let activeDatabase = null;
 
@@ -51,11 +51,11 @@ function createSqliteDeps() {
 describe("SQLite repositories and UnitOfWork", function () {
   it("persists scaled integers accurately across StockIn, ProcessSale, and ProcessReturn", async function () {
     const deps = createSqliteDeps();
-    const createProduct = createCreateProductUseCase(deps);
-    const saveOption = createSaveSellingOptionUseCase(deps);
-    const stockIn = createStockInUseCase(deps);
-    const processSale = createProcessSaleUseCase(deps);
-    const processReturn = createProcessReturnUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
+    const saveOption = function (input) { return saveSellingOption(deps, input); };
+    const stockIn = function (input) { return _stockIn(deps, input); };
+    const processSale = function (input) { return _processSale(deps, input); };
+    const processReturn = function (input) { return _processReturn(deps, input); };
 
     const rice = await createProduct({
       product_name: "Jasmine Rice",
@@ -120,7 +120,7 @@ describe("SQLite repositories and UnitOfWork", function () {
 
   it("rolls back all writes atomically when UnitOfWork throws mid-transaction", async function () {
     const deps = createSqliteDeps();
-    const createProduct = createCreateProductUseCase(deps);
+    const createProduct = function (input) { return _createProduct(deps, input); };
 
     const water = await createProduct({
       product_name: "Water",

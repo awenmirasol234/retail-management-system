@@ -1,37 +1,34 @@
 import { ROLES } from "../auth/domain.js";
+import { requireRole } from "../auth/middleware.js";
 import { createSqliteReportsRepository } from "./sqlite-repo.js";
 import {
-  createGetCategorySalesUseCase,
-  createGetDailyBreakdownUseCase,
-  createGetReportsSummaryUseCase,
-  createGetStockMovementReportUseCase,
-  createGetTopProductsUseCase,
-  createGetTransactionsReportUseCase
+  getCategorySales,
+  getDailyBreakdown,
+  getReportsSummary,
+  getStockMovementReport,
+  getTopProducts,
+  getTransactionsReport
 } from "./use-cases.js";
 import { createReportsRouter } from "./routes.js";
 
-export const reportsModule = {
-  key: "reports",
+export function createReportsRepositories(database) {
+  return {
+    reportsRepository: createSqliteReportsRepository(database)
+  };
+}
 
-  createRepositories(database) {
-    return {
-      reportsRepository: createSqliteReportsRepository(database)
-    };
-  },
+export function createReportsUseCases(sharedDeps) {
+  return {
+    getSummary: function (input) { return getReportsSummary(sharedDeps, input); },
+    getTopProducts: function (input) { return getTopProducts(sharedDeps, input); },
+    getDailyBreakdown: function (input) { return getDailyBreakdown(sharedDeps, input); },
+    getCategorySales: function (input) { return getCategorySales(sharedDeps, input); },
+    getStockMovementReport: function (input) { return getStockMovementReport(sharedDeps, input); },
+    getTransactionsReport: function (input) { return getTransactionsReport(sharedDeps, input); }
+  };
+}
 
-  createUseCases(sharedDeps) {
-    return {
-      getSummary: createGetReportsSummaryUseCase(sharedDeps),
-      getTopProducts: createGetTopProductsUseCase(sharedDeps),
-      getDailyBreakdown: createGetDailyBreakdownUseCase(sharedDeps),
-      getCategorySales: createGetCategorySalesUseCase(sharedDeps),
-      getStockMovementReport: createGetStockMovementReportUseCase(sharedDeps),
-      getTransactionsReport: createGetTransactionsReportUseCase(sharedDeps)
-    };
-  },
-
-  mount(app, context) {
-    app.use("/api/reports", context.authMiddleware.requireRole([ROLES.OWNER]));
-    app.use("/api", createReportsRouter({ useCases: context.useCases }));
-  }
-};
+export function mountReportsRoutes(app, useCases) {
+  app.use("/api/reports", requireRole([ROLES.OWNER]));
+  app.use("/api", createReportsRouter({ useCases: useCases }));
+}

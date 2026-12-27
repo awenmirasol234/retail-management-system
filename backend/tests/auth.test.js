@@ -15,24 +15,30 @@ import {
   validateRole,
   validateUsername
 } from "../src/auth/domain.js";
-import { createAuthCrypto } from "../src/auth/crypto.js";
+import {
+  generateSalt,
+  generateSessionToken,
+  hashPin,
+  hashSessionToken,
+  verifyPin
+} from "../src/auth/crypto.js";
 import {
   createSqliteSessionRepository,
   createSqliteUserRepository
 } from "../src/auth/sqlite-repo.js";
 import { createInMemoryRateLimiter } from "../src/auth/rate-limiter.js";
 import {
-  createGetAuthStatusUseCase,
-  createGetCurrentUserUseCase,
-  createLoginUseCase,
-  createLogoutUseCase,
-  createSetupInitialOwnerUseCase
+  getAuthStatus,
+  getCurrentUser,
+  login,
+  logout,
+  setupInitialOwner
 } from "../src/auth/use-cases.js";
 import {
-  createChangePinUseCase,
-  createCreateUserUseCase,
-  createListUsersUseCase,
-  createUpdateUserUseCase
+  changePin,
+  createUser,
+  listUsers,
+  updateUser
 } from "../src/auth/user-use-cases.js";
 
 describe("Auth Domain", function () {
@@ -76,62 +82,60 @@ describe("Auth Domain", function () {
   });
 
   it("hashes and verifies PIN using scrypt with timing-safe comparison", function () {
-    const authCrypto = createAuthCrypto();
-    const salt = authCrypto.generateSalt();
+    const salt = generateSalt();
     const pin = "1234";
-    const hash = authCrypto.hashPin(pin, salt);
+    const hash = hashPin(pin, salt);
 
     expect(typeof hash).toBe("string");
     expect(hash.length).toBe(128);
-    expect(authCrypto.verifyPin("1234", salt, hash)).toBe(true);
-    expect(authCrypto.verifyPin("0000", salt, hash)).toBe(false);
-    expect(authCrypto.verifyPin("12345", salt, hash)).toBe(false);
-    expect(authCrypto.verifyPin("", salt, hash)).toBe(false);
+    expect(verifyPin("1234", salt, hash)).toBe(true);
+    expect(verifyPin("0000", salt, hash)).toBe(false);
+    expect(verifyPin("12345", salt, hash)).toBe(false);
+    expect(verifyPin("", salt, hash)).toBe(false);
   });
 
-  it("uses the injected crypto service when creating a user", async function () {
+  it("generates random session tokens and deterministic SHA-256 hashes", function () {
+    const token = generateSessionToken();
+    expect(typeof token).toBe("string");
+    expect(token.length).toBe(64);
+    expect(hashSessionToken(token)).toBe(hashSessionToken(token));
+    expect(hashSessionToken(token)).not.toBe(token);
+  });
+
+  it("hashes the PIN with a generated salt when creating a user", async function () {
     let createdUser = null;
-    const authCrypto = {
-      generateSalt() {
-        return "test-salt";
-      },
-      hashPin(pin, salt) {
-        expect(pin).toBe("1234");
-        expect(salt).toBe("test-salt");
-        return "test-hash";
-      }
-    };
-    const createUser = createCreateUserUseCase({
-      userRepository: {
-        async findByUsername() {
-          return null;
+    await createUser(
+      {
+        userRepository: {
+          async findByUsername() {
+            return null;
+          },
+          async createUser(user) {
+            createdUser = user;
+          }
         },
-        async createUser(user) {
-          createdUser = user;
+        idGenerator: {
+          nextId() {
+            return "user-1";
+          }
+        },
+        clock: {
+          nowIso() {
+            return "2026-11-20T00:00:00.000Z";
+          }
         }
       },
-      authCrypto: authCrypto,
-      idGenerator: {
-        nextId() {
-          return "user-1";
-        }
-      },
-      clock: {
-        nowIso() {
-          return "2026-11-20T00:00:00.000Z";
-        }
+      {
+        username: "owner",
+        full_name: "Store Owner",
+        role: ROLES.OWNER,
+        pin: "1234"
       }
-    });
+    );
 
-    await createUser({
-      username: "owner",
-      full_name: "Store Owner",
-      role: ROLES.OWNER,
-      pin: "1234"
-    });
-
-    expect(createdUser.pin_salt).toBe("test-salt");
-    expect(createdUser.pin_hash).toBe("test-hash");
+    expect(typeof createdUser.pin_salt).toBe("string");
+    expect(createdUser.pin_salt.length).toBe(32);
+    expect(verifyPin("1234", createdUser.pin_salt, createdUser.pin_hash)).toBe(true);
   });
 
   it("validates username rules", function () {
@@ -189,8 +193,7 @@ describe("Auth Workflows & Repositories", function () {
     const database = openSqliteDatabase(":memory:");
     const unitOfWork = createSqliteUnitOfWork(database);
     const userRepository = createSqliteUserRepository(database);
-    const authCrypto = createAuthCrypto();
-    const sessionRepository = createSqliteSessionRepository(database, authCrypto);
+    const sessionRepository = createSqliteSessionRepository(database);
     const idGenerator = createDefaultIdGenerator();
     let clock = createSystemClock();
     if (clockOverride) {
@@ -201,7 +204,6 @@ describe("Auth Workflows & Repositories", function () {
       userRepository: userRepository,
       sessionRepository: sessionRepository,
       unitOfWork: unitOfWork,
-      authCrypto: authCrypto,
       idGenerator: idGenerator,
       clock: clock
     };
@@ -211,15 +213,15 @@ describe("Auth Workflows & Repositories", function () {
       userRepository: userRepository,
       sessionRepository: sessionRepository,
       useCases: {
-        getAuthStatus: createGetAuthStatusUseCase(deps),
-        setupInitialOwner: createSetupInitialOwnerUseCase(deps),
-        login: createLoginUseCase(deps),
-        logout: createLogoutUseCase(deps),
-        getCurrentUser: createGetCurrentUserUseCase(deps),
-        createUser: createCreateUserUseCase(deps),
-        updateUser: createUpdateUserUseCase(deps),
-        listUsers: createListUsersUseCase(deps),
-        changePin: createChangePinUseCase(deps)
+        getAuthStatus: function () { return getAuthStatus(deps); },
+        setupInitialOwner: function (input) { return setupInitialOwner(deps, input); },
+        login: function (input) { return login(deps, input); },
+        logout: function (input) { return logout(deps, input); },
+        getCurrentUser: function (input) { return getCurrentUser(deps, input); },
+        createUser: function (input) { return createUser(deps, input); },
+        updateUser: function (userId, input) { return updateUser(deps, userId, input); },
+        listUsers: function () { return listUsers(deps); },
+        changePin: function (input) { return changePin(deps, input); }
       }
     };
   }

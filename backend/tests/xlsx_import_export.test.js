@@ -5,10 +5,10 @@ import {
   generateProductsXlsx,
   parseXlsx
 } from "../src/shared/xlsx.js";
-import { createImportProductsFromCsvUseCase } from "../src/inventory/import-export-use-cases.js";
+import { importProductsFromCsv } from "../src/inventory/import-export-use-cases.js";
 import {
-  createExportProductsToXlsxUseCase,
-  createGenerateProductXlsxTemplateUseCase
+  exportProductsToXlsx,
+  generateProductXlsxTemplate as generateProductXlsxTemplateUseCase
 } from "../src/inventory/export-use-cases.js";
 
 function createInMemoryDeps() {
@@ -210,9 +210,9 @@ describe("Excel (.xlsx) Generator and Parser", function () {
 describe("Inventory XLSX Use Cases Integration", function () {
   it("imports products from an .xlsx buffer, creates categories and stock transactions", async function () {
     const deps = createInMemoryDeps();
-    const generateTemplateUseCase = createGenerateProductXlsxTemplateUseCase(deps);
-    const importUseCase = createImportProductsFromCsvUseCase(deps);
-    const exportXlsxUseCase = createExportProductsToXlsxUseCase(deps);
+    const generateTemplateUseCase = function (input) { return generateProductXlsxTemplateUseCase(deps, input); };
+    const importUseCase = function (input) { return importProductsFromCsv(deps, input); };
+    const exportXlsxUseCase = function (input) { return exportProductsToXlsx(deps, input); };
 
     const templateBuffer = await generateTemplateUseCase();
     const workbook = new ExcelJS.Workbook();
