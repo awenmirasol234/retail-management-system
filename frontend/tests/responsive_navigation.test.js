@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import React from "react";
+// @vitest-environment jsdom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { BottomNav } from "../src/components/BottomNav.jsx";
 import { PosCheckoutModal } from "../src/components/PosCheckoutModal.jsx";
@@ -7,10 +10,53 @@ import { App } from "../src/App.jsx";
 import { getPageFromPath, getPageTitle, getPathFromPage, isValidPage } from "../src/navigation.js";
 
 describe("Responsive navigation & components", function () {
-  it("renders BottomNav with all 5 navigation tabs", function () {
+  let container = null;
+  let root = null;
+
+  beforeEach(function () {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async function () {
+    if (root) {
+      await act(async function () {
+        root.unmount();
+      });
+    }
+    if (container && container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+    container = null;
+    root = null;
+  });
+
+  it("renders BottomNav with 4 primary tabs and More button when more than 5 items exist", function () {
     const html = renderToString(
       React.createElement(BottomNav, {
         activePage: "pos",
+        currentUser: { role: "OWNER" },
+        onNavigate: function () {}
+      })
+    );
+    expect(html).toContain("Dashboard");
+    expect(html).toContain("POS");
+    expect(html).toContain("Inventory");
+    expect(html).toContain("Utang");
+    expect(html).toContain("More");
+    expect(html).toContain("grid-cols-5");
+    expect(html).not.toContain("History");
+    expect(html).not.toContain("Reports");
+    expect(html).toContain("md:hidden");
+  });
+
+  it("renders all tabs directly in BottomNav without More for Cashier (5 items)", function () {
+    const html = renderToString(
+      React.createElement(BottomNav, {
+        activePage: "pos",
+        currentUser: { role: "CASHIER" },
         onNavigate: function () {}
       })
     );
@@ -19,20 +65,83 @@ describe("Responsive navigation & components", function () {
     expect(html).toContain("Inventory");
     expect(html).toContain("Utang");
     expect(html).toContain("History");
-    expect(html).toContain("Reports");
-    expect(html).toContain("md:hidden");
+    expect(html).toContain("grid-cols-5");
+    expect(html).not.toContain("More");
   });
 
-  it("highlights active tab in BottomNav with aria-current", function () {
-    const html = renderToString(
+  it("highlights active tab and More button when an overflow page is active", function () {
+    const inventoryHtml = renderToString(
       React.createElement(BottomNav, {
         activePage: "inventory",
+        currentUser: { role: "OWNER" },
         onNavigate: function () {}
       })
     );
-    expect(html).toContain("text-white font-semibold");
-    expect(html).toContain("text-[#B9F36B]");
-    expect(html).toContain('aria-current="page"');
+    expect(inventoryHtml).toContain("text-white font-semibold");
+    expect(inventoryHtml).toContain("text-[#B9F36B]");
+    expect(inventoryHtml).toContain('aria-current="page"');
+
+    const reportsHtml = renderToString(
+      React.createElement(BottomNav, {
+        activePage: "reports",
+        currentUser: { role: "OWNER" },
+        onNavigate: function () {}
+      })
+    );
+    expect(reportsHtml).toContain("text-white font-semibold");
+    expect(reportsHtml).toContain("text-[#B9F36B]");
+  });
+
+  it("opens More menu, navigates to overflow item, and closes on Escape", async function () {
+    const onNavigate = vi.fn();
+
+    await act(async function () {
+      root.render(
+        React.createElement(BottomNav, {
+          activePage: "pos",
+          currentUser: { role: "OWNER" },
+          onNavigate: onNavigate
+        })
+      );
+    });
+
+    const buttons = Array.from(container.querySelectorAll("button"));
+    const moreButton = buttons.find(function (btn) {
+      return btn.textContent.includes("More");
+    });
+    expect(moreButton).toBeTruthy();
+    expect(container.querySelector("#mobile-more-nav")).toBeNull();
+
+    await act(async function () {
+      moreButton.click();
+    });
+
+    const menu = container.querySelector("#mobile-more-nav");
+    expect(menu).not.toBeNull();
+    expect(menu.textContent).toContain("Transactions");
+    expect(menu.textContent).toContain("Expenses");
+    expect(menu.textContent).toContain("Reports");
+    expect(menu.textContent).toContain("Settings");
+
+    const reportsItem = Array.from(menu.querySelectorAll("button")).find(function (btn) {
+      return btn.textContent.includes("Reports");
+    });
+    await act(async function () {
+      reportsItem.click();
+    });
+
+    expect(onNavigate).toHaveBeenCalledWith("reports");
+    expect(container.querySelector("#mobile-more-nav")).toBeNull();
+
+    await act(async function () {
+      moreButton.click();
+    });
+    expect(container.querySelector("#mobile-more-nav")).not.toBeNull();
+
+    await act(async function () {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(container.querySelector("#mobile-more-nav")).toBeNull();
   });
 
   it("renders PosCheckoutModal with ₱1,000 banknote preset and change section", function () {
