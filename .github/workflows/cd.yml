@@ -19,7 +19,7 @@ jobs:
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
           WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
         run: |
-          curl --fail-with-body --show-error \
+          curl --fail-with-body \
             --request POST \
             --header "X-Webhook-Secret: $WEBHOOK_SECRET" \
             "$WEBHOOK_URL/rms"
