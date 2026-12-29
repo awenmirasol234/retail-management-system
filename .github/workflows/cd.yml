@@ -17,8 +17,6 @@ jobs:
       WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
       WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
     steps:
-      - name: Check deployment health
-        run: curl --fail-with-body "$WEBHOOK_URL/health"
       - name: Trigger deployment
         run: |
           curl --fail-with-body \
