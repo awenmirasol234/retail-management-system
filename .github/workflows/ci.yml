@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
 
 jobs:
   test:
@@ -36,6 +39,7 @@ jobs:
 
   build:
     needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -46,11 +50,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - app: backend
-            context: ./backend
-          - app: frontend
-            context: ./frontend
+        app:
+          - backend
+          - frontend
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -68,7 +70,7 @@ jobs:
       - name: Build and publish image
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: ./${{ matrix.app }}
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/rms-${{ matrix.app }}:sha-${{ github.sha }}
