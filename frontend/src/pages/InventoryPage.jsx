@@ -482,20 +482,14 @@ export function InventoryPage(props) {
       newErrors.product_name = nameError;
     }
 
-    if (productForm.selling_price !== "") {
-      const priceError = validateProductFormField("selling_price", productForm.selling_price, productForm);
-      if (priceError) {
-        newErrors.selling_price = priceError;
-      }
-    } else if (touchedFields.selling_price) {
-      newErrors.selling_price = "Selling price is required";
+    const priceError = validateProductFormField("selling_price", productForm.selling_price, productForm);
+    if (priceError) {
+      newErrors.selling_price = priceError;
     }
 
-    if (productForm.cost_price !== "") {
-      const costError = validateProductFormField("cost_price", productForm.cost_price, productForm);
-      if (costError) {
-        newErrors.cost_price = costError;
-      }
+    const costError = validateProductFormField("cost_price", productForm.cost_price, productForm);
+    if (costError) {
+      newErrors.cost_price = costError;
     }
 
     if (productForm.current_stock !== "") {
@@ -1574,6 +1568,7 @@ export function InventoryPage(props) {
         saving={savingProduct}
         units={units}
         categories={categories}
+        capabilities={capabilities}
         errorMessage={modalError}
         imageSourceMode={imageSourceMode}
         imageFile={imageFile}
@@ -1596,6 +1591,7 @@ export function InventoryPage(props) {
         onImageUrlErrorChange={setImageUrlError}
         onClose={function close() {
           setProductModalOpen(false);
+          setModalError("");
           setFieldErrors({});
           setTouchedFields({});
         }}

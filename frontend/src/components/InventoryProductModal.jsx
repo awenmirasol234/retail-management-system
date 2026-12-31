@@ -1,6 +1,7 @@
 import { AlertCircle, Globe, Upload } from "lucide-react";
 import { resolveImageUrl } from "../api.js";
-import { formatPeso } from "../format.js";
+import { formatPeso, formatQuantityWithUnit } from "../format.js";
+import { DEFAULT_CAPABILITIES } from "../navigation.js";
 import { ErrorBanner } from "./ErrorBanner.jsx";
 import { FormActions } from "./FormActions.jsx";
 import { Input } from "./Input.jsx";
@@ -13,6 +14,7 @@ export function InventoryProductModal(props) {
   const savingProduct = props.saving;
   const units = props.units;
   const categories = props.categories;
+  const capabilities = props.capabilities || DEFAULT_CAPABILITIES;
   const modalError = props.errorMessage;
   const imageSourceMode = props.imageSourceMode;
   const imageFile = props.imageFile;
@@ -34,10 +36,33 @@ export function InventoryProductModal(props) {
   const setImageUrlStatus = props.onImageUrlStatusChange;
   const setImageUrlError = props.onImageUrlErrorChange;
 
+  const isEditMode = Boolean(productForm.product_id);
+  const showCategoryField = capabilities.catalog_extras !== false;
+  const showImageField = capabilities.product_images !== false;
+  const showCustomAmountField = capabilities.custom_amount_sales !== false;
+
   let productModalTitle = "Add Product";
-  let initialStockField = null;
-  if (!productForm.product_id) {
-    initialStockField = (
+  if (isEditMode) {
+    productModalTitle = "Edit Product";
+  }
+
+  let stockFieldElement = null;
+  if (isEditMode) {
+    stockFieldElement = (
+      <div className="rounded-xl border border-[#E9E9E9] bg-white px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-[#777777]">Current Stock on Hand</span>
+          <span className="font-mono font-semibold text-[#171717]">
+            {formatQuantityWithUnit(productForm.current_stock, productForm.base_unit)}
+          </span>
+        </div>
+        <p className="mt-1 text-2xs text-[#777777]">
+          Use Stock In or Adjust Stock in Inventory to update stock quantities.
+        </p>
+      </div>
+    );
+  } else {
+    stockFieldElement = (
       <Input
         label="Initial Stock (optional)"
         type="number"
@@ -55,9 +80,6 @@ export function InventoryProductModal(props) {
         }}
       />
     );
-  }
-  if (productForm.product_id) {
-    productModalTitle = "Edit Product";
   }
 
   let profitPreviewElement = null;
@@ -86,7 +108,7 @@ export function InventoryProductModal(props) {
       );
     } else if (profit === 0) {
       profitPreviewElement = (
-        <div className="flex items-center gap-2 rounded-xl bg-[#F6F6F5] border border-[#E9E9E9] px-3.5 py-2 text-xs text-[#777777]">
+        <div className="flex items-center gap-2 rounded-xl bg-white border border-[#E9E9E9] px-3.5 py-2 text-xs text-[#777777]">
           <span className="font-semibold">Est. Profit:</span>
           <span className="font-mono font-medium">₱0.00</span>
           <span>(Break-even)</span>
@@ -123,7 +145,7 @@ export function InventoryProductModal(props) {
     <div
       role="tablist"
       aria-label="Image source options"
-      className="inline-flex items-center gap-1 rounded-xl bg-[#EEEEED]/70 p-1 mb-2.5"
+      className="inline-flex items-center gap-1 rounded-xl bg-[#EEEEED]/80 p-1 mb-2"
     >
       <button
         type="button"
@@ -165,8 +187,8 @@ export function InventoryProductModal(props) {
     }
 
     let thumbnailElement = (
-      <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0">
-        <Upload className="h-5 w-5 text-[#777777]" />
+      <div className="h-11 w-11 rounded-lg bg-[#EEEEED] flex items-center justify-center shrink-0">
+        <Upload className="h-4 w-4 text-[#777777]" />
       </div>
     );
     if (imagePreviewUrl) {
@@ -174,7 +196,7 @@ export function InventoryProductModal(props) {
         <img
           src={imagePreviewUrl}
           alt="Preview"
-          className="h-12 w-12 rounded-xs object-cover border border-[#E9E9E9] shrink-0"
+          className="h-11 w-11 rounded-lg object-cover border border-[#E9E9E9] shrink-0"
         />
       );
     }
@@ -213,8 +235,8 @@ export function InventoryProductModal(props) {
   } else if (existingImageUrl) {
     const existingSrc = resolveImageUrl(existingImageUrl);
     let existingImageElement = (
-      <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0">
-        <Upload className="h-5 w-5 text-[#777777]" />
+      <div className="h-11 w-11 rounded-lg bg-[#EEEEED] flex items-center justify-center shrink-0">
+        <Upload className="h-4 w-4 text-[#777777]" />
       </div>
     );
     if (existingSrc) {
@@ -222,7 +244,7 @@ export function InventoryProductModal(props) {
         <img
           src={existingSrc}
           alt="Current product"
-          className="h-12 w-12 rounded-xs object-cover border border-[#E9E9E9] shrink-0"
+          className="h-11 w-11 rounded-lg object-cover border border-[#E9E9E9] shrink-0"
         />
       );
     }
@@ -260,9 +282,11 @@ export function InventoryProductModal(props) {
     );
   } else {
     fileModeContent = (
-      <label className="flex cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-dashed border-[#E9E9E9] bg-[#EEEEED]/30 px-4 py-3.5 text-xs text-[#171717] hover:border-[#171717] hover:bg-[#EEEEED]/50 transition-colors">
+      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#E9E9E9] bg-white px-3.5 py-3 text-xs text-[#171717] hover:border-[#171717] hover:bg-[#EEEEED]/40 transition-colors">
         <Upload className="h-4 w-4 text-[#777777]" />
-        <span className="text-[#777777]">Upload JPEG, PNG, or WebP <span className="text-2xs text-[#999999]">(max 2MB)</span></span>
+        <span className="text-[#777777]">
+          Upload JPEG, PNG, or WebP <span className="text-2xs text-[#777777]/80">(max 2MB)</span>
+        </span>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -277,21 +301,21 @@ export function InventoryProductModal(props) {
   const trimmedUrl = imageUrlInput.trim();
   if (trimmedUrl.length > 0) {
     let thumbnailElement = (
-      <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
-        <Globe className="h-5 w-5 text-[#777777]" />
+      <div className="h-11 w-11 rounded-lg bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
+        <Globe className="h-4 w-4 text-[#777777]" />
       </div>
     );
 
     if (imageUrlStatus === "loading") {
       thumbnailElement = (
-        <div className="h-12 w-12 rounded-xs bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
+        <div className="h-11 w-11 rounded-lg bg-[#EEEEED] flex items-center justify-center shrink-0 border border-[#E9E9E9]">
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#171717] border-t-transparent" />
         </div>
       );
     } else if (imageUrlStatus === "error") {
       thumbnailElement = (
-        <div className="h-12 w-12 rounded-xs bg-rose-50 flex items-center justify-center shrink-0 border border-rose-200">
-          <AlertCircle className="h-5 w-5 text-rose-600" />
+        <div className="h-11 w-11 rounded-lg bg-rose-50 flex items-center justify-center shrink-0 border border-rose-200">
+          <AlertCircle className="h-4 w-4 text-rose-600" />
         </div>
       );
     } else if (imageUrlStatus === "loaded") {
@@ -299,7 +323,7 @@ export function InventoryProductModal(props) {
         <img
           src={trimmedUrl}
           alt="Preview"
-          className="h-12 w-12 rounded-xs object-cover border border-[#E9E9E9] shrink-0"
+          className="h-11 w-11 rounded-lg object-cover border border-[#E9E9E9] shrink-0"
         />
       );
     }
@@ -363,14 +387,14 @@ export function InventoryProductModal(props) {
   }
 
   const urlModeContent = (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <Input
         label="Image Web Address (URL)"
         type="url"
         placeholder="https://example.com/product-image.jpg"
         value={imageUrlInput}
         error={fieldErrors.image_url || imageUrlError}
-        helper="Paste a direct image link (JPEG, PNG, or WebP). It will be saved locally on your POS."
+        helper="Paste a direct image link (JPEG, PNG, or WebP). It will be saved locally."
         onChange={function onUrlChange(event) {
           handleImageUrlChange(event.target.value);
         }}
@@ -385,15 +409,21 @@ export function InventoryProductModal(props) {
     selectedImageModeContent = fileModeContent;
   }
 
-  let imagePreviewSection = (
-    <div>
-      {imageModeSelector}
-      {selectedImageModeContent}
-    </div>
-  );
+  let imageFieldSection = null;
+  if (showImageField) {
+    imageFieldSection = (
+      <div>
+        <label className="mb-1.5 block text-xs font-medium text-[#171717]">
+          Product Image <span className="text-[#777777] font-normal text-2xs">(optional)</span>
+        </label>
+        {imageModeSelector}
+        {selectedImageModeContent}
+      </div>
+    );
+  }
 
   let confirmLabel = "Add Product";
-  if (productForm.product_id) {
+  if (isEditMode) {
     if (savingProduct) {
       confirmLabel = "Saving Changes...";
     } else {
@@ -415,10 +445,32 @@ export function InventoryProductModal(props) {
     unitOptions.unshift(productForm.base_unit);
   }
 
+  let customAmountToggle = null;
+  if (showCustomAmountField) {
+    customAmountToggle = (
+      <label className="flex items-start gap-2.5 rounded-xl border border-[#E9E9E9] bg-white px-3 py-2.5 text-xs font-medium text-[#171717] cursor-pointer hover:bg-[#EEEEED]/40 transition-colors">
+        <input
+          type="checkbox"
+          checked={productForm.allow_custom_amount}
+          onChange={function onCheck(event) {
+            updateProductField("allow_custom_amount", event.target.checked);
+          }}
+          className="mt-0.5 h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
+        />
+        <div>
+          <span>Allow custom peso amount ("Tingi")</span>
+          <p className="text-2xs font-normal text-[#777777] mt-0.5">
+            Let cashiers sell partial amounts by peso value (e.g. ₱10 worth)
+          </p>
+        </div>
+      </label>
+    );
+  }
+
   let activeProductToggle = null;
-  if (productForm.product_id) {
+  if (isEditMode) {
     activeProductToggle = (
-      <label className="flex items-start gap-2.5 py-1.5 text-xs font-medium text-[#171717] cursor-pointer">
+      <label className="flex items-start gap-2.5 rounded-xl border border-[#E9E9E9] bg-white px-3 py-2.5 text-xs font-medium text-[#171717] cursor-pointer hover:bg-[#EEEEED]/40 transition-colors">
         <input
           type="checkbox"
           checked={Boolean(productForm.is_active)}
@@ -430,228 +482,230 @@ export function InventoryProductModal(props) {
         <div>
           <span>Active product (available on POS screen)</span>
           <p className="text-2xs font-normal text-[#777777] mt-0.5">
-            Uncheck to archive or hide from sales without deleting history
+            Uncheck to hide from POS without deleting sales history
           </p>
         </div>
       </label>
     );
   }
 
+  let basicGridClass = "grid grid-cols-1 gap-3.5";
+  if (showCategoryField) {
+    basicGridClass = "grid grid-cols-1 sm:grid-cols-2 gap-3.5";
+  }
+
   return (
-  <Modal
-    open={props.open}
-    dismissDisabled={savingProduct}
-    size="3xl"
-    onClose={props.onClose}
-    title={productModalTitle}
-  >
-    <form onSubmit={props.onSubmit}>
-      <ErrorBanner message={modalError} className="mb-4" />
-      <fieldset disabled={savingProduct} className="space-y-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Core Product Details */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Section 1: Basic Details */}
-        <div>
-          <div className="border-b border-[#E9E9E9] pb-1.5 mb-3">
-            <span className="text-2xs font-semibold tracking-wider text-[#777777] uppercase">
-              Basic Details
-            </span>
-          </div>
-          <div className="space-y-4">
-            <Input
-              label="Product Name *"
-              placeholder="e.g., San Miguel Pale Pilsen 330ml"
-              value={productForm.product_name}
-              error={fieldErrors.product_name}
-              onChange={function onChange(event) {
-                handleProductFieldChange("product_name", event.target.value);
-              }}
-              onBlur={function onBlur() {
-                handleProductFieldBlur("product_name");
-              }}
-              required={true}
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Select
-                label="Category (optional)"
-                value={productForm.category_id}
-                onChange={function onChange(event) {
-                  handleProductFieldChange("category_id", event.target.value);
-                }}
-              >
-                <option value="">Uncategorized</option>
-                {categories.map(function renderCatOption(category) {
-                  return (
-                    <option key={category.category_id} value={category.category_id}>
-                      {category.category_name}
-                    </option>
-                  );
-                })}
-              </Select>
-              <Input
-                label="Barcode (optional)"
-                mono={true}
-                placeholder="Scan or enter barcode"
-                value={productForm.barcode}
-                onChange={function onChange(event) {
-                  handleProductFieldChange("barcode", event.target.value);
-                }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Section 2: Pricing & Unit */}
-        <div>
-          <div className="border-b border-[#E9E9E9] pb-1.5 mb-3">
-            <span className="text-2xs font-semibold tracking-wider text-[#777777] uppercase">
-              Pricing & Unit
-            </span>
-          </div>
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Select
-                label="Base Unit *"
-                value={productForm.base_unit}
-                error={fieldErrors.base_unit}
-                onChange={function onChange(event) {
-                  handleProductFieldChange("base_unit", event.target.value);
-                }}
-                required={true}
-              >
-                {unitOptions.map(function renderUnitOption(unitName) {
-                  return (
-                    <option key={unitName} value={unitName}>
-                      {unitName}
-                    </option>
-                  );
-                })}
-              </Select>
-              <Input
-                label="Cost Price (₱) *"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                value={productForm.cost_price}
-                error={fieldErrors.cost_price}
-                onChange={function onChange(event) {
-                  handleProductFieldChange("cost_price", event.target.value);
-                }}
-                onBlur={function onBlur() {
-                  handleProductFieldBlur("cost_price");
-                }}
-                required={true}
-              />
-              <Input
-                label="Selling Price (₱) *"
-                type="number"
-                step="0.01"
-                min="0.01"
-                placeholder="0.00"
-                value={productForm.selling_price}
-                error={fieldErrors.selling_price}
-                onChange={function onChange(event) {
-                  handleProductFieldChange("selling_price", event.target.value);
-                }}
-                onBlur={function onBlur() {
-                  handleProductFieldBlur("selling_price");
-                }}
-                required={true}
-              />
-            </div>
-            {profitPreviewElement}
-          </div>
-        </div>
-
-        {/* Section 3: Inventory & Stock Tracking */}
-        <div>
-          <div className="border-b border-[#E9E9E9] pb-1.5 mb-3">
-            <span className="text-2xs font-semibold tracking-wider text-[#777777] uppercase">
-              Inventory Tracking
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {initialStockField}
-            <Input
-              label="Reorder Level (optional)"
-              type="number"
-              step="0.0001"
-              min="0"
-              placeholder="5"
-              helper="Alerts when stock reaches this level"
-              value={productForm.reorder_level}
-              error={fieldErrors.reorder_level}
-              onChange={function onChange(event) {
-                handleProductFieldChange("reorder_level", event.target.value);
-              }}
-              onBlur={function onBlur() {
-                handleProductFieldBlur("reorder_level");
-              }}
-            />
-          </div>
-        </div>
-
-          </div>
-
-          {/* Right Column: Media & Preferences */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* Section 4: Media & Preferences */}
-        <div>
-          <div className="border-b border-[#E9E9E9] pb-1.5 mb-3">
-            <span className="text-2xs font-semibold tracking-wider text-[#777777] uppercase">
-              Media & Preferences
-            </span>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#171717]">
-                Product Image <span className="text-[#777777] font-normal text-2xs">(optional)</span>
-              </label>
-              {imagePreviewSection}
-            </div>
-
-            <div className="pt-1">
-              <label className="flex items-start gap-2.5 py-1 text-xs font-medium text-[#171717] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={productForm.allow_custom_amount}
-                  onChange={function onCheck(event) {
-                    updateProductField("allow_custom_amount", event.target.checked);
-                  }}
-                  className="mt-0.5 h-4 w-4 rounded border-[#E9E9E9] text-[#171717] focus:ring-[#171717]/10 accent-[#171717]"
-                />
-                <div>
-                  <span>Allow custom peso amount ("Tingi")</span>
-                  <p className="text-2xs font-normal text-[#777777] mt-0.5">
-                    Permits selling partial or arbitrary peso amounts at checkout
+    <Modal
+      open={props.open}
+      dismissDisabled={savingProduct}
+      size="3xl"
+      onClose={props.onClose}
+      title={productModalTitle}
+    >
+      <form onSubmit={props.onSubmit}>
+        <ErrorBanner message={modalError} className="mb-4" />
+        <fieldset disabled={savingProduct} className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Left Column: Core Identity & Pricing */}
+            <div className="lg:col-span-7 space-y-4">
+              {/* Section 1: Basic Details */}
+              <section className="rounded-2xl border border-[#E9E9E9] bg-[#F5F5F4]/50 p-4 space-y-3.5">
+                <div className="border-b border-[#E9E9E9] pb-2">
+                  <span className="block text-xs font-semibold tracking-wider text-[#171717] uppercase">
+                    Basic Details
+                  </span>
+                  <p className="mt-0.5 text-2xs text-[#777777]">
+                    What is this product called and how is it grouped?
                   </p>
                 </div>
-              </label>
 
-              {activeProductToggle}
+                <Input
+                  label="Product Name *"
+                  autoFocus={true}
+                  placeholder="e.g., San Miguel Pale Pilsen 330ml"
+                  value={productForm.product_name}
+                  error={fieldErrors.product_name}
+                  onChange={function onChange(event) {
+                    handleProductFieldChange("product_name", event.target.value);
+                  }}
+                  onBlur={function onBlur() {
+                    handleProductFieldBlur("product_name");
+                  }}
+                  required={true}
+                />
+
+                <div className={basicGridClass}>
+                  {showCategoryField && (
+                    <Select
+                      label="Category (optional)"
+                      value={productForm.category_id}
+                      onChange={function onChange(event) {
+                        handleProductFieldChange("category_id", event.target.value);
+                      }}
+                    >
+                      <option value="">Uncategorized</option>
+                      {categories.map(function renderCatOption(category) {
+                        return (
+                          <option key={category.category_id} value={category.category_id}>
+                            {category.category_name}
+                          </option>
+                        );
+                      })}
+                    </Select>
+                  )}
+                  <Input
+                    label="Barcode (optional)"
+                    mono={true}
+                    placeholder="Scan or type barcode"
+                    value={productForm.barcode}
+                    onChange={function onChange(event) {
+                      handleProductFieldChange("barcode", event.target.value);
+                    }}
+                  />
+                </div>
+              </section>
+
+              {/* Section 2: Pricing & Unit */}
+              <section className="rounded-2xl border border-[#E9E9E9] bg-[#F5F5F4]/50 p-4 space-y-3.5">
+                <div className="border-b border-[#E9E9E9] pb-2">
+                  <span className="block text-xs font-semibold tracking-wider text-[#171717] uppercase">
+                    Pricing &amp; Unit
+                  </span>
+                  <p className="mt-0.5 text-2xs text-[#777777]">
+                    How 1 unit is measured and priced at checkout
+                  </p>
+                </div>
+
+                <Select
+                  label="Base Unit *"
+                  value={productForm.base_unit}
+                  error={fieldErrors.base_unit}
+                  helper="How you count or weigh this item (e.g. Piece, Pack, Kilogram)"
+                  onChange={function onChange(event) {
+                    handleProductFieldChange("base_unit", event.target.value);
+                  }}
+                  required={true}
+                >
+                  {unitOptions.map(function renderUnitOption(unitName) {
+                    return (
+                      <option key={unitName} value={unitName}>
+                        {unitName}
+                      </option>
+                    );
+                  })}
+                </Select>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <Input
+                    label="Cost Price (₱) *"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    helper="What you pay (0 if unknown)"
+                    value={productForm.cost_price}
+                    error={fieldErrors.cost_price}
+                    onChange={function onChange(event) {
+                      handleProductFieldChange("cost_price", event.target.value);
+                    }}
+                    onBlur={function onBlur() {
+                      handleProductFieldBlur("cost_price");
+                    }}
+                    required={true}
+                  />
+                  <Input
+                    label="Selling Price (₱) *"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    placeholder="0.00"
+                    helper="Price charged to customers"
+                    value={productForm.selling_price}
+                    error={fieldErrors.selling_price}
+                    onChange={function onChange(event) {
+                      handleProductFieldChange("selling_price", event.target.value);
+                    }}
+                    onBlur={function onBlur() {
+                      handleProductFieldBlur("selling_price");
+                    }}
+                    required={true}
+                  />
+                </div>
+
+                {profitPreviewElement}
+              </section>
+            </div>
+
+            {/* Right Column: Stock Alerts & Media / Selling Options */}
+            <div className="lg:col-span-5 space-y-4">
+              {/* Section 3: Inventory Tracking */}
+              <section className="rounded-2xl border border-[#E9E9E9] bg-[#F5F5F4]/50 p-4 space-y-3.5">
+                <div className="border-b border-[#E9E9E9] pb-2">
+                  <span className="block text-xs font-semibold tracking-wider text-[#171717] uppercase">
+                    Inventory Tracking
+                  </span>
+                  <p className="mt-0.5 text-2xs text-[#777777]">
+                    Stock quantity and low-stock warning threshold
+                  </p>
+                </div>
+
+                {stockFieldElement}
+
+                <Input
+                  label="Reorder Level (optional)"
+                  type="number"
+                  step="0.0001"
+                  min="0"
+                  placeholder="5"
+                  helper="Warn me when stock drops to or below this amount"
+                  value={productForm.reorder_level}
+                  error={fieldErrors.reorder_level}
+                  onChange={function onChange(event) {
+                    handleProductFieldChange("reorder_level", event.target.value);
+                  }}
+                  onBlur={function onBlur() {
+                    handleProductFieldBlur("reorder_level");
+                  }}
+                />
+              </section>
+
+              {/* Section 4: Media & Preferences */}
+              {(showImageField || showCustomAmountField || isEditMode) && (
+                <section className="rounded-2xl border border-[#E9E9E9] bg-[#F5F5F4]/50 p-4 space-y-3.5">
+                  <div className="border-b border-[#E9E9E9] pb-2">
+                    <span className="block text-xs font-semibold tracking-wider text-[#171717] uppercase">
+                      Media &amp; Preferences
+                    </span>
+                    <p className="mt-0.5 text-2xs text-[#777777]">
+                      Optional photo and checkout selling behavior
+                    </p>
+                  </div>
+
+                  {imageFieldSection}
+
+                  <div className="space-y-2.5">
+                    {customAmountToggle}
+                    {activeProductToggle}
+                  </div>
+                </section>
+              )}
             </div>
           </div>
-        </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E9E9E9] pt-3">
+            <span className="text-2xs text-[#777777]">
+              <span className="text-rose-500 font-semibold">*</span> Required fields
+            </span>
+            <FormActions
+              onCancel={props.onClose}
+              confirmLabel={confirmLabel}
+              submitting={savingProduct}
+              disabled={savingProduct}
+              className="pt-0"
+            />
           </div>
-        </div>
-
-        <div className="pt-2 border-t border-[#E9E9E9]">
-          <FormActions
-          onCancel={function cancel() {
-            setProductModalOpen(false);
-            setFieldErrors({});
-            setTouchedFields({});
-          }}
-          confirmLabel={confirmLabel}
-          disabled={savingProduct}
-        />
-      </div>
-    </fieldset>
-    </form>
-  </Modal>
+        </fieldset>
+      </form>
+    </Modal>
   );
 }

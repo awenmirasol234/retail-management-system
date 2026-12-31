@@ -183,9 +183,13 @@ describe("frontend review regressions", function () {
     await click("Add Product");
     const dialog = openDialog();
     const imageInput = dialog.querySelector('input[type="file"]');
+    const priceInput = Array.from(dialog.querySelectorAll('input[type="number"]')).find(function (inp) {
+      return inp.step === "0.01" && inp.min === "0.01";
+    });
     const image = new File(["image"], "rice.png", { type: "image/png" });
     await act(async function () {
       changeInput(dialog.querySelector("input"), "Rice");
+      changeInput(priceInput, "50");
       Object.defineProperty(imageInput, "files", { value: [image] });
       imageInput.dispatchEvent(new Event("change", { bubbles: true }));
     });
@@ -234,11 +238,12 @@ describe("frontend review regressions", function () {
     expect(labels.some(function (l) { return l.includes("Reorder Level (optional)"); })).toBe(true);
     expect(labels.some(function (l) { return l.includes("Product Image (optional)"); })).toBe(true);
 
-    // 3. Verify inline validation when submitted with empty name
+    // 3. Verify inline validation when submitted with empty name and selling price
     await act(async function () {
       submit(dialog.querySelector("form"));
     });
     expect(dialog.textContent).toContain("Product name is required");
+    expect(dialog.textContent).toContain("Selling price is required");
 
     // 4. Fill name and prices, verify live profit preview
     const nameInput = dialog.querySelector("input");
@@ -265,6 +270,37 @@ describe("frontend review regressions", function () {
       changeInput(priceInput, "100");
     });
     expect(dialog.textContent).toContain("Selling Below Cost:");
+
+    // Test Cancel button closes modal cleanly without error and preserves no dirty dialog
+    await click("Cancel", dialog);
+    expect(openDialog()).toBeNull();
+  });
+
+  it("validates missing Selling Price on submit while preserving Product Name", async function () {
+    const inventoryFetch = fetch.getMockImplementation();
+    const postSpy = vi.fn();
+    fetch.mockImplementation(async function (url, options) {
+      if (url === "/api/products" && options && options.method === "POST") {
+        postSpy();
+      }
+      return inventoryFetch(url, options);
+    });
+
+    await render(<InventoryPage currentUser={owner} />);
+    await click("Add Product");
+    const dialog = openDialog();
+    const nameInput = dialog.querySelector("input");
+
+    await act(async function () {
+      changeInput(nameInput, "Sardines 155g");
+    });
+    await act(async function () {
+      submit(dialog.querySelector("form"));
+    });
+
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(dialog.textContent).toContain("Selling price is required");
+    expect(nameInput.value).toBe("Sardines 155g");
   });
 
   it("supports pasting direct image URL with live preview, validation, and local save in Add Product form", async function () {

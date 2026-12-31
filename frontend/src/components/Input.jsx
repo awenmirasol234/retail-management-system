@@ -63,8 +63,12 @@ export function Input(props) {
 
   let helperElement = null;
   if (props.helper && !props.error) {
+    let helperFontClass = "";
+    if (props.mono) {
+      helperFontClass = " font-mono";
+    }
     helperElement = (
-      <div className="mt-1.5 font-mono text-xs text-[#777777]">{props.helper}</div>
+      <div className={"mt-1.5 text-2xs text-[#777777]" + helperFontClass}>{props.helper}</div>
     );
   }
 
@@ -79,12 +83,18 @@ export function Input(props) {
     );
   }
 
+  let dataAutofocus = undefined;
+  if (props.autoFocus) {
+    dataAutofocus = "true";
+  }
+
   return (
     <div className={extraClass}>
       {labelElement}
       <input
         id={inputId}
         ref={props.inputRef}
+        data-autofocus={dataAutofocus}
         type={inputType}
         step={props.step}
         min={props.min}

@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { Globe, MoreVertical } from "lucide-react";
 import { InventoryPage } from "../src/pages/InventoryPage.jsx";
 import { InventoryAdjustModal } from "../src/components/InventoryAdjustModal.jsx";
+import { InventoryProductModal } from "../src/components/InventoryProductModal.jsx";
 import { InventoryStockInModal } from "../src/components/InventoryStockInModal.jsx";
 import { getStockStatusLabel, sortInventoryProducts, validateProductImageFile } from "../src/products.js";
 import { getImportFileTypeLabel, getImportStageLabel } from "../src/products.js";
@@ -213,5 +214,65 @@ describe("InventoryPage SSR test", function () {
     expect(adjustHtml).toContain("Damaged (Remove from stock)");
     expect(adjustHtml).toContain("New Stock After Adjustment");
     expect(adjustHtml).toContain("8 Cans");
+  });
+
+  it("renders Edit Product with current stock summary and hides disabled capability fields", function () {
+    const editHtml = renderToString(
+      React.createElement(InventoryProductModal, {
+        open: true,
+        form: {
+          product_id: "p-1",
+          product_name: "Instant Noodles",
+          barcode: "12345",
+          category_id: "",
+          base_unit: "Pack",
+          current_stock: "18",
+          cost_price: "10",
+          selling_price: "14",
+          reorder_level: "5",
+          allow_custom_amount: false,
+          is_active: true
+        },
+        fieldErrors: {},
+        saving: false,
+        units: ["Pack", "Piece (pc)"],
+        categories: [{ category_id: "c-1", category_name: "Instant Food" }],
+        capabilities: {
+          catalog_extras: false,
+          product_images: false,
+          custom_amount_sales: false
+        },
+        errorMessage: "",
+        imageSourceMode: "file",
+        imageFile: null,
+        imagePreviewUrl: null,
+        existingImageUrl: null,
+        imageUrlInput: "",
+        imageUrlStatus: "idle",
+        imageUrlError: "",
+        onFieldChange: function () {},
+        onFieldBlur: function () {},
+        onUpdateField: function () {},
+        onImageFileSelection: function () {},
+        onImageUrlChange: function () {},
+        onImageSourceModeChange: function () {},
+        onFieldErrorsChange: function () {},
+        onImageFileChange: function () {},
+        onExistingImageUrlChange: function () {},
+        onImageUrlInputChange: function () {},
+        onImageUrlStatusChange: function () {},
+        onImageUrlErrorChange: function () {},
+        onClose: function () {},
+        onSubmit: function () {}
+      })
+    );
+
+    expect(editHtml).toContain("Edit Product");
+    expect(editHtml).toContain("Current Stock on Hand");
+    expect(editHtml).toContain("18 Packs");
+    expect(editHtml).toContain("Active product (available on POS screen)");
+    expect(editHtml).not.toContain("Category (optional)");
+    expect(editHtml).not.toContain("Product Image");
+    expect(editHtml).not.toContain("Tingi");
   });
 });
