@@ -79,7 +79,7 @@ export function Sidebar(props) {
     toggleTitle = "Expand sidebar";
     toggleIcon = <ChevronRight className="h-4 w-4" />;
   } else {
-    brandNameClass = brandNameClass + " max-w-36 max-h-6 opacity-100";
+    brandNameClass = brandNameClass + " max-w-32 max-h-6 opacity-100";
   }
 
   const headerElement = (
@@ -87,11 +87,11 @@ export function Sidebar(props) {
       <div className={brandGroupClass}>
         <div
           className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#B9F36B] text-[#171717] shrink-0"
-          title="Retail Management"
+          title="Retail Store"
         >
           <Store className="h-5 w-5" />
         </div>
-        <div className={brandNameClass}>Retail Management</div>
+        <div className={brandNameClass}>Retail Store</div>
       </div>
       <button
         type="button"
