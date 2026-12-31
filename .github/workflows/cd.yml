@@ -13,6 +13,7 @@ jobs:
   deploy:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
       WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
@@ -20,6 +21,7 @@ jobs:
       - name: Trigger deployment
         run: |
           curl --fail-with-body \
+            --max-time 300 \
             --request POST \
             --header "X-Webhook-Secret: $WEBHOOK_SECRET" \
             "$WEBHOOK_URL/rms"
