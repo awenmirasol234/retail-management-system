@@ -546,6 +546,122 @@ function AuthenticatedApp(props) {
   );
 }
 
+const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+
+export function getAppBuildId() {
+  if (typeof __APP_BUILD_ID__ !== "undefined") {
+    return __APP_BUILD_ID__;
+  }
+  return null;
+}
+
+export async function checkForAppUpdate(currentBuildId, fetchImpl) {
+  if (!currentBuildId) {
+    return false;
+  }
+  const fetchFn = fetchImpl || fetch;
+  try {
+    const response = await fetchFn("/version.json?t=" + Date.now(), {
+      cache: "no-store"
+    });
+    if (!response.ok) {
+      return false;
+    }
+    const data = await response.json();
+    if (data && typeof data.buildId === "string" && data.buildId !== currentBuildId) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function UpdatePrompt(props) {
+  const visible = props && props.visible;
+  if (!visible) {
+    return null;
+  }
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-20 right-4 z-50 flex items-center gap-3 rounded-xl border border-[#262626] bg-[#171717] px-3.5 py-2.5 text-xs font-medium text-white shadow-lg md:bottom-4"
+    >
+      <span>New update available</span>
+      <button
+        type="button"
+        onClick={props.onRefresh}
+        className="rounded-lg bg-[#B9F36B] px-2.5 py-1 font-semibold text-[#171717] hover:bg-[#a8e558]"
+      >
+        Refresh
+      </button>
+      <button
+        type="button"
+        onClick={props.onDismiss}
+        aria-label="Dismiss update notification"
+        className="text-[#A3A3A3] hover:text-white"
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
 export function App(props) {
-  return createElement(AuthenticatedApp, props);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(function setupUpdateCheck() {
+    const currentBuildId = getAppBuildId();
+    if (!currentBuildId) {
+      return;
+    }
+    let active = true;
+
+    async function check() {
+      const hasUpdate = await checkForAppUpdate(currentBuildId);
+      if (active && hasUpdate) {
+        setUpdateAvailable(true);
+      }
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        check();
+      }
+    }
+
+    const timerId = window.setInterval(check, UPDATE_CHECK_INTERVAL_MS);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return function cleanup() {
+      active = false;
+      window.clearInterval(timerId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  function handleRefresh() {
+    window.location.reload();
+  }
+
+  function handleDismiss() {
+    setDismissed(true);
+  }
+
+  let showPrompt = false;
+  if (updateAvailable && !dismissed) {
+    showPrompt = true;
+  }
+
+  return (
+    <>
+      {createElement(AuthenticatedApp, props)}
+      <UpdatePrompt
+        visible={showPrompt}
+        onRefresh={handleRefresh}
+        onDismiss={handleDismiss}
+      />
+    </>
+  );
 }
