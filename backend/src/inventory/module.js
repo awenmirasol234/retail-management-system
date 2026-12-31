@@ -100,6 +100,7 @@ export function createInventoryUseCases(sharedDeps, productImageService) {
 export function mountInventoryRoutes(app, context) {
   app.use("/api/products/export-csv", requireRole([ROLES.OWNER]));
   app.use("/api/products/export-xlsx", requireRole([ROLES.OWNER]));
+  app.use("/api/products/template-xlsx", requireRole([ROLES.OWNER]));
   app.use("/api/products", requireOwnerForProductTransactions);
   app.use("/api/products", requireAuthOrOwnerForWrite);
   app.use("/api/inventory", requireRole([ROLES.OWNER]));

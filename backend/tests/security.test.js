@@ -342,6 +342,9 @@ describe("Security Features & Hardening", function () {
     const cashierXlsx = await requestJson(server.baseUrl, "GET", "/api/products/export-xlsx", undefined, cashierToken);
     expect(cashierXlsx.status).toBe(403);
 
+    const cashierTemplate = await requestJson(server.baseUrl, "GET", "/api/products/template-xlsx", undefined, cashierToken);
+    expect(cashierTemplate.status).toBe(403);
+
     const cashierTransactions = await requestJson(
       server.baseUrl,
       "GET",
