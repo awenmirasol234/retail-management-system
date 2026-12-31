@@ -27,7 +27,8 @@ import {
   calculateProductCartStockUsage,
   canAddStockToCart,
   computeItemBaseQuantity,
-  computeLocalCartTotals
+  computeLocalCartTotals,
+  syncCartWithProducts
 } from "../cart.js";
 import { formatPeso, formatCompactPeso, formatQuantity, formatQuantityWithUnit } from "../format.js";
 import { getStockLevel, filterProducts, STOCK_LEVELS } from "../products.js";
@@ -230,6 +231,15 @@ export function PosPage(props) {
         }
       }
       setProducts(activeProducts);
+      if (latestCart.current.length > 0) {
+        const synced = syncCartWithProducts(latestCart.current, activeProducts);
+        if (synced.items !== latestCart.current) {
+          setCartItems(synced.items);
+        }
+        if (synced.priceChanged) {
+          setErrorBanner("Product prices were updated. Please review cart totals.");
+        }
+      }
       setHasLoadedProducts(true);
       setCategories(results[1]);
       setLowStockProducts(results[2]);
@@ -245,9 +255,23 @@ export function PosPage(props) {
   }
 
   useEffect(function initLoad() {
+    let lastLoadedAt = Date.now();
     loadCatalog();
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        const now = Date.now();
+        if (now - lastLoadedAt >= 30000) {
+          lastLoadedAt = now;
+          loadCatalog();
+        }
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return function cancelCatalogRequest() {
       catalogRequestVersion.current = catalogRequestVersion.current + 1;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 

@@ -330,3 +330,68 @@ export function evaluateCashTendered(rawInput, totalDue) {
     errorMessage: ""
   };
 }
+
+export function syncCartWithProducts(cartItems, products) {
+  if (!Array.isArray(cartItems) || cartItems.length === 0 || !Array.isArray(products)) {
+    return { items: cartItems || [], priceChanged: false };
+  }
+
+  const productsById = new Map();
+  for (let index = 0; index < products.length; index++) {
+    const product = products[index];
+    if (product && product.product_id) {
+      productsById.set(product.product_id, product);
+    }
+  }
+
+  let priceChanged = false;
+  let anyChanged = false;
+  const nextItems = [];
+
+  for (let index = 0; index < cartItems.length; index++) {
+    const item = cartItems[index];
+    let product = null;
+    if (item && item.product_id) {
+      product = productsById.get(item.product_id) || null;
+    }
+    if (!product) {
+      nextItems.push(item);
+      continue;
+    }
+
+    let nextUnitPrice = item.unit_price;
+    const isCustomAmount = item.custom_amount !== null && item.custom_amount !== undefined;
+
+    if (!isCustomAmount) {
+      if (item.option_id && Array.isArray(product.selling_options)) {
+        for (let optIndex = 0; optIndex < product.selling_options.length; optIndex++) {
+          const opt = product.selling_options[optIndex];
+          if (opt && opt.option_id === item.option_id && Number.isFinite(Number(opt.price))) {
+            nextUnitPrice = Number(opt.price);
+            break;
+          }
+        }
+      } else if (Number.isFinite(Number(product.selling_price))) {
+        nextUnitPrice = Number(product.selling_price);
+      }
+    }
+
+    const itemPriceChanged = Number(nextUnitPrice) !== Number(item.unit_price);
+    if (itemPriceChanged) {
+      priceChanged = true;
+      anyChanged = true;
+      nextItems.push(
+        Object.assign({}, item, {
+          unit_price: nextUnitPrice
+        })
+      );
+    } else {
+      nextItems.push(item);
+    }
+  }
+
+  if (!anyChanged) {
+    return { items: cartItems, priceChanged: false };
+  }
+  return { items: nextItems, priceChanged: priceChanged };
+}
