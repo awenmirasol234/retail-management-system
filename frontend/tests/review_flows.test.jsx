@@ -7,7 +7,9 @@ import { App } from "../src/App.jsx";
 import { clearAuthToken, getAuthToken, setAuthToken } from "../src/api.js";
 import * as api from "../src/api.js";
 import { getManilaIsoDateOffset } from "../src/format.js";
+import { CustomersPage } from "../src/pages/CustomersPage.jsx";
 import { DashboardPage } from "../src/pages/DashboardPage.jsx";
+import { ExpensesPage } from "../src/pages/ExpensesPage.jsx";
 import { InventoryPage } from "../src/pages/InventoryPage.jsx";
 import { PosPage } from "../src/pages/PosPage.jsx";
 import { ReportsPage } from "../src/pages/ReportsPage.jsx";
@@ -510,5 +512,68 @@ describe("frontend review regressions", function () {
       respondToOldShift(Response.json({ data: { shift: { shift_id: "old-shift" } } }));
     });
     expect(drawer.getAttribute("aria-label")).toBe("Cash Drawer (No Shift)");
+  });
+
+  it("clears CustomersPage filters without error and deletes expenses via ConfirmModal", async function () {
+    const baseFetch = fetch.getMockImplementation();
+    fetch.mockImplementation(function (url, options) {
+      if (url.startsWith("/api/customers")) {
+        return Promise.resolve(
+          Response.json({
+            data: [
+              {
+                customer_id: "cust-1",
+                full_name: "Aling Nena",
+                current_balance: 0,
+                credit_limit: 500,
+                is_active: true
+              }
+            ]
+          })
+        );
+      }
+      if (url === "/api/expenses/categories") {
+        return Promise.resolve(Response.json({ data: ["UTILITIES"] }));
+      }
+      if (url.startsWith("/api/expenses") && (!options || !options.method || options.method === "GET")) {
+        return Promise.resolve(
+          Response.json({
+            data: [
+              {
+                expense_id: "exp-1",
+                amount: 150,
+                category: "UTILITIES",
+                description: "Electric Bill",
+                expense_date: "2026-12-30",
+                payment_method: "BANK"
+              }
+            ]
+          })
+        );
+      }
+      if (url === "/api/expenses/exp-1" && options && options.method === "DELETE") {
+        return Promise.resolve(Response.json({ data: { deleted: true } }));
+      }
+      return baseFetch(url, options);
+    });
+
+    await render(<CustomersPage currentUser={owner} />);
+    await click("With Utang0");
+    expect(container.textContent).toContain("No customers match the current filter");
+    await click("Clear Filters");
+    expect(container.textContent).toContain("Aling Nena");
+
+    await render(<ExpensesPage currentUser={owner} />);
+    expect(container.textContent).toContain("Electric Bill");
+    expect(container.textContent).toContain("Bank");
+    await click("Delete Electric Bill");
+    const dialog = openDialog();
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).toContain("Delete Expense");
+    await click("Delete Expense", dialog);
+    expect(fetch.mock.calls.some(function ([url, options]) {
+      return url === "/api/expenses/exp-1" && options && options.method === "DELETE";
+    })).toBe(true);
+    expect(container.textContent).not.toContain("Electric Bill");
   });
 });

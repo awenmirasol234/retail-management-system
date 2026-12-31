@@ -92,7 +92,15 @@ describe("Inventory product loading", function () {
     expect(productCalls[0][0]).toBe("/api/products?limit=200&offset=0");
     expect(productCalls[1][0]).toBe("/api/products?limit=200&offset=200");
     expect(container.textContent).toContain("Page Product 0");
-    expect(container.textContent).toContain("Page Product 199");
+    expect(container.textContent).toContain("201 products");
+
+    const searchInput = container.querySelector('input[placeholder="Search products or barcode..."]');
+    expect(searchInput).not.toBeNull();
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    await act(async function () {
+      setter.call(searchInput, "Page Product 200");
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     expect(container.textContent).toContain("Page Product 200");
   }, 15000);
 

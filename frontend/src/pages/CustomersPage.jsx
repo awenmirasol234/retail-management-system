@@ -2,19 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Banknote, Plus, Users, Wallet } from "lucide-react";
 import { listCustomers } from "../api.js";
 import { formatPeso } from "../format.js";
+import { getPageDescription } from "../navigation.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
 import { CustomerLedgerModal } from "../components/CustomerLedgerModal.jsx";
 import { CustomerModal } from "../components/CustomerModal.jsx";
-import { DataTable } from "../components/DataTable.jsx";
+import { DataTable, SortableHeader } from "../components/DataTable.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 import { FilterPill } from "../components/FilterPill.jsx";
 import { FilterToolbar } from "../components/FilterToolbar.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
+import { Pagination, paginateItems } from "../components/Pagination.jsx";
 import { RecordPaymentModal } from "../components/RecordPaymentModal.jsx";
 import { SearchInput } from "../components/SearchInput.jsx";
+import { Select } from "../components/Select.jsx";
 import { StatCard } from "../components/StatCard.jsx";
 import { TableEmptyRow } from "../components/TableEmptyRow.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
@@ -24,6 +27,9 @@ export function CustomersPage(props) {
   const [customers, setCustomers] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("ALL");
+  const [sortKey, setSortKey] = useState("name");
+  const [sortDirection, setSortDirection] = useState("asc");
+  const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [hasLoadedCustomers, setHasLoadedCustomers] = useState(false);
   const [customerLoadFailed, setCustomerLoadFailed] = useState(false);
@@ -104,7 +110,7 @@ export function CustomersPage(props) {
   }
   totalUtang = Math.round(totalUtang * 100) / 100;
 
-  // Filter Customers
+  // Filter & Sort Customers
   const filteredCustomers = [];
   for (let index = 0; index < customers.length; index++) {
     const cust = customers[index];
@@ -128,6 +134,38 @@ export function CustomersPage(props) {
       filteredCustomers.push(cust);
     }
   }
+
+  function handleSort(columnKey) {
+    if (sortKey === columnKey) {
+      if (sortDirection === "asc") {
+        setSortDirection("desc");
+      } else {
+        setSortDirection("asc");
+      }
+    } else {
+      setSortKey(columnKey);
+      if (columnKey === "balance") {
+        setSortDirection("desc");
+      } else {
+        setSortDirection("asc");
+      }
+    }
+    setCurrentPage(1);
+  }
+
+  const sortedCustomers = filteredCustomers.slice().sort(function compareCustomers(a, b) {
+    let dir = 1;
+    if (sortDirection === "desc") {
+      dir = -1;
+    }
+    if (sortKey === "balance") {
+      return (Number(a.current_balance || 0) - Number(b.current_balance || 0)) * dir;
+    }
+    return String(a.full_name || "").toLowerCase().localeCompare(String(b.full_name || "").toLowerCase()) * dir;
+  });
+
+  const paginatedCustomers = paginateItems(sortedCustomers, currentPage, 25);
+  const visibleCustomers = paginatedCustomers.items;
 
   function handleOpenCreateCustomer() {
     setSelectedCustomerForEdit(null);
@@ -164,9 +202,22 @@ export function CustomersPage(props) {
 
   const tableHeadRow = (
     <tr>
-      <th className="px-5 py-3 whitespace-nowrap">Customer</th>
+      <SortableHeader
+        label="Customer"
+        sortKey="name"
+        activeSortKey={sortKey}
+        sortDirection={sortDirection}
+        onSort={handleSort}
+      />
       <th className="hidden px-5 py-3 whitespace-nowrap lg:table-cell">Contact & Address</th>
-      <th className="px-5 py-3 text-right whitespace-nowrap">Current Utang</th>
+      <SortableHeader
+        label="Current Utang"
+        sortKey="balance"
+        activeSortKey={sortKey}
+        sortDirection={sortDirection}
+        onSort={handleSort}
+        align="right"
+      />
       <th className="px-5 py-3 text-right whitespace-nowrap">Credit Limit</th>
       <th className="px-5 py-3 whitespace-nowrap">Status</th>
       <th className="px-5 py-3 text-right whitespace-nowrap">Actions</th>
@@ -234,7 +285,7 @@ export function CustomersPage(props) {
       tableBodyContent = null;
       mobileCardsContent = null;
     }
-  } else if (filteredCustomers.length === 0) {
+  } else if (visibleCustomers.length === 0) {
     let customerEmptyMessage = "No customers added yet.";
     let customerEmptyAction = {
       label: "Add Customer",
@@ -244,7 +295,7 @@ export function CustomersPage(props) {
     if (customers.length > 0) {
       customerEmptyMessage = "No customers match the current filter or search criteria.";
       let clearLabel = "Clear Filters";
-      if (searchQuery.trim().length > 0 && balanceFilter === "ALL") {
+      if (searchQuery.trim().length > 0 && activeFilter === "ALL") {
         clearLabel = "Clear Search";
       }
       customerEmptyAction = {
@@ -252,7 +303,8 @@ export function CustomersPage(props) {
         variant: "secondary",
         onClick: function clearCustomerFilters() {
           setSearchQuery("");
-          setBalanceFilter("ALL");
+          setActiveFilter("ALL");
+          setCurrentPage(1);
         }
       };
     }
@@ -271,7 +323,7 @@ export function CustomersPage(props) {
       />
     );
   } else {
-    tableBodyContent = filteredCustomers.map(function renderCustomerRow(customer) {
+    tableBodyContent = visibleCustomers.map(function renderCustomerRow(customer) {
       let balanceClass = "font-mono font-bold text-[#171717]";
       if (customer.current_balance > 0) {
         balanceClass = "font-mono font-bold text-rose-600";
@@ -323,24 +375,27 @@ export function CustomersPage(props) {
                 size="sm"
                 variant={payVariant}
                 disabled={!canPay}
+                ariaLabel={"Record payment for " + customer.full_name}
                 onClick={function openPayModal() {
                   handleOpenPayment(customer);
                 }}
               >
-                Pay
+                Record Payment
               </Button>
               <Button
                 size="sm"
                 variant="secondary"
+                ariaLabel={"View ledger for " + customer.full_name}
                 onClick={function openHistory() {
                   handleOpenLedger(customer);
                 }}
               >
-                Ledger
+                View Ledger
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
+                ariaLabel={"Edit " + customer.full_name}
                 onClick={function openEdit() {
                   handleOpenEditCustomer(customer);
                 }}
@@ -353,7 +408,7 @@ export function CustomersPage(props) {
       );
     });
 
-    mobileCardsContent = filteredCustomers.map(function renderCustomerCard(customer) {
+    mobileCardsContent = visibleCustomers.map(function renderCustomerCard(customer) {
       let balanceClass = "font-mono text-base font-bold text-[#171717]";
       if (customer.current_balance > 0) {
         balanceClass = "font-mono text-base font-bold text-rose-600";
@@ -420,7 +475,7 @@ export function CustomersPage(props) {
               }}
               className="flex-1 justify-center"
             >
-              Pay
+              Record Payment
             </Button>
             <Button
               size="sm"
@@ -449,7 +504,11 @@ export function CustomersPage(props) {
 
   return (
     <PageLayout scroll={true}>
-      <PageHeader title="Customer Credit" stackOnMobile={true}>
+      <PageHeader
+        title="Customer Credit"
+        subtitle={getPageDescription("customers")}
+        stackOnMobile={true}
+      >
         <Button variant="primary" onClick={handleOpenCreateCustomer}>
           <Plus className="mr-1.5 h-4 w-4" />
           New Customer
@@ -508,12 +567,34 @@ export function CustomersPage(props) {
       <FilterToolbar
         className="sm:mb-5"
         search={
-          <SearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search name, phone, address..."
-            className="w-full"
-          />
+          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+            <SearchInput
+              value={searchQuery}
+              onChange={function onSearchChange(val) {
+                setSearchQuery(val);
+                setCurrentPage(1);
+              }}
+              placeholder="Search name, phone, address..."
+              className="flex-1 min-w-52"
+            />
+            <Select
+              size="sm"
+              ariaLabel="Sort customers"
+              value={sortKey + ":" + sortDirection}
+              onChange={function onSortChange(event) {
+                const parts = event.target.value.split(":");
+                setSortKey(parts[0]);
+                setSortDirection(parts[1]);
+                setCurrentPage(1);
+              }}
+              className="w-44"
+            >
+              <option value="name:asc">Name (A–Z)</option>
+              <option value="name:desc">Name (Z–A)</option>
+              <option value="balance:desc">Highest Utang</option>
+              <option value="balance:asc">Lowest Utang</option>
+            </Select>
+          </div>
         }
       >
         <FilterPill
@@ -522,6 +603,7 @@ export function CustomersPage(props) {
           active={activeFilter === "ALL"}
           onClick={function setAll() {
             setActiveFilter("ALL");
+            setCurrentPage(1);
           }}
         />
         <FilterPill
@@ -530,6 +612,7 @@ export function CustomersPage(props) {
           active={activeFilter === "WITH_UTANG"}
           onClick={function setWithUtang() {
             setActiveFilter("WITH_UTANG");
+            setCurrentPage(1);
           }}
         />
         <FilterPill
@@ -538,6 +621,7 @@ export function CustomersPage(props) {
           active={activeFilter === "OVER_LIMIT"}
           onClick={function setOverLimit() {
             setActiveFilter("OVER_LIMIT");
+            setCurrentPage(1);
           }}
         />
         <FilterPill
@@ -546,6 +630,7 @@ export function CustomersPage(props) {
           active={activeFilter === "INACTIVE"}
           onClick={function setInactive() {
             setActiveFilter("INACTIVE");
+            setCurrentPage(1);
           }}
         />
       </FilterToolbar>
@@ -554,13 +639,29 @@ export function CustomersPage(props) {
       {showCustomerSkeleton && <span role="status" aria-label="Loading customers" className="sr-only">Loading customers</span>}
       <div className="space-y-3 md:hidden" aria-busy={!hasLoadedCustomers && !customerLoadFailed}>
         {mobileCardsContent}
+        <Pagination
+          totalItems={sortedCustomers.length}
+          pageSize={25}
+          currentPage={paginatedCustomers.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="customers"
+        />
       </div>
 
       {/* Desktop Customers Table (>= md) */}
-      <div className="hidden md:block overflow-x-auto rounded-2xl border border-[#E9E9E9] bg-white" aria-busy={!hasLoadedCustomers && !customerLoadFailed}>
-        <DataTable headRow={tableHeadRow} stickyHead={true}>
-          {tableBodyContent}
-        </DataTable>
+      <div className="hidden md:block overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white" aria-busy={!hasLoadedCustomers && !customerLoadFailed}>
+        <div className="overflow-x-auto">
+          <DataTable headRow={tableHeadRow} stickyHead={true}>
+            {tableBodyContent}
+          </DataTable>
+        </div>
+        <Pagination
+          totalItems={sortedCustomers.length}
+          pageSize={25}
+          currentPage={paginatedCustomers.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="customers"
+        />
       </div>
 
       {/* Modals */}

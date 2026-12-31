@@ -6,8 +6,9 @@ import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { BottomNav } from "../src/components/BottomNav.jsx";
 import { PosCheckoutModal } from "../src/components/PosCheckoutModal.jsx";
+import { Sidebar } from "../src/components/Sidebar.jsx";
 import { App } from "../src/App.jsx";
-import { getPageFromPath, getPageTitle, getPathFromPage, isValidPage } from "../src/navigation.js";
+import { getFilteredNavItems, getPageDescription, getPageFromPath, getPageTitle, getPathFromPage, groupNavItems, isValidPage } from "../src/navigation.js";
 
 describe("Responsive navigation & components", function () {
   let container = null;
@@ -206,5 +207,32 @@ describe("Responsive navigation & components", function () {
     const html = renderToString(React.createElement(App));
     expect(typeof html).toBe("string");
     expect(html.length).toBeGreaterThan(0);
+  });
+
+  it("groups sidebar navigation by workflow and hides owner-only groups for cashiers", function () {
+    const ownerGroups = groupNavItems(getFilteredNavItems("OWNER"));
+    expect(ownerGroups.map(function (g) { return g.label; })).toEqual([
+      "Daily Operations",
+      "Inventory & Costs",
+      "Store & Reports"
+    ]);
+
+    const cashierGroups = groupNavItems(getFilteredNavItems("CASHIER"));
+    expect(cashierGroups.map(function (g) { return g.label; })).toEqual([
+      "Daily Operations",
+      "Inventory & Costs"
+    ]);
+
+    const sidebarHtml = renderToString(
+      React.createElement(Sidebar, {
+        activePage: "pos",
+        currentUser: { full_name: "Maria Santos", role: "OWNER" },
+        onNavigate: function () {}
+      })
+    );
+    expect(sidebarHtml).toContain("Daily Operations");
+    expect(sidebarHtml).toContain("Inventory &amp; Costs");
+    expect(sidebarHtml).toContain("Store &amp; Reports");
+    expect(getPageDescription("inventory")).toContain("Manage products");
   });
 });

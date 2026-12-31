@@ -21,7 +21,7 @@ import {
   lookupBarcode,
   processSale
 } from "../api.js";
-import { DEFAULT_CAPABILITIES } from "../navigation.js";
+import { DEFAULT_CAPABILITIES, getPageDescription } from "../navigation.js";
 import {
   buildCartKey,
   calculateProductCartStockUsage,
@@ -912,11 +912,20 @@ export function PosPage(props) {
             availableStock = 0;
           }
           const isOut = getStockLevel(product) === STOCK_LEVELS.OUT;
+          const remainingStockLevel = getStockLevel(
+            Object.assign({}, product, { current_stock: availableStock })
+          );
           let stockBadge = null;
           if (isOut) {
             stockBadge = (
               <div className="absolute left-2 top-2 z-10 rounded-md bg-rose-600 px-1.5 py-0.5 font-mono text-3xs sm:text-2xs font-semibold text-white shadow-xs">
                 Out of Stock
+              </div>
+            );
+          } else if (remainingStockLevel === STOCK_LEVELS.LOW) {
+            stockBadge = (
+              <div className="absolute left-2 top-2 z-10 rounded-md border border-amber-300 bg-amber-100 px-1.5 py-0.5 font-mono text-3xs sm:text-2xs font-semibold text-amber-900 shadow-xs">
+                {"Low: " + formatQuantity(availableStock)}
               </div>
             );
           } else {
@@ -927,14 +936,12 @@ export function PosPage(props) {
             );
           }
 
-           let cardClickClass = "cursor-pointer";
-           let cardTabIndex = 0;
-           const buttonState = addingStates[product.product_id] || "idle";
+          let cardClickClass = "cursor-pointer";
+          const buttonState = addingStates[product.product_id] || "idle";
           const isBusy = buttonState === "loading" || buttonState === "success";
 
-           if (isOut) {
-             cardClickClass = "cursor-not-allowed opacity-75";
-             cardTabIndex = -1;
+          if (isOut) {
+            cardClickClass = "cursor-not-allowed opacity-75";
           } else if (isBusy) {
             cardClickClass = "cursor-wait";
           }
@@ -990,10 +997,11 @@ export function PosPage(props) {
             addToCartButton = (
               <button
                 type="button"
+                aria-label={"Add " + product.product_name + " to cart"}
                 onClick={function onAddClick(event) {
                   handleProductCardClick(product, event);
                 }}
-                className="btn-glossy btn-glossy-secondary flex w-full min-h-[40px] items-center justify-center gap-1 rounded-lg sm:rounded-md border border-[#E9E9E9] bg-white py-2.5 text-xs font-semibold text-[#171717] hover:bg-[#EEEEED] active:bg-[#E2E2E1] transition-all duration-200 ease-in-out cursor-pointer"
+                className="btn-glossy btn-glossy-secondary flex w-full min-h-[40px] items-center justify-center gap-1 rounded-lg sm:rounded-md border border-[#E9E9E9] bg-white py-2.5 text-xs font-semibold text-[#171717] hover:bg-[#EEEEED] active:bg-[#E2E2E1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] transition-all duration-200 ease-in-out cursor-pointer"
               >
                 <Plus className="h-3 w-3" />
                 <span>Add to Cart</span>
@@ -1013,19 +1021,7 @@ export function PosPage(props) {
                       handleProductCardClick(product, event);
                     }
                   }}
-                   onKeyDown={function onCardKeyDown(event) {
-                     if (event.key !== "Enter" && event.key !== " ") {
-                       return;
-                     }
-                     event.preventDefault();
-                     if (!isOut && !isBusy) {
-                       handleProductCardClick(product, event);
-                     }
-                   }}
-                   role="button"
-                   tabIndex={cardTabIndex}
-                   aria-label={"Add " + product.product_name + " to cart"}
-                   className={cardClickClass}
+                  className={cardClickClass}
                 >
                   <div className="relative h-30 w-full overflow-hidden bg-white border-b border-[#E9E9E9]">
                     {stockBadge}
@@ -1460,7 +1456,11 @@ export function PosPage(props) {
     <div className="flex h-full flex-1 overflow-hidden bg-[#F5F5F4]">
       {/* Center Catalog Workspace */}
       <div className="flex flex-1 flex-col overflow-hidden p-4 sm:p-6 lg:p-7">
-        <PageHeader title="Point of Sale" stackOnMobile={true}>
+        <PageHeader
+          title="Point of Sale"
+          subtitle={getPageDescription("pos")}
+          stackOnMobile={true}
+        >
           <div className="flex items-center gap-2 sm:gap-3">
             {shiftButton}
 
@@ -1469,7 +1469,7 @@ export function PosPage(props) {
               onClick={function openLowStock() {
                 setLowStockModalOpen(true);
               }}
-              className="btn-glossy btn-glossy-secondary relative flex h-11 w-11 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white text-[#777777] hover:bg-[#EEEEED] hover:text-[#171717] cursor-pointer shrink-0 transition-colors"
+              className="btn-glossy btn-glossy-secondary relative flex h-11 w-11 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white text-[#777777] hover:bg-[#EEEEED] hover:text-[#171717] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] cursor-pointer shrink-0 transition-colors"
               title="Low Stock Alerts"
               aria-label="Low Stock Alerts"
             >
@@ -1479,6 +1479,15 @@ export function PosPage(props) {
 
           </div>
         </PageHeader>
+
+        {isCashDrawerEnabled && props.onOpenShiftModal && !props.activeShift && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            <span>No cash drawer shift is open. Open a shift before accepting cash payments.</span>
+            <Button variant="secondary" size="sm" onClick={props.onOpenShiftModal}>
+              Open Shift
+            </Button>
+          </div>
+        )}
 
         {/* Top Search Bar */}
         <div className="mb-4">

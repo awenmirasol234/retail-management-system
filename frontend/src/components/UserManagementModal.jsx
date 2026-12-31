@@ -7,6 +7,7 @@ import {
 } from "../api.js";
 import { Badge } from "./Badge.jsx";
 import { Button } from "./Button.jsx";
+import { ConfirmModal } from "./ConfirmModal.jsx";
 import { ErrorBanner } from "./ErrorBanner.jsx";
 import { Input } from "./Input.jsx";
 import { Modal } from "./Modal.jsx";
@@ -23,6 +24,8 @@ export function UserManagementModal(props) {
   const [newRole, setNewRole] = useState("CASHIER");
   const [newPin, setNewPin] = useState("");
   const [creating, setCreating] = useState(false);
+  const [confirmDeactivateUser, setConfirmDeactivateUser] = useState(null);
+  const [togglingUser, setTogglingUser] = useState(false);
 
   async function loadUsers() {
     if (!props.open) {
@@ -92,14 +95,21 @@ export function UserManagementModal(props) {
   }
 
   async function handleToggleActive(user) {
+    if (togglingUser) {
+      return;
+    }
+    setTogglingUser(true);
     setErrorBanner("");
     try {
       await updateUser(user.user_id, {
         is_active: !user.is_active
       });
+      setConfirmDeactivateUser(null);
       await loadUsers();
     } catch (error) {
       setErrorBanner(error.message || "Failed to update staff member");
+    } finally {
+      setTogglingUser(false);
     }
   }
 
@@ -198,7 +208,7 @@ export function UserManagementModal(props) {
           >
             Cancel
           </Button>
-          <Button type="submit" variant="primary" size="sm" disabled={creating}>
+          <Button type="submit" variant="primary" size="sm" loading={creating} disabled={creating}>
             {saveButtonText}
           </Button>
         </div>
@@ -239,15 +249,21 @@ export function UserManagementModal(props) {
       let toggleButton = null;
       if (!isSelf) {
         toggleButton = (
-          <button
+          <Button
             type="button"
+            size="sm"
+            variant="secondary"
+            disabled={togglingUser}
             onClick={function () {
-              handleToggleActive(user);
+              if (user.is_active) {
+                setConfirmDeactivateUser(user);
+              } else {
+                handleToggleActive(user);
+              }
             }}
-            className="text-2xs font-medium text-[#777777] hover:text-[#171717] underline cursor-pointer transition-colors"
           >
             {toggleLabel}
-          </button>
+          </Button>
         );
       }
 
@@ -285,6 +301,16 @@ export function UserManagementModal(props) {
     });
   }
 
+  let confirmDeactivateMessage = "";
+  if (confirmDeactivateUser) {
+    confirmDeactivateMessage =
+      "Deactivate " +
+      confirmDeactivateUser.full_name +
+      " (@" +
+      confirmDeactivateUser.username +
+      ")? They will no longer be able to sign in until reactivated.";
+  }
+
   return (
     <Modal
       open={props.open}
@@ -306,6 +332,25 @@ export function UserManagementModal(props) {
           {staffListContent}
         </div>
       </div>
+
+      <ConfirmModal
+        open={Boolean(confirmDeactivateUser)}
+        onCancel={function cancelDeactivate() {
+          if (!togglingUser) {
+            setConfirmDeactivateUser(null);
+          }
+        }}
+        title="Deactivate Staff Account"
+        message={confirmDeactivateMessage}
+        confirmLabel="Deactivate Account"
+        confirmVariant="danger"
+        submitting={togglingUser}
+        onConfirm={function confirmDeactivate() {
+          if (confirmDeactivateUser) {
+            handleToggleActive(confirmDeactivateUser);
+          }
+        }}
+      />
     </Modal>
   );
 }

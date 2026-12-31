@@ -309,6 +309,13 @@ export function Select(props) {
     );
   }
 
+  let helperElement = null;
+  if (props.helper && !props.error) {
+    helperElement = (
+      <div className="mt-1.5 text-xs text-[#777777]">{props.helper}</div>
+    );
+  }
+
   let listboxId = selectId + "-listbox";
 
   return (
@@ -447,6 +454,7 @@ export function Select(props) {
         </select>
       </div>
       {errorElement}
+      {helperElement}
     </div>
   );
 }

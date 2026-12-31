@@ -117,7 +117,8 @@ Centralized danger and alert color tokens are declared in `frontend/src/index.cs
 - Inactive: `bg-white text-[#777777] border border-[#E9E9E9] hover:bg-[#EEEEED] hover:text-[#171717]`.
 - Pill Count Badge: `bg-[#B9F36B] text-[#171717]` when active; `bg-[#EEEEED] text-[#777777]` when inactive.
 
-### 4.4 Modals (`frontend/src/components/Modal.jsx`)
+### 4.4 Modals & Confirmations (`frontend/src/components/Modal.jsx`, `frontend/src/components/ConfirmModal.jsx`)
+- Use `ConfirmModal` for destructive or irreversible operations instead of native `window.confirm()`.
 - Backdrop: `fixed inset-0 z-50 flex items-center justify-center bg-[#171717]/40 backdrop-blur-[2px] p-3 sm:p-6` (supports Escape key and backdrop click-to-close).
 - Card Container: `w-full rounded-2xl bg-white shadow-xl border border-[#E9E9E9] max-h-[92vh] flex flex-col` (`role="dialog"`, `aria-modal="true"`, `aria-labelledby`).
 - **Padding Rule**: `Modal.jsx` owns all content padding (`p-4 sm:p-6`). Modal children must never introduce conflicting outer padding.
@@ -161,6 +162,10 @@ All application pages share a uniform spacing scale:
 - Browser receipt printing targets the `#thermal-receipt` element, uses a
   72mm layout width with 4mm padding, and keeps pure black only inside the
   print stylesheet for thermal contrast.
+
+### 4.9 Tables, Sorting, and Pagination (`frontend/src/components/DataTable.jsx`, `frontend/src/components/Pagination.jsx`)
+- Use `SortableHeader` for sortable table columns (`aria-sort` + directional sort icons).
+- Use `Pagination` and `paginateItems()` (25 items per page) for large record sets; hide pagination controls automatically when all items fit on a single page.
 
 ---
 

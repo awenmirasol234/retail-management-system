@@ -20,6 +20,7 @@ import {
 } from "../api.js";
 import { formatPeso, formatQuantity, formatQuantityWithUnit, formatSmartDate, formatSmartDateTime, getManilaIsoDateOffset } from "../format.js";
 import { exportToCsv, triggerPrintReport } from "../export.js";
+import { getPageDescription } from "../navigation.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
 import { DataTable } from "../components/DataTable.jsx";
@@ -30,6 +31,7 @@ import { Modal } from "../components/Modal.jsx";
 import { ProductThumb } from "../components/ProductThumb.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
+import { Pagination, paginateItems } from "../components/Pagination.jsx";
 import { SearchInput } from "../components/SearchInput.jsx";
 import { Select } from "../components/Select.jsx";
 import { StatCard } from "../components/StatCard.jsx";
@@ -37,6 +39,38 @@ import { TableEmptyRow } from "../components/TableEmptyRow.jsx";
 import { MultiTrendBarChart } from "../components/TrendBarChart.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
 import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
+
+function getMovementTypeLabel(type) {
+  if (type === "STOCK_IN") {
+    return "Stock In";
+  }
+  if (type === "SALE") {
+    return "Sale";
+  }
+  if (type === "RETURN") {
+    return "Return";
+  }
+  if (type === "ADJUSTMENT") {
+    return "Adjustment";
+  }
+  if (type === "DAMAGED") {
+    return "Damaged";
+  }
+  if (type === "EXPIRED") {
+    return "Expired";
+  }
+  return type || "Other";
+}
+
+function getPaymentMethodLabel(method) {
+  if (method === "CASH") {
+    return "Cash";
+  }
+  if (method === "CREDIT") {
+    return "Utang";
+  }
+  return method || "Other";
+}
 
 const TABS = [
   { id: "SALES", label: "Sales Report" },
@@ -119,10 +153,12 @@ export function ReportsPage(props) {
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [draftFrom, setDraftFrom] = useState(fromDate);
   const [draftTo, setDraftTo] = useState(toDate);
+  const [customRangeError, setCustomRangeError] = useState("");
 
-  // Filter & Search states
+  // Filter, Search & Pagination states
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [report, setReport] = useState(null);
   const hasCurrentReport = Boolean(report && report.range === range);
@@ -180,6 +216,7 @@ export function ReportsPage(props) {
   function selectRange(start, end) {
     if (start !== fromDate || end !== toDate || errorBanner) {
       setRange({ fromDate: start, toDate: end });
+      setCurrentPage(1);
     }
   }
 
@@ -393,8 +430,10 @@ export function ReportsPage(props) {
   let activeTabContent = null;
 
   if (activeTab === "SALES") {
+    const paginatedDaily = paginateItems(dailyRows, currentPage, 25);
+    const visibleDailyRows = paginatedDaily.items;
     let dailyRowsContent = null;
-    if (dailyRows.length === 0) {
+    if (visibleDailyRows.length === 0) {
       dailyRowsContent = (
         <TableEmptyRow
           colSpan="4"
@@ -404,7 +443,7 @@ export function ReportsPage(props) {
         />
       );
     } else {
-      dailyRowsContent = dailyRows.map(function (row) {
+      dailyRowsContent = visibleDailyRows.map(function (row) {
         return (
           <tr key={row.date} className="hover:bg-[#EEEEED]/40 transition-colors">
             <td className="px-5 py-3.5 font-mono text-sm font-medium text-[#171717]">{formatSmartDate(row.date)}</td>
@@ -451,6 +490,13 @@ export function ReportsPage(props) {
               {dailyRowsContent}
             </DataTable>
           </div>
+          <Pagination
+            totalItems={dailyRows.length}
+            pageSize={25}
+            currentPage={paginatedDaily.currentPage}
+            onPageChange={setCurrentPage}
+            itemLabel="days"
+          />
         </section>
       </div>
     );
@@ -458,9 +504,11 @@ export function ReportsPage(props) {
     const filteredTopProducts = topProducts.filter(function (p) {
       return p.product_name.toLowerCase().includes(searchTerm.toLowerCase());
     });
+    const paginatedTopProducts = paginateItems(filteredTopProducts, currentPage, 25);
+    const visibleTopProducts = paginatedTopProducts.items;
 
     let productRowsContent = null;
-    if (filteredTopProducts.length === 0) {
+    if (visibleTopProducts.length === 0) {
       let productEmptyMsg = "No product sales in this date range.";
       let productEmptyAction = expandDateRangeAction;
       if (searchTerm.trim().length > 0) {
@@ -470,6 +518,7 @@ export function ReportsPage(props) {
           variant: "secondary",
           onClick: function clearProductSearch() {
             setSearchTerm("");
+            setCurrentPage(1);
           }
         };
       }
@@ -481,7 +530,7 @@ export function ReportsPage(props) {
         />
       );
     } else {
-      productRowsContent = filteredTopProducts.map(function (item) {
+      productRowsContent = visibleTopProducts.map(function (item) {
         return (
           <tr key={item.product_id} className="hover:bg-[#EEEEED]/40 transition-colors">
             <td className="px-5 py-3.5 text-sm font-medium text-[#171717]">
@@ -512,7 +561,10 @@ export function ReportsPage(props) {
             size="sm"
             placeholder="Search products..."
             value={searchTerm}
-            onChange={setSearchTerm}
+            onChange={function onSearchProducts(val) {
+              setSearchTerm(val);
+              setCurrentPage(1);
+            }}
             className="w-48 sm:w-60"
           />
         </div>
@@ -530,6 +582,13 @@ export function ReportsPage(props) {
             {productRowsContent}
           </DataTable>
         </div>
+        <Pagination
+          totalItems={filteredTopProducts.length}
+          pageSize={25}
+          currentPage={paginatedTopProducts.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="products"
+        />
       </section>
     );
   } else if (activeTab === "CATEGORIES") {
@@ -603,6 +662,25 @@ export function ReportsPage(props) {
           <StatCard label="Low Stock Items" value={lowStockCount} countUpValue={lowStockCountValue} formatCountUp={formatQuantity} meta="Below reorder level" icon={ArrowDownRight} />
           <StatCard label="Out of Stock" value={outOfStockCount} countUpValue={outOfStockCountValue} formatCountUp={formatQuantity} meta="0 stock remaining" icon={ArrowUpRight} />
         </div>
+        {typeof props.onNavigate === "function" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5">
+            <div>
+              <div className="text-sm font-semibold text-[#171717]">Need to restock low or out-of-stock products?</div>
+              <div className="mt-0.5 text-xs text-[#777777]">
+                Filter by stock status and record new deliveries directly in Inventory.
+              </div>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={function openInventory() {
+                props.onNavigate("inventory");
+              }}
+            >
+              View Low Stock in Inventory
+            </Button>
+          </div>
+        )}
       </div>
     );
   } else if (activeTab === "MOVEMENTS") {
@@ -614,9 +692,11 @@ export function ReportsPage(props) {
         (m.remarks && m.remarks.toLowerCase().includes(searchTerm.toLowerCase()));
       return matchType && matchSearch;
     });
+    const paginatedMovements = paginateItems(filteredMovements, currentPage, 25);
+    const visibleMovements = paginatedMovements.items;
 
     let movementsRowsContent = null;
-    if (filteredMovements.length === 0) {
+    if (visibleMovements.length === 0) {
       const hasMovementFilters = filterType !== "ALL" || searchTerm.trim().length > 0;
       let movementEmptyMsg = "No stock movements in this date range.";
       let movementEmptyAction = expandDateRangeAction;
@@ -628,6 +708,7 @@ export function ReportsPage(props) {
           onClick: function clearMovementFilters() {
             setFilterType("ALL");
             setSearchTerm("");
+            setCurrentPage(1);
           }
         };
       }
@@ -639,7 +720,7 @@ export function ReportsPage(props) {
         />
       );
     } else {
-      movementsRowsContent = filteredMovements.map(function (tx) {
+      movementsRowsContent = visibleMovements.map(function (tx) {
         let badgeTone = "amber";
         if (tx.transaction_type === "STOCK_IN") {
           badgeTone = "green";
@@ -674,7 +755,7 @@ export function ReportsPage(props) {
             <td className="px-5 py-3.5 text-sm font-medium text-[#171717]">{tx.product_name}</td>
             <td className="px-5 py-3.5">
               <Badge tone={badgeTone}>
-                {tx.transaction_type}
+                {getMovementTypeLabel(tx.transaction_type)}
               </Badge>
             </td>
             <td className={quantityClass}>
@@ -701,6 +782,7 @@ export function ReportsPage(props) {
               value={filterType}
               onChange={function (e) {
                 setFilterType(e.target.value);
+                setCurrentPage(1);
               }}
             >
               <option value="ALL">All Types</option>
@@ -715,7 +797,10 @@ export function ReportsPage(props) {
               size="sm"
               placeholder="Search item..."
               value={searchTerm}
-              onChange={setSearchTerm}
+              onChange={function onSearchMovement(val) {
+                setSearchTerm(val);
+                setCurrentPage(1);
+              }}
               className="w-44 sm:w-56"
             />
           </div>
@@ -736,6 +821,13 @@ export function ReportsPage(props) {
             {movementsRowsContent}
           </DataTable>
         </div>
+        <Pagination
+          totalItems={filteredMovements.length}
+          pageSize={25}
+          currentPage={paginatedMovements.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="movements"
+        />
       </section>
     );
   } else if (activeTab === "TRANSACTIONS") {
@@ -746,9 +838,11 @@ export function ReportsPage(props) {
         t.receipt_number.toLowerCase().includes(searchTerm.toLowerCase());
       return matchMethod && matchSearch;
     });
+    const paginatedTransactions = paginateItems(filteredTransactions, currentPage, 25);
+    const visibleTransactions = paginatedTransactions.items;
 
     let transactionRowsContent = null;
-    if (filteredTransactions.length === 0) {
+    if (visibleTransactions.length === 0) {
       const hasTxFilters = filterType !== "ALL" || searchTerm.trim().length > 0;
       let txEmptyMsg = "No completed transactions in this date range.";
       let txEmptyAction = dateEmptyPrimaryAction;
@@ -761,6 +855,7 @@ export function ReportsPage(props) {
           onClick: function clearTxFilters() {
             setFilterType("ALL");
             setSearchTerm("");
+            setCurrentPage(1);
           }
         };
         txSecondaryAction = null;
@@ -774,7 +869,7 @@ export function ReportsPage(props) {
         />
       );
     } else {
-      transactionRowsContent = filteredTransactions.map(function (sale) {
+      transactionRowsContent = visibleTransactions.map(function (sale) {
         let paymentBadgeTone = "blue";
         if (sale.payment_method === "CASH") {
           paymentBadgeTone = "green";
@@ -788,7 +883,7 @@ export function ReportsPage(props) {
             <td className="px-5 py-3.5 font-mono text-xs text-[#777777]">{formatSmartDateTime(sale.created_at)}</td>
             <td className="px-5 py-3.5">
               <Badge tone={paymentBadgeTone}>
-                {sale.payment_method}
+                {getPaymentMethodLabel(sale.payment_method)}
               </Badge>
             </td>
             <td className="px-5 py-3.5 font-mono text-sm text-[#777777] text-right">{sale.items_count}</td>
@@ -812,17 +907,21 @@ export function ReportsPage(props) {
               value={filterType}
               onChange={function (e) {
                 setFilterType(e.target.value);
+                setCurrentPage(1);
               }}
             >
               <option value="ALL">All Methods</option>
-              <option value="CASH">CASH</option>
-              <option value="CREDIT">CREDIT</option>
+              <option value="CASH">Cash</option>
+              <option value="CREDIT">Utang (Credit)</option>
             </Select>
             <SearchInput
               size="sm"
               placeholder="Receipt #..."
               value={searchTerm}
-              onChange={setSearchTerm}
+              onChange={function onSearchTx(val) {
+                setSearchTerm(val);
+                setCurrentPage(1);
+              }}
               className="w-40 sm:w-52"
             />
           </div>
@@ -845,13 +944,20 @@ export function ReportsPage(props) {
             {transactionRowsContent}
           </DataTable>
         </div>
+        <Pagination
+          totalItems={filteredTransactions.length}
+          pageSize={25}
+          currentPage={paginatedTransactions.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="transactions"
+        />
       </section>
     );
   }
 
   return (
     <PageLayout scroll={true}>
-      <PageHeader title="Reports" className="shrink-0">
+      <PageHeader title="Reports" subtitle={getPageDescription("reports")} className="shrink-0">
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Shortcut Chips */}
           <div className="flex items-center gap-1 rounded-xl border border-[#E9E9E9] bg-white p-1 shadow-xs">
@@ -887,6 +993,7 @@ export function ReportsPage(props) {
               onClick={function () {
                 setDraftFrom(fromDate);
                 setDraftTo(toDate);
+                setCustomRangeError("");
                 setCustomModalOpen(true);
               }}
               className={getPresetButtonClass("CUSTOM")}
@@ -944,6 +1051,7 @@ export function ReportsPage(props) {
                 setActiveTab(tab.id);
                 setSearchTerm("");
                 setFilterType("ALL");
+                setCurrentPage(1);
               }}
               className={getTabButtonClass(tab.id)}
             >
@@ -965,12 +1073,14 @@ export function ReportsPage(props) {
         size="sm"
       >
         <div className="space-y-4">
+          <ErrorBanner message={customRangeError} />
           <Input
             label="Start Date (From)"
             type="date"
             value={draftFrom}
             onChange={function (e) {
               setDraftFrom(e.target.value);
+              setCustomRangeError("");
             }}
           />
 
@@ -980,6 +1090,7 @@ export function ReportsPage(props) {
             value={draftTo}
             onChange={function (e) {
               setDraftTo(e.target.value);
+              setCustomRangeError("");
             }}
           />
 
@@ -990,6 +1101,14 @@ export function ReportsPage(props) {
               setCustomModalOpen(false);
             }}
             onConfirm={function () {
+              if (!draftFrom || !draftTo) {
+                setCustomRangeError("Please choose both a start date and an end date.");
+                return;
+              }
+              if (draftFrom > draftTo) {
+                setCustomRangeError("Start date cannot be after end date.");
+                return;
+              }
               selectRange(draftFrom, draftTo);
               setActivePreset("CUSTOM");
               setCustomModalOpen(false);

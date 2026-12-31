@@ -58,13 +58,20 @@ export function Button(props) {
     ariaControls = props["aria-controls"];
   }
 
+  const isDisabled = Boolean(props.disabled || props.loading);
+  let ariaBusy = undefined;
+  if (props.loading) {
+    ariaBusy = true;
+  }
+
   return (
     <button
       ref={props.buttonRef}
       type={buttonType}
       onClick={props.onClick}
-      disabled={props.disabled}
+      disabled={isDisabled}
       aria-label={props.ariaLabel}
+      aria-busy={ariaBusy}
       aria-haspopup={ariaHaspopup}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
@@ -74,7 +81,10 @@ export function Button(props) {
       value={props.value}
       id={props.id}
       tabIndex={props.tabIndex}
-      className={"focus:outline-none focus:ring-2 focus:ring-[#B9F36B]/30 " + classes}
+      className={
+        "focus:outline-none focus:ring-2 focus:ring-[#B9F36B]/30 focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-1 " +
+        classes
+      }
     >
       {props.children}
     </button>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, LogOut, Maximize, Minimize, Store, Wallet } from "lucide-react";
-import { getFilteredNavItems } from "../navigation.js";
+import { getFilteredNavItems, groupNavItems } from "../navigation.js";
 import { APP_VERSION } from "../version.js";
 import { useFullscreen } from "../fullscreen.js";
 
@@ -42,6 +42,7 @@ export function Sidebar(props) {
     userRole = user.role;
   }
   const navItems = getFilteredNavItems(userRole, props.capabilities);
+  const navGroups = groupNavItems(navItems);
 
   function handleToggle() {
     const nextState = !collapsed;
@@ -66,7 +67,7 @@ export function Sidebar(props) {
     "text-sm font-bold text-white leading-tight overflow-hidden whitespace-nowrap transition-all duration-200 ease-in-out motion-reduce:transition-none";
   let brandGroupClass = "flex items-center gap-3";
   let toggleClass =
-    "absolute right-5 rounded-lg p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white cursor-pointer transition-colors";
+    "absolute right-4 rounded-lg p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] cursor-pointer transition-colors";
   let toggleTitle = "Collapse sidebar";
   let toggleIcon = <ChevronLeft className="h-4 w-4" />;
   if (collapsed) {
@@ -74,11 +75,11 @@ export function Sidebar(props) {
     brandNameClass = brandNameClass + " max-w-0 max-h-0 opacity-0";
     brandGroupClass = "flex items-center gap-0";
     toggleClass =
-      "rounded-lg p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white cursor-pointer transition-colors";
+      "rounded-lg p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] cursor-pointer transition-colors";
     toggleTitle = "Expand sidebar";
     toggleIcon = <ChevronRight className="h-4 w-4" />;
   } else {
-    brandNameClass = brandNameClass + " max-w-32 max-h-6 opacity-100";
+    brandNameClass = brandNameClass + " max-w-36 max-h-6 opacity-100";
   }
 
   const headerElement = (
@@ -86,11 +87,11 @@ export function Sidebar(props) {
       <div className={brandGroupClass}>
         <div
           className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#B9F36B] text-[#171717] shrink-0"
-          title="Retail Store"
+          title="Retail Management"
         >
           <Store className="h-5 w-5" />
         </div>
-        <div className={brandNameClass}>Retail Store</div>
+        <div className={brandNameClass}>Retail Management</div>
       </div>
       <button
         type="button"
@@ -112,7 +113,7 @@ export function Sidebar(props) {
         onClick={props.onLogout}
         title="Sign out"
         aria-label="Sign out"
-        className="p-1.5 text-[#A3A3A3] hover:bg-rose-500/20 hover:text-rose-300 rounded-lg cursor-pointer transition-colors"
+        className="p-1.5 text-[#A3A3A3] hover:bg-rose-500/20 hover:text-rose-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] rounded-lg cursor-pointer transition-colors"
       >
         <LogOut className="h-4 w-4" />
       </button>
@@ -130,7 +131,7 @@ export function Sidebar(props) {
     <button
       type="button"
       onClick={toggleFullscreen}
-      className="p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white rounded-lg cursor-pointer transition-colors"
+      className="p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] rounded-lg cursor-pointer transition-colors"
       title={fullscreenTitle}
       aria-label={fullscreenTitle}
     >
@@ -143,7 +144,7 @@ export function Sidebar(props) {
   if (props.capabilities && props.capabilities.cash_drawer && props.onOpenShiftModal) {
     let dotTone = "bg-amber-400";
     let statusLabel = "No Shift";
-    let drawerTitle = "Cash Drawer (No Shift)";
+    let drawerTitle = "Cash Drawer (No Active Shift)";
     if (props.activeShift) {
       dotTone = "bg-[#B9F36B]";
       statusLabel = "Shift Open";
@@ -153,16 +154,16 @@ export function Sidebar(props) {
       <button
         type="button"
         onClick={props.onOpenShiftModal}
-        className="flex w-full items-center justify-between rounded-lg bg-white/5 px-2.5 py-3 text-2xs font-medium text-[#A3A3A3] hover:bg-white/10 hover:text-white transition cursor-pointer"
+        className="flex w-full items-center justify-between rounded-xl bg-white/5 px-3 py-2.5 text-xs font-medium text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] transition cursor-pointer"
         title="Cash Drawer & Shifts"
       >
         <div className="flex items-center gap-2">
-          <Wallet className="h-3.5 w-3.5 text-[#A3A3A3]" />
+          <Wallet className="h-4 w-4 text-[#A3A3A3]" />
           <span>Cash Drawer</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className={"h-1.5 w-1.5 rounded-full " + dotTone} />
-          <span className="text-3xs text-[#A3A3A3]">{statusLabel}</span>
+          <span className={"h-2 w-2 rounded-full " + dotTone} />
+          <span className="text-2xs text-white/80">{statusLabel}</span>
         </div>
       </button>
     );
@@ -172,10 +173,10 @@ export function Sidebar(props) {
         onClick={props.onOpenShiftModal}
         title={drawerTitle}
         aria-label={drawerTitle}
-        className="relative p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white rounded-lg cursor-pointer transition-colors"
+        className="relative p-2 text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] rounded-lg cursor-pointer transition-colors"
       >
         <Wallet className="h-4 w-4" />
-        <span className={"absolute right-1 top-1 h-1.5 w-1.5 rounded-full " + dotTone} />
+        <span className={"absolute right-1.5 top-1.5 h-2 w-2 rounded-full " + dotTone} />
       </button>
     );
   }
@@ -237,45 +238,63 @@ export function Sidebar(props) {
     <aside className={asideClass}>
       {headerElement}
 
-      <nav aria-label="Main navigation" className="flex-1 space-y-1.5 px-3 py-3">
-        {navItems.map(function renderNavItem(item) {
-          const IconComponent = item.icon;
-          const isActive = props.activePage === item.key;
-          let itemClass =
-            "flex w-full items-center rounded-xl text-xs font-medium transition-colors cursor-pointer ";
-          if (collapsed) {
-            itemClass = itemClass + "justify-center px-0 py-3 ";
-          } else {
-            itemClass = itemClass + "gap-3.5 px-4 py-3 ";
-          }
-
-          let ariaCurrent = undefined;
-          if (isActive) {
-            ariaCurrent = "page";
-            itemClass = itemClass + "bg-[#B9F36B] text-[#171717] font-semibold shadow-xs";
-          } else {
-            itemClass = itemClass + "text-[#A3A3A3] hover:bg-white/5 hover:text-white";
-          }
-
-          let labelSpan = <span>{item.label}</span>;
-          if (collapsed) {
-            labelSpan = null;
+      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3 py-2 space-y-4">
+        {navGroups.map(function renderGroup(group, groupIndex) {
+          let groupHeader = null;
+          if (!collapsed) {
+            groupHeader = (
+              <div className="px-3 pb-1 text-3xs font-semibold uppercase tracking-wider text-[#777777]">
+                {group.label}
+              </div>
+            );
+          } else if (groupIndex > 0) {
+            groupHeader = <div className="mx-2 my-1 border-t border-white/10" />;
           }
 
           return (
-            <button
-              key={item.key}
-              type="button"
-              aria-current={ariaCurrent}
-              onClick={function selectPage() {
-                props.onNavigate(item.key);
-              }}
-              title={item.label}
-              className={itemClass}
-            >
-              <IconComponent className="h-4 w-4 shrink-0" />
-              {labelSpan}
-            </button>
+            <div key={group.key} className="space-y-1">
+              {groupHeader}
+              {group.items.map(function renderNavItem(item) {
+                const IconComponent = item.icon;
+                const isActive = props.activePage === item.key;
+                let itemClass =
+                  "flex w-full items-center rounded-xl text-xs font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] ";
+                if (collapsed) {
+                  itemClass = itemClass + "justify-center px-0 py-2.5 ";
+                } else {
+                  itemClass = itemClass + "gap-3 px-3.5 py-2.5 ";
+                }
+
+                let ariaCurrent = undefined;
+                if (isActive) {
+                  ariaCurrent = "page";
+                  itemClass = itemClass + "bg-[#B9F36B] text-[#171717] font-semibold shadow-xs";
+                } else {
+                  itemClass = itemClass + "text-[#A3A3A3] hover:bg-white/5 hover:text-white";
+                }
+
+                let labelSpan = <span>{item.label}</span>;
+                if (collapsed) {
+                  labelSpan = null;
+                }
+
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-current={ariaCurrent}
+                    onClick={function selectPage() {
+                      props.onNavigate(item.key);
+                    }}
+                    title={item.label}
+                    className={itemClass}
+                  >
+                    <IconComponent className="h-4 w-4 shrink-0" />
+                    {labelSpan}
+                  </button>
+                );
+              })}
+            </div>
           );
         })}
       </nav>

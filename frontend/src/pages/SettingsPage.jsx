@@ -24,6 +24,9 @@ import {
   savePrinterPreferences,
   thermalPrinter
 } from "../printer.js";
+import { formatSmartDateTime } from "../format.js";
+import { getPageDescription } from "../navigation.js";
+import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
 import { Input } from "../components/Input.jsx";
 import { Select } from "../components/Select.jsx";
@@ -86,6 +89,24 @@ function normalizeSettings(data) {
   };
 }
 
+function getEditableSnapshot(data) {
+  return JSON.stringify({
+    store_name: data.store_name || "",
+    tagline: data.tagline || "",
+    address: data.address || "",
+    phone: data.phone || "",
+    tax_number: data.tax_number || "",
+    receipt_header: data.receipt_header || "",
+    receipt_footer: data.receipt_footer || "",
+    default_low_stock_threshold: Number(data.default_low_stock_threshold),
+    sound_enabled: data.sound_enabled,
+    show_cashier_on_receipt: data.show_cashier_on_receipt,
+    cloud_sync_enabled: data.cloud_sync_enabled,
+    cloud_sync_url: data.cloud_sync_url || "",
+    cloud_sync_interval: data.cloud_sync_interval || "OFF"
+  });
+}
+
 export function SettingsPage(props) {
   const currentUser = props.currentUser;
 
@@ -131,6 +152,7 @@ export function SettingsPage(props) {
     cloud_sync_last_status: "",
     cloud_sync_last_error: ""
   });
+  const [savedFormData, setSavedFormData] = useState(null);
 
   useEffect(function loadSettings() {
     let isMounted = true;
@@ -148,6 +170,7 @@ export function SettingsPage(props) {
         if (data) {
           const normalized = normalizeSettings(data);
           setFormData(normalized);
+          setSavedFormData(normalized);
           try {
             if (typeof window !== "undefined" && window.localStorage) {
               window.localStorage.setItem("storeflow_sound_enabled", String(normalized.sound_enabled));
@@ -225,6 +248,7 @@ export function SettingsPage(props) {
       if (saved) {
         const normalizedSaved = normalizeSettings(saved);
         setFormData(normalizedSaved);
+        setSavedFormData(normalizedSaved);
         try {
           if (typeof window !== "undefined" && window.localStorage) {
             window.localStorage.setItem("storeflow_sound_enabled", String(normalizedSaved.sound_enabled));
@@ -419,13 +443,27 @@ export function SettingsPage(props) {
   if (formData.cloud_sync_last_status === "SUCCESS") {
     cloudSyncStatusText = "Last sync succeeded";
     if (formData.cloud_sync_last_at) {
-      cloudSyncStatusText = cloudSyncStatusText + " (" + formData.cloud_sync_last_at.slice(0, 16).replace("T", " ") + " UTC)";
+      cloudSyncStatusText =
+        cloudSyncStatusText + " (" + formatSmartDateTime(formData.cloud_sync_last_at) + ")";
     }
   } else if (formData.cloud_sync_last_status === "FAILED") {
     cloudSyncStatusText = "Last sync failed";
     if (formData.cloud_sync_last_error) {
       cloudSyncStatusText = cloudSyncStatusText + ": " + formData.cloud_sync_last_error;
     }
+  }
+
+  const isDirty = Boolean(
+    savedFormData && getEditableSnapshot(formData) !== getEditableSnapshot(savedFormData)
+  );
+
+  function handleDiscardChanges() {
+    if (!savedFormData) {
+      return;
+    }
+    setFormData(savedFormData);
+    setErrorMessage("");
+    setSuccessMessage("");
   }
 
   let errorBanner = null;
@@ -517,13 +555,29 @@ export function SettingsPage(props) {
     downloadButtonText = "Preparing...";
   }
 
+  let headerBadge = null;
+  if (isDirty) {
+    headerBadge = <Badge tone="amber">Unsaved changes</Badge>;
+  }
+
+  let saveStatusText = "All settings are up to date.";
+  if (isDirty) {
+    saveStatusText = "You have unsaved changes.";
+  }
+
   return (
     <PageLayout scroll={true}>
-      <PageHeader title="Store Settings" stackOnMobile={true}>
+      <PageHeader
+        title="Store Settings"
+        subtitle={getPageDescription("settings")}
+        badge={headerBadge}
+        stackOnMobile={true}
+      >
         <Button
           type="submit"
           form="settings-form"
           variant="primary"
+          loading={saving}
           disabled={loading || saving || settingsLoadFailed}
         >
           <Save className="h-4 w-4" />
@@ -616,12 +670,12 @@ export function SettingsPage(props) {
 
                 <div>
                   <Input
-                    label="TIN"
+                    label="TIN (Tax Identification Number)"
                     value={formData.tax_number}
                     onChange={function (e) {
                       handleFieldChange("tax_number", e.target.value);
                     }}
-                    placeholder="Tax Identification Number"
+                    placeholder="Optional (printed on receipts)"
                     disabled={loading}
                   />
                 </div>
@@ -650,11 +704,12 @@ export function SettingsPage(props) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <Input
-                    label="Low Stock Threshold"
+                    label="Default Low Stock Alert Threshold"
                     type="number"
                     min="0"
                     max="10000"
                     step="1"
+                    helper="Default reorder level for new products"
                     value={formData.default_low_stock_threshold}
                     onChange={function (e) {
                       handleFieldChange("default_low_stock_threshold", e.target.value);
@@ -943,6 +998,33 @@ export function SettingsPage(props) {
                 />
               </div>
             </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E9E9E9] bg-white px-4 py-3.5 sm:px-5">
+          <div className="text-xs text-[#777777]">
+            {saveStatusText}
+          </div>
+          <div className="flex items-center gap-2">
+            {isDirty && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={saving}
+                onClick={handleDiscardChanges}
+              >
+                Discard Changes
+              </Button>
+            )}
+            <Button
+              type="submit"
+              variant="primary"
+              loading={saving}
+              disabled={loading || saving || settingsLoadFailed}
+            >
+              <Save className="h-4 w-4" />
+              <span>{saveButtonText}</span>
+            </Button>
           </div>
         </div>
       </form>}

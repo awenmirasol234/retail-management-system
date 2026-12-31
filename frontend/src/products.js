@@ -74,6 +74,51 @@ export function getStockLevel(product) {
   return STOCK_LEVELS.HEALTHY;
 }
 
+export function getStockStatusLabel(product) {
+  if (!product) {
+    return "Out of Stock";
+  }
+  if (product.is_active === false || product.is_active === 0) {
+    return "Inactive";
+  }
+  const level = getStockLevel(product);
+  if (level === STOCK_LEVELS.OUT) {
+    return "Out of Stock";
+  }
+  if (level === STOCK_LEVELS.LOW) {
+    return "Low Stock";
+  }
+  return "In Stock";
+}
+
+export function sortInventoryProducts(products, sortKey, sortDirection) {
+  if (!products || !Array.isArray(products)) {
+    return [];
+  }
+  const copy = products.slice();
+  let direction = 1;
+  if (sortDirection === "desc") {
+    direction = -1;
+  }
+
+  copy.sort(function compareProducts(a, b) {
+    if (sortKey === "price") {
+      return (Number(a.selling_price || 0) - Number(b.selling_price || 0)) * direction;
+    }
+    if (sortKey === "cost") {
+      return (Number(a.cost_price || 0) - Number(b.cost_price || 0)) * direction;
+    }
+    if (sortKey === "stock") {
+      return (Number(a.current_stock || 0) - Number(b.current_stock || 0)) * direction;
+    }
+    const nameA = String(a.product_name || "").toLowerCase();
+    const nameB = String(b.product_name || "").toLowerCase();
+    return nameA.localeCompare(nameB) * direction;
+  });
+
+  return copy;
+}
+
 export function filterProducts(products, query) {
   if (!products || !Array.isArray(products)) {
     return [];

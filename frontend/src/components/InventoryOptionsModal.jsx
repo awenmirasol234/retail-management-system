@@ -76,6 +76,7 @@ export function InventoryOptionsModal(props) {
   <Modal
     open={true}
     onClose={props.onClose}
+    dismissDisabled={Boolean(props.saving)}
     title={optionsTitle}
   >
     <div className="space-y-5">
@@ -130,7 +131,7 @@ export function InventoryOptionsModal(props) {
             required={true}
           />
         </div>
-        <Button type="submit" variant="primary" className="w-full">
+        <Button type="submit" variant="primary" className="w-full" loading={Boolean(props.saving)} disabled={Boolean(props.saving)}>
           Add Option
         </Button>
       </form>

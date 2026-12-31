@@ -6,6 +6,7 @@ import {
   processReturn
 } from "../api.js";
 import { formatPeso, formatQuantity, formatSmartDateTime } from "../format.js";
+import { getPageDescription } from "../navigation.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
 import { DataTable } from "../components/DataTable.jsx";
@@ -17,8 +18,10 @@ import { Input } from "../components/Input.jsx";
 import { Modal } from "../components/Modal.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
+import { Pagination, paginateItems } from "../components/Pagination.jsx";
 import { ReceiptView } from "../components/ReceiptView.jsx";
 import { SearchInput } from "../components/SearchInput.jsx";
+import { Select } from "../components/Select.jsx";
 import { TableEmptyRow } from "../components/TableEmptyRow.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
 import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
@@ -33,6 +36,16 @@ function getPaymentTone(method) {
   return "blue";
 }
 
+function getPaymentLabel(method) {
+  if (method === "CASH") {
+    return "Cash";
+  }
+  if (method === "CREDIT") {
+    return "Utang";
+  }
+  return method || "Other";
+}
+
 function getStatusTone(status) {
   if (status === "RETURNED") {
     return "red";
@@ -41,6 +54,16 @@ function getStatusTone(status) {
     return "amber";
   }
   return "green";
+}
+
+function getStatusLabel(status) {
+  if (status === "RETURNED") {
+    return "Returned";
+  }
+  if (status === "PARTIALLY_RETURNED") {
+    return "Partial Return";
+  }
+  return "Completed";
 }
 
 export function filterSales(salesList, query) {
@@ -86,11 +109,14 @@ export function TransactionsPage(props) {
   const showSalesSkeleton = useDelayedSkeleton(salesAreLoading) && salesAreLoading;
   const [searchQuery, setSearchQuery] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
   const [errorBanner, setErrorBanner] = useState("");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [returnQuantities, setReturnQuantities] = useState({});
   const [returnRemarks, setReturnRemarks] = useState("");
   const [returnMessage, setReturnMessage] = useState("");
+  const [returnError, setReturnError] = useState("");
   const [submittingReturn, setSubmittingReturn] = useState(false);
   const [activeModalTab, setActiveModalTab] = useState("details");
 
@@ -119,6 +145,7 @@ export function TransactionsPage(props) {
   async function openOrderDetails(saleId) {
     setErrorBanner("");
     setReturnMessage("");
+    setReturnError("");
     setReturnQuantities({});
     setReturnRemarks("");
     setActiveModalTab("details");
@@ -159,12 +186,17 @@ export function TransactionsPage(props) {
     }
 
     if (itemsToReturn.length === 0) {
-      setReturnMessage("Enter at least one return quantity.");
+      setReturnError("Enter at least one return quantity.");
+      return;
+    }
+    if (returnRemarks.trim().length === 0) {
+      setReturnError("Please enter a reason or remarks for the return.");
       return;
     }
 
     setSubmittingReturn(true);
     setReturnMessage("");
+    setReturnError("");
     try {
       let createdBy = "owner";
       if (props && props.currentUser && props.currentUser.username) {
@@ -177,19 +209,21 @@ export function TransactionsPage(props) {
         created_by: createdBy
       });
       setReturnMessage(
-        "Returned. Refund: " +
+        "Return processed. Refund: " +
           formatPeso(result.return_record.total_refund_amount) +
           " (Cash: " +
           formatPeso(result.return_record.cash_refund_amount) +
-          ", Credit: " +
+          ", Utang Credit: " +
           formatPeso(result.return_record.credit_refund_amount) +
           ")"
       );
       setReturnQuantities({});
       setReturnRemarks("");
+      const updatedDetails = await getSale(selectedOrder.sale.sale_id);
+      setSelectedOrder(updatedDetails);
       await loadSales();
     } catch (error) {
-      setReturnMessage(error.message);
+      setReturnError(error.message);
     } finally {
       setSubmittingReturn(false);
     }
@@ -212,10 +246,23 @@ export function TransactionsPage(props) {
   const filteredSales = [];
   for (let i = 0; i < searchFilteredSales.length; i = i + 1) {
     const item = searchFilteredSales[i];
-    if (paymentFilter === "ALL" || item.payment_method === paymentFilter) {
-      filteredSales.push(item);
+    if (paymentFilter !== "ALL" && item.payment_method !== paymentFilter) {
+      continue;
     }
+    if (statusFilter === "COMPLETED" && item.status && item.status !== "COMPLETED") {
+      continue;
+    }
+    if (
+      statusFilter === "RETURNED" &&
+      item.status !== "RETURNED" &&
+      item.status !== "PARTIALLY_RETURNED"
+    ) {
+      continue;
+    }
+    filteredSales.push(item);
   }
+  const paginatedSales = paginateItems(filteredSales, currentPage, 25);
+  const visibleSales = paginatedSales.items;
 
   let errorElement = <ErrorBanner message={errorBanner} className="relative z-[60] mb-4 sm:mb-5" />;
 
@@ -235,7 +282,7 @@ export function TransactionsPage(props) {
   }
 
   let clearSalesFilterLabel = "Clear Filters";
-  if (searchQuery.trim().length > 0 && paymentFilter === "ALL") {
+  if (searchQuery.trim().length > 0 && paymentFilter === "ALL" && statusFilter === "ALL") {
     clearSalesFilterLabel = "Clear Search";
   }
   const clearSalesFilterAction = {
@@ -244,12 +291,14 @@ export function TransactionsPage(props) {
     onClick: function clearSalesFilters() {
       setSearchQuery("");
       setPaymentFilter("ALL");
+      setStatusFilter("ALL");
+      setCurrentPage(1);
     }
   };
 
   let tableBody = (
     <TableEmptyRow
-      colSpan="6"
+      colSpan="7"
       message="No completed sales yet."
       action={emptySalesAction}
     />
@@ -262,7 +311,7 @@ export function TransactionsPage(props) {
   );
   if (!hasLoadedSales) {
     if (salesLoadFailed) {
-      tableBody = <TableEmptyRow colSpan="6" message="Could not load transactions." />;
+      tableBody = <TableEmptyRow colSpan="7" message="Could not load transactions." />;
       mobileSalesList = <EmptyState message="Could not load transactions." />;
     } else if (showSalesSkeleton) {
       const tableRows = [];
@@ -273,6 +322,7 @@ export function TransactionsPage(props) {
             <td className="px-5 py-3.5"><Skeleton className="h-4 w-20" /></td>
             <td className="px-5 py-3.5"><Skeleton className="h-4 w-32" /></td>
             <td className="px-5 py-3.5"><Skeleton className="h-6 w-16 rounded-full" /></td>
+            <td className="px-5 py-3.5"><Skeleton className="h-6 w-20 rounded-full" /></td>
             <td className="px-5 py-3.5"><Skeleton className="ml-auto h-4 w-20" /></td>
             <td className="px-5 py-3.5"><Skeleton className="ml-auto h-4 w-20" /></td>
             <td className="px-5 py-3.5"><Skeleton className="ml-auto h-8 w-28" /></td>
@@ -300,16 +350,16 @@ export function TransactionsPage(props) {
       tableBody = null;
       mobileSalesList = null;
     }
-  } else if (sales.length > 0 && filteredSales.length === 0) {
+  } else if (sales.length > 0 && visibleSales.length === 0) {
     tableBody = (
       <TableEmptyRow
-        colSpan="6"
+        colSpan="7"
         message={emptyFilterMessage}
         action={clearSalesFilterAction}
       />
     );
-  } else if (filteredSales.length > 0) {
-    tableBody = filteredSales.map(function renderSaleRow(sale) {
+  } else if (visibleSales.length > 0) {
+    tableBody = visibleSales.map(function renderSaleRow(sale) {
       return (
         <tr key={sale.sale_id} className="hover:bg-[#EEEEED]/50 transition-colors">
           <td className="px-5 py-3.5 font-mono text-sm font-semibold text-[#171717]">
@@ -319,7 +369,14 @@ export function TransactionsPage(props) {
             {formatSmartDateTime(sale.created_at)}
           </td>
           <td className="px-5 py-3.5">
-            <Badge tone={getPaymentTone(sale.payment_method)}>{sale.payment_method}</Badge>
+            <Badge tone={getPaymentTone(sale.payment_method)}>
+              {getPaymentLabel(sale.payment_method)}
+            </Badge>
+          </td>
+          <td className="px-5 py-3.5">
+            <Badge tone={getStatusTone(sale.status)}>
+              {getStatusLabel(sale.status)}
+            </Badge>
           </td>
           <td className="px-5 py-3.5 font-mono text-sm font-bold text-[#171717] text-right">
             {formatPeso(sale.total_amount)}
@@ -344,15 +401,15 @@ export function TransactionsPage(props) {
     });
   }
 
-  if (hasLoadedSales && sales.length > 0 && filteredSales.length === 0) {
+  if (hasLoadedSales && sales.length > 0 && visibleSales.length === 0) {
     mobileSalesList = (
       <EmptyState
         message={emptyFilterMessage}
         action={clearSalesFilterAction}
       />
     );
-  } else if (hasLoadedSales && filteredSales.length > 0) {
-    mobileSalesList = filteredSales.map(function renderSaleCard(sale) {
+  } else if (hasLoadedSales && visibleSales.length > 0) {
+    mobileSalesList = visibleSales.map(function renderSaleCard(sale) {
       return (
         <div
           key={sale.sale_id}
@@ -367,7 +424,14 @@ export function TransactionsPage(props) {
                 {formatSmartDateTime(sale.created_at)}
               </div>
             </div>
-            <Badge tone={getPaymentTone(sale.payment_method)}>{sale.payment_method}</Badge>
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <Badge tone={getPaymentTone(sale.payment_method)}>
+                {getPaymentLabel(sale.payment_method)}
+              </Badge>
+              <Badge tone={getStatusTone(sale.status)}>
+                {getStatusLabel(sale.status)}
+              </Badge>
+            </div>
           </div>
 
           <div className="flex items-center justify-between border-t border-[#E9E9E9] pt-2.5">
@@ -398,9 +462,21 @@ export function TransactionsPage(props) {
   if (selectedOrder) {
     modalTitle = "Receipt #" + selectedOrder.sale.receipt_number;
     let returnStatusBanner = null;
-    if (returnMessage) {
+    if (returnError) {
       returnStatusBanner = (
-        <div className="rounded-xl border border-[#E9E9E9] bg-[#EEEEED] px-3.5 py-2.5 text-xs font-medium text-[#171717]">
+        <ErrorBanner
+          message={returnError}
+          onDismiss={function dismissReturnError() {
+            setReturnError("");
+          }}
+        />
+      );
+    } else if (returnMessage) {
+      returnStatusBanner = (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800"
+        >
           {returnMessage}
         </div>
       );
@@ -481,7 +557,7 @@ export function TransactionsPage(props) {
             <div>
               <div className="text-2xs text-[#777777]">Status</div>
               <div className="mt-0.5">
-                <Badge tone={getStatusTone(sale.status)}>{sale.status || "COMPLETED"}</Badge>
+                <Badge tone={getStatusTone(sale.status)}>{getStatusLabel(sale.status)}</Badge>
               </div>
             </div>
             <div>
@@ -491,7 +567,7 @@ export function TransactionsPage(props) {
             <div>
               <div className="text-2xs text-[#777777]">Payment</div>
               <div className="mt-0.5">
-                <Badge tone={getPaymentTone(sale.payment_method)}>{sale.payment_method}</Badge>
+                <Badge tone={getPaymentTone(sale.payment_method)}>{getPaymentLabel(sale.payment_method)}</Badge>
               </div>
             </div>
             <div>
@@ -719,7 +795,13 @@ export function TransactionsPage(props) {
             required={true}
           />
 
-          <Button type="submit" variant="danger" disabled={submittingReturn} className="w-full">
+          <Button
+            type="submit"
+            variant="danger"
+            loading={submittingReturn}
+            disabled={submittingReturn || estimatedRefund <= 0 || returnRemarks.trim().length === 0}
+            className="w-full"
+          >
             Process Return
           </Button>
         </form>
@@ -775,17 +857,40 @@ export function TransactionsPage(props) {
 
   return (
     <PageLayout>
-      <PageHeader title="Transactions" stackOnMobile={true} />
+      <PageHeader
+        title="Transactions"
+        subtitle={getPageDescription("transactions")}
+        stackOnMobile={true}
+      />
 
       {/* Search & Payment Method Filter Toolbar */}
       <FilterToolbar
         search={
-          <SearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search receipt #..."
-            className="w-full"
-          />
+          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+            <SearchInput
+              value={searchQuery}
+              onChange={function onSearchChange(val) {
+                setSearchQuery(val);
+                setCurrentPage(1);
+              }}
+              placeholder="Search receipt #..."
+              className="flex-1 min-w-48"
+            />
+            <Select
+              size="sm"
+              ariaLabel="Filter by transaction status"
+              value={statusFilter}
+              onChange={function onStatusChange(event) {
+                setStatusFilter(event.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-40"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="RETURNED">Returned / Partial</option>
+            </Select>
+          </div>
         }
       >
         <FilterPill
@@ -794,6 +899,7 @@ export function TransactionsPage(props) {
           active={paymentFilter === "ALL"}
           onClick={function selectAll() {
             setPaymentFilter("ALL");
+            setCurrentPage(1);
           }}
         />
         <FilterPill
@@ -802,6 +908,7 @@ export function TransactionsPage(props) {
           active={paymentFilter === "CASH"}
           onClick={function selectCash() {
             setPaymentFilter("CASH");
+            setCurrentPage(1);
           }}
         />
         <FilterPill
@@ -810,6 +917,7 @@ export function TransactionsPage(props) {
           active={paymentFilter === "CREDIT"}
           onClick={function selectCredit() {
             setPaymentFilter("CREDIT");
+            setCurrentPage(1);
           }}
         />
       </FilterToolbar>
@@ -821,25 +929,42 @@ export function TransactionsPage(props) {
       {/* Mobile Card List (< md) */}
       <div className="flex-1 overflow-y-auto space-y-3 md:hidden" aria-busy={!hasLoadedSales && !salesLoadFailed}>
         {mobileSalesList}
+        <Pagination
+          totalItems={filteredSales.length}
+          pageSize={25}
+          currentPage={paginatedSales.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="transactions"
+        />
       </div>
 
       {/* Desktop Table (>= md) */}
-      <div className="hidden md:block flex-1 overflow-auto rounded-2xl border border-[#E9E9E9] bg-white" aria-busy={!hasLoadedSales && !salesLoadFailed}>
-        <DataTable
-          stickyHead={true}
-          headRow={
-            <tr>
-              <th className="px-5 py-3">Receipt</th>
-              <th className="px-5 py-3">Date</th>
-              <th className="px-5 py-3">Payment</th>
-              <th className="px-5 py-3 text-right">Total</th>
-              <th className="px-5 py-3 text-right">Change</th>
-              <th className="px-5 py-3 text-right">Action</th>
-            </tr>
-          }
-        >
-          {tableBody}
-        </DataTable>
+      <div className="hidden md:flex md:flex-col flex-1 overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white" aria-busy={!hasLoadedSales && !salesLoadFailed}>
+        <div className="flex-1 overflow-auto">
+          <DataTable
+            stickyHead={true}
+            headRow={
+              <tr>
+                <th className="px-5 py-3">Receipt</th>
+                <th className="px-5 py-3">Date</th>
+                <th className="px-5 py-3">Payment</th>
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3 text-right">Total</th>
+                <th className="px-5 py-3 text-right">Change</th>
+                <th className="px-5 py-3 text-right">Action</th>
+              </tr>
+            }
+          >
+            {tableBody}
+          </DataTable>
+        </div>
+        <Pagination
+          totalItems={filteredSales.length}
+          pageSize={25}
+          currentPage={paginatedSales.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="transactions"
+        />
       </div>
 
       <Modal

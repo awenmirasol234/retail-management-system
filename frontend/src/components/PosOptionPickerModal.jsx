@@ -37,6 +37,15 @@ export function PosOptionPickerModal(props) {
           <Badge tone="red">Out of Stock</Badge>
         </div>
       );
+    } else {
+      pickerStockBadge = (
+        <div className="flex items-center justify-between rounded-xl border border-[#E9E9E9] bg-[#F5F5F4] px-3.5 py-2 text-xs text-[#777777]">
+          <span>Available Stock</span>
+          <span className="font-mono font-semibold text-[#171717]">
+            {formatQuantityWithUnit(pickerState.product.current_stock, pickerState.product.base_unit)}
+          </span>
+        </div>
+      );
     }
 
     let pickerErrorBanner = null;
@@ -84,6 +93,7 @@ export function PosOptionPickerModal(props) {
             min="0.01"
             disabled={isPickerProductOut}
             value={customPesoInput}
+            helper="Stock is deducted proportionally based on the unit price"
             onChange={function onChange(event) {
               setCustomPesoInput(event.target.value);
               if (errorBanner) {

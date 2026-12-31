@@ -11,7 +11,39 @@ export function InventoryAdjustModal(props) {
     return null;
   }
 
-  let title = "Adjust Stock — " + product.product_name;
+  const title = "Adjust Stock — " + product.product_name;
+  const currentStock = Number(product.current_stock || 0);
+  const parsedQty = Number(props.qty);
+
+  let qtyHelper = "Current stock: " + formatQuantityWithUnit(currentStock, product.base_unit);
+  if (props.adjustType === "ADJUSTMENT") {
+    qtyHelper = qtyHelper + " · Use a negative number to subtract or positive to add.";
+  } else {
+    qtyHelper = qtyHelper + " · Enter the quantity to remove from stock.";
+  }
+
+  let previewElement = null;
+  if (props.qty !== "" && Number.isFinite(parsedQty) && parsedQty !== 0) {
+    let delta = parsedQty;
+    if (props.adjustType === "DAMAGED" || props.adjustType === "EXPIRED") {
+      delta = -Math.abs(parsedQty);
+    }
+    const resultingStock = Math.round((currentStock + delta) * 10000) / 10000;
+    let previewTone = "text-[#171717]";
+    if (resultingStock < 0) {
+      previewTone = "text-rose-600";
+    }
+    previewElement = (
+      <div className="flex items-center justify-between rounded-xl border border-[#E9E9E9] bg-[#F5F5F4] px-3.5 py-2.5 text-xs">
+        <span className="text-[#777777]">New Stock After Adjustment</span>
+        <span className={"font-mono font-semibold " + previewTone}>
+          {formatQuantityWithUnit(currentStock, product.base_unit) +
+            " → " +
+            formatQuantityWithUnit(resultingStock, product.base_unit)}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <Modal
@@ -24,15 +56,15 @@ export function InventoryAdjustModal(props) {
       <form onSubmit={props.onSubmit} className="space-y-4 sm:space-y-5">
         <ErrorBanner message={props.errorMessage} />
         <Select
-          label="Type"
+          label="Adjustment Reason"
           value={props.adjustType}
           onChange={function onTypeChange(event) {
             props.onAdjustTypeChange(event.target.value);
           }}
         >
-          <option value="DAMAGED">DAMAGED (Deduct)</option>
-          <option value="EXPIRED">EXPIRED (Deduct)</option>
-          <option value="ADJUSTMENT">ADJUSTMENT (+/-)</option>
+          <option value="DAMAGED">Damaged (Remove from stock)</option>
+          <option value="EXPIRED">Expired (Remove from stock)</option>
+          <option value="ADJUSTMENT">Stock Count Correction (+/-)</option>
         </Select>
 
         <Input
@@ -43,17 +75,19 @@ export function InventoryAdjustModal(props) {
           onChange={function onQtyChange(event) {
             props.onQtyChange(event.target.value);
           }}
-          helper={"Current stock: " + formatQuantityWithUnit(product.current_stock, product.base_unit)}
+          helper={qtyHelper}
           required={true}
         />
 
+        {previewElement}
+
         <Input
-          label="Remarks / Reason"
+          label="Remarks / Notes"
           value={props.remarks}
           onChange={function onRemarksChange(event) {
             props.onRemarksChange(event.target.value);
           }}
-          placeholder="e.g. Broken bottle, pest damage"
+          placeholder="e.g. Broken bottle, physical count correction"
           required={true}
         />
 
@@ -61,6 +95,7 @@ export function InventoryAdjustModal(props) {
           onCancel={props.onClose}
           confirmLabel="Save Adjustment"
           confirmVariant="danger"
+          submitting={props.saving}
           disabled={props.saving}
           cancelDisabled={props.saving}
         />

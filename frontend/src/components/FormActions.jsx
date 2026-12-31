@@ -16,6 +16,11 @@ export function FormActions(props) {
     containerClass = "flex justify-end gap-3 " + props.className;
   }
 
+  let cancelLabel = "Cancel";
+  if (props.cancelLabel) {
+    cancelLabel = props.cancelLabel;
+  }
+
   const isSubmitting = Boolean(props.submitting);
 
   return (
@@ -25,12 +30,13 @@ export function FormActions(props) {
         onClick={props.onCancel}
         disabled={props.cancelDisabled || isSubmitting}
       >
-        Cancel
+        {cancelLabel}
       </Button>
       <Button
         type={confirmType}
         variant={confirmVariant}
         onClick={props.onConfirm}
+        loading={isSubmitting}
         disabled={props.disabled || isSubmitting}
       >
         {props.confirmLabel}

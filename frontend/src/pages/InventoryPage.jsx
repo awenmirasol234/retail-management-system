@@ -32,7 +32,7 @@ import {
   uploadProductImage
 } from "../api.js";
 import { exportToCsv } from "../export.js";
-import { DEFAULT_CAPABILITIES } from "../navigation.js";
+import { DEFAULT_CAPABILITIES, getPageDescription } from "../navigation.js";
 import {
   formatPeso,
   formatQuantityWithUnit,
@@ -45,6 +45,7 @@ import {
   filterProducts,
   getStockBadgeTone,
   getStockLevel,
+  sortInventoryProducts,
   STOCK_LEVELS,
   validateImageUrl,
   validateProductFormField,
@@ -53,7 +54,7 @@ import {
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
 import { CategoryFilterChips } from "../components/CategoryFilterChips.jsx";
-import { DataTable } from "../components/DataTable.jsx";
+import { DataTable, SortableHeader } from "../components/DataTable.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 import { FilterPill } from "../components/FilterPill.jsx";
@@ -61,8 +62,10 @@ import { FilterPill } from "../components/FilterPill.jsx";
 import { Modal } from "../components/Modal.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
+import { Pagination, paginateItems } from "../components/Pagination.jsx";
 import { ProductThumb } from "../components/ProductThumb.jsx";
 import { SearchInput } from "../components/SearchInput.jsx";
+import { Select } from "../components/Select.jsx";
 import { TableEmptyRow } from "../components/TableEmptyRow.jsx";
 import { InventoryStockInModal } from "../components/InventoryStockInModal.jsx";
 import { InventoryAdjustModal } from "../components/InventoryAdjustModal.jsx";
@@ -95,7 +98,10 @@ export function InventoryPage(props) {
   const [units, setUnits] = useState(COMMON_BASE_UNITS);
   const [selectedCategoryId, setSelectedCategoryId] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [stockStatusFilter, setStockStatusFilter] = useState("ALL");
+  const [sortKey, setSortKey] = useState("name");
+  const [sortDirection, setSortDirection] = useState("asc");
+  const [currentPage, setCurrentPage] = useState(1);
   const [errorBanner, setErrorBanner] = useState("");
   const [modalError, setModalError] = useState("");
   const [dataMenuOpen, setDataMenuOpen] = useState(false);
@@ -140,6 +146,8 @@ export function InventoryPage(props) {
   const [touchedFields, setTouchedFields] = useState({});
   const [savingProduct, setSavingProduct] = useState(false);
   const [savingStock, setSavingStock] = useState(false);
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [savingOption, setSavingOption] = useState(false);
 
   // Category modal
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
@@ -612,12 +620,16 @@ export function InventoryPage(props) {
 
   async function handleCreateCategory(event) {
     event.preventDefault();
+    if (savingCategory) {
+      return;
+    }
     setModalError("");
     const categoryName = categoryNameInput.trim();
     if (categoryName.length === 0) {
       setModalError("Category name is required");
       return;
     }
+    setSavingCategory(true);
     try {
       await createCategory({ category_name: categoryName });
       setCategoryNameInput("");
@@ -625,6 +637,8 @@ export function InventoryPage(props) {
       await loadAll();
     } catch (error) {
       setModalError(error.message);
+    } finally {
+      setSavingCategory(false);
     }
   }
 
@@ -646,7 +660,7 @@ export function InventoryPage(props) {
 
   async function handleAddOption(event) {
     event.preventDefault();
-    if (!optionsModalProduct) {
+    if (!optionsModalProduct || savingOption) {
       return;
     }
     setModalError("");
@@ -665,6 +679,7 @@ export function InventoryPage(props) {
       setModalError("Option price must be greater than ₱0.00");
       return;
     }
+    setSavingOption(true);
     try {
       let barcode = null;
       if (optionBarcode.trim().length > 0) {
@@ -684,6 +699,8 @@ export function InventoryPage(props) {
       setOptionPrice("");
     } catch (error) {
       setModalError(error.message);
+    } finally {
+      setSavingOption(false);
     }
   }
 
@@ -831,15 +848,50 @@ export function InventoryPage(props) {
     }
   }
 
+  function handleSort(columnKey) {
+    if (sortKey === columnKey) {
+      if (sortDirection === "asc") {
+        setSortDirection("desc");
+      } else {
+        setSortDirection("asc");
+      }
+    } else {
+      setSortKey(columnKey);
+      setSortDirection("asc");
+    }
+    setCurrentPage(1);
+  }
+
+  let inStockCount = 0;
   let lowStockCount = 0;
+  let outOfStockCount = 0;
+  let inactiveCount = 0;
   const stockFilteredProducts = [];
+
   for (let index = 0; index < products.length; index++) {
     const product = products[index];
-    const isLowOrOut = getStockLevel(product) !== STOCK_LEVELS.HEALTHY;
-    if (isLowOrOut) {
+    const isInactive = product.is_active === false || product.is_active === 0;
+    const stockLevel = getStockLevel(product);
+    if (isInactive) {
+      inactiveCount = inactiveCount + 1;
+    } else if (stockLevel === STOCK_LEVELS.OUT) {
+      outOfStockCount = outOfStockCount + 1;
+    } else if (stockLevel === STOCK_LEVELS.LOW) {
       lowStockCount = lowStockCount + 1;
+    } else {
+      inStockCount = inStockCount + 1;
     }
-    if (lowStockOnly && !isLowOrOut) {
+
+    if (stockStatusFilter === "IN_STOCK" && (isInactive || stockLevel !== STOCK_LEVELS.HEALTHY)) {
+      continue;
+    }
+    if (stockStatusFilter === "LOW" && (isInactive || stockLevel !== STOCK_LEVELS.LOW)) {
+      continue;
+    }
+    if (stockStatusFilter === "OUT" && (isInactive || stockLevel !== STOCK_LEVELS.OUT)) {
+      continue;
+    }
+    if (stockStatusFilter === "INACTIVE" && !isInactive) {
       continue;
     }
     if (selectedCategoryId !== "ALL" && product.category_id !== selectedCategoryId) {
@@ -847,7 +899,11 @@ export function InventoryPage(props) {
     }
     stockFilteredProducts.push(product);
   }
+
   const filteredProducts = filterProducts(stockFilteredProducts, searchQuery);
+  const sortedProducts = sortInventoryProducts(filteredProducts, sortKey, sortDirection);
+  const paginatedProducts = paginateItems(sortedProducts, currentPage, 25);
+  const visibleProducts = paginatedProducts.items;
 
   const errorElement = <ErrorBanner message={errorBanner} className="mb-4 sm:mb-5" />;
 
@@ -866,22 +922,27 @@ export function InventoryPage(props) {
         onClick: openCreateProduct
       };
     }
-  } else if (filteredProducts.length === 0) {
+  } else if (sortedProducts.length === 0) {
     const hasSearch = searchQuery.trim().length > 0;
     const hasCategory = selectedCategoryId !== "ALL";
+    const hasStatusFilter = stockStatusFilter !== "ALL";
 
-    if (lowStockOnly && !hasSearch && !hasCategory) {
+    if (stockStatusFilter === "LOW" && !hasSearch && !hasCategory) {
       emptyProductsMessage = "No products currently meet the low-stock criteria.";
-    } else if (hasSearch && !lowStockOnly && !hasCategory) {
+    } else if (stockStatusFilter === "OUT" && !hasSearch && !hasCategory) {
+      emptyProductsMessage = "No products are currently out of stock.";
+    } else if (stockStatusFilter === "INACTIVE" && !hasSearch && !hasCategory) {
+      emptyProductsMessage = "No inactive products found.";
+    } else if (hasSearch && !hasStatusFilter && !hasCategory) {
       emptyProductsMessage = 'No products matching "' + searchQuery.trim() + '".';
-    } else if (hasCategory && !lowStockOnly && !hasSearch) {
+    } else if (hasCategory && !hasStatusFilter && !hasSearch) {
       emptyProductsMessage = "No products in this category.";
     } else {
       emptyProductsMessage = "No products match the current filters.";
     }
 
     let clearLabel = "Clear Filters";
-    if (hasSearch && !lowStockOnly && !hasCategory) {
+    if (hasSearch && !hasStatusFilter && !hasCategory) {
       clearLabel = "Clear Search";
     }
     emptyProductsAction = {
@@ -890,7 +951,8 @@ export function InventoryPage(props) {
       onClick: function clearInventoryFilters() {
         setSearchQuery("");
         setSelectedCategoryId("ALL");
-        setLowStockOnly(false);
+        setStockStatusFilter("ALL");
+        setCurrentPage(1);
       }
     };
   }
@@ -947,24 +1009,45 @@ export function InventoryPage(props) {
       productTableBody = null;
       mobileCardsContent = null;
     }
-  } else if (filteredProducts.length > 0) {
-    productTableBody = filteredProducts.map(function renderRow(product) {
+  } else if (visibleProducts.length > 0) {
+    productTableBody = visibleProducts.map(function renderRow(product) {
       let barcodeText = "No barcode";
       if (product.barcode) {
         barcodeText = product.barcode;
       }
+      const stockLevel = getStockLevel(product);
+      const isInactive = product.is_active === false || product.is_active === 0;
       let stockBadgeLabel = formatQuantityWithUnit(product.current_stock, product.base_unit);
-      if (getStockLevel(product) === STOCK_LEVELS.OUT) {
+      if (stockLevel === STOCK_LEVELS.OUT) {
         stockBadgeLabel = "Out of Stock";
+      } else if (stockLevel === STOCK_LEVELS.LOW) {
+        stockBadgeLabel = "Low: " + stockBadgeLabel;
       }
+
+      let metaParts = [barcodeText];
+      if (product.category_name) {
+        metaParts.unshift(product.category_name);
+      }
+      let inactiveTag = null;
+      if (isInactive) {
+        inactiveTag = (
+          <Badge tone="neutral" className="ml-2 px-1.5 py-0.5 text-3xs">
+            Inactive
+          </Badge>
+        );
+      }
+
       return (
         <tr key={product.product_id} className="hover:bg-[#EEEEED]/50 transition-colors">
           <td className="px-5 py-3.5">
             <div className="flex items-center gap-3.5">
               <ProductThumb imageUrl={product.image_url} name={product.product_name} size="md" bg="white" noBorder={true} />
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-[#171717]">{product.product_name}</div>
-                <div className="mt-0.5 font-mono text-xs text-[#777777]">{barcodeText}</div>
+                <div className="flex items-center truncate text-sm font-semibold text-[#171717]">
+                  <span className="truncate">{product.product_name}</span>
+                  {inactiveTag}
+                </div>
+                <div className="mt-0.5 font-mono text-xs text-[#777777]">{metaParts.join(" · ")}</div>
               </div>
             </div>
           </td>
@@ -992,6 +1075,17 @@ export function InventoryPage(props) {
                 <ArrowDownToLine className="h-3.5 w-3.5 shrink-0" />
                 <span>Stock In</span>
               </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={function openEdit() {
+                  openEditProduct(product);
+                }}
+                ariaLabel={"Edit " + product.product_name}
+              >
+                <Pencil className="h-3.5 w-3.5 shrink-0" />
+                <span>Edit</span>
+              </Button>
               <button
                 type="button"
                 aria-haspopup="menu"
@@ -1002,7 +1096,7 @@ export function InventoryPage(props) {
                 onClick={function openMenu(event) {
                   toggleActionMenu(event, product);
                 }}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E9E9E9] bg-white text-[#777777] hover:border-[#171717] hover:bg-[#EEEEED] hover:text-[#171717] transition-colors cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E9E9E9] bg-white text-[#777777] hover:border-[#171717] hover:bg-[#EEEEED] hover:text-[#171717] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] transition-colors cursor-pointer"
                 title="More actions"
               >
                 <MoreVertical className="h-4 w-4" />
@@ -1012,14 +1106,22 @@ export function InventoryPage(props) {
         </tr>
       );
     });
-    mobileCardsContent = filteredProducts.map(function renderProductCard(product) {
+    mobileCardsContent = visibleProducts.map(function renderProductCard(product) {
       let barcodeText = "No barcode";
       if (product.barcode) {
         barcodeText = product.barcode;
       }
+      const stockLevel = getStockLevel(product);
+      const isInactive = product.is_active === false || product.is_active === 0;
       let stockBadgeLabel = formatQuantityWithUnit(product.current_stock, product.base_unit);
-      if (getStockLevel(product) === STOCK_LEVELS.OUT) {
+      if (stockLevel === STOCK_LEVELS.OUT) {
         stockBadgeLabel = "Out of Stock";
+      } else if (stockLevel === STOCK_LEVELS.LOW) {
+        stockBadgeLabel = "Low: " + stockBadgeLabel;
+      }
+      let mobileMeta = "Barcode: " + barcodeText;
+      if (product.category_name) {
+        mobileMeta = product.category_name + " · " + mobileMeta;
       }
       return (
         <div
@@ -1030,11 +1132,18 @@ export function InventoryPage(props) {
             <ProductThumb imageUrl={product.image_url} name={product.product_name} size="lg" bg="white" noBorder={true} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-[#171717] truncate">{product.product_name}</div>
-              <div className="text-xs text-[#777777] font-mono mt-0.5">Barcode: {barcodeText}</div>
-              <div className="mt-1 flex items-center gap-2">
+              <div className="text-xs text-[#777777] font-mono mt-0.5">
+                {mobileMeta}
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <Badge tone={getStockBadgeTone(product)} className="font-mono text-xs">
                   {stockBadgeLabel}
                 </Badge>
+                {isInactive && (
+                  <Badge tone="neutral" className="text-xs">
+                    Inactive
+                  </Badge>
+                )}
               </div>
             </div>
             <div className="text-right">
@@ -1059,6 +1168,17 @@ export function InventoryPage(props) {
               <ArrowDownToLine className="h-3.5 w-3.5" />
               <span>Stock In</span>
             </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={function openEdit() {
+                openEditProduct(product);
+              }}
+              className="flex-1 justify-center"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>Edit</span>
+            </Button>
             <button
               type="button"
               aria-haspopup="menu"
@@ -1069,7 +1189,7 @@ export function InventoryPage(props) {
               onClick={function openMenu(event) {
                 toggleActionMenu(event, product);
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E9E9E9] bg-white text-[#777777] hover:bg-[#EEEEED] hover:text-[#171717] transition-colors cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E9E9E9] bg-white text-[#777777] hover:bg-[#EEEEED] hover:text-[#171717] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] transition-colors cursor-pointer"
               title="More actions"
             >
               <MoreVertical className="h-4 w-4" />
@@ -1158,7 +1278,7 @@ export function InventoryPage(props) {
 
   return (
     <PageLayout>
-      <PageHeader title="Inventory" stackOnMobile={true}>
+      <PageHeader title="Inventory" subtitle={getPageDescription("inventory")} stackOnMobile={true}>
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <div ref={dataMenuRef} className="relative">
             <Button
@@ -1244,7 +1364,7 @@ export function InventoryPage(props) {
             )}
           </div>
 
-          {canWrite && (
+          {canWrite && capabilities.catalog_extras && (
             <Button
               variant="secondary"
               onClick={function openCat() {
@@ -1282,28 +1402,97 @@ export function InventoryPage(props) {
         </div>
       )}
 
-      {/* Search & Low Stock Filter Toolbar */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search products or barcode..."
-          className="flex-1 min-w-56 sm:min-w-64 max-w-md"
-        />
-        <FilterPill
-          label="Low Stock"
-          count={lowStockCount}
-          active={lowStockOnly}
-          onClick={function toggleLowStock() {
-            setLowStockOnly(!lowStockOnly);
-          }}
-        />
+      {/* Search, Stock Status & Sort Toolbar */}
+      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <SearchInput
+            value={searchQuery}
+            onChange={function onSearchChange(val) {
+              setSearchQuery(val);
+              setCurrentPage(1);
+            }}
+            placeholder="Search products or barcode..."
+            className="flex-1 min-w-56 sm:min-w-64 max-w-md"
+          />
+          <Select
+            size="sm"
+            ariaLabel="Sort products"
+            value={sortKey + ":" + sortDirection}
+            onChange={function onSortChange(event) {
+              const parts = event.target.value.split(":");
+              setSortKey(parts[0]);
+              setSortDirection(parts[1]);
+              setCurrentPage(1);
+            }}
+            className="w-44"
+          >
+            <option value="name:asc">Name (A–Z)</option>
+            <option value="name:desc">Name (Z–A)</option>
+            <option value="stock:asc">Stock (Low to High)</option>
+            <option value="stock:desc">Stock (High to Low)</option>
+            <option value="price:asc">Price (Low to High)</option>
+            <option value="price:desc">Price (High to Low)</option>
+          </Select>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <FilterPill
+            label="All"
+            count={products.length}
+            active={stockStatusFilter === "ALL"}
+            onClick={function () {
+              setStockStatusFilter("ALL");
+              setCurrentPage(1);
+            }}
+          />
+          <FilterPill
+            label="In Stock"
+            count={inStockCount}
+            active={stockStatusFilter === "IN_STOCK"}
+            onClick={function () {
+              setStockStatusFilter("IN_STOCK");
+              setCurrentPage(1);
+            }}
+          />
+          <FilterPill
+            label="Low Stock"
+            count={lowStockCount}
+            active={stockStatusFilter === "LOW"}
+            onClick={function () {
+              setStockStatusFilter("LOW");
+              setCurrentPage(1);
+            }}
+          />
+          <FilterPill
+            label="Out of Stock"
+            count={outOfStockCount}
+            active={stockStatusFilter === "OUT"}
+            onClick={function () {
+              setStockStatusFilter("OUT");
+              setCurrentPage(1);
+            }}
+          />
+          {inactiveCount > 0 && (
+            <FilterPill
+              label="Inactive"
+              count={inactiveCount}
+              active={stockStatusFilter === "INACTIVE"}
+              onClick={function () {
+                setStockStatusFilter("INACTIVE");
+                setCurrentPage(1);
+              }}
+            />
+          )}
+        </div>
       </div>
 
       <CategoryFilterChips
         categories={categories}
         selectedCategoryId={selectedCategoryId}
-        onSelectCategory={setSelectedCategoryId}
+        onSelectCategory={function onCatSelect(catId) {
+          setSelectedCategoryId(catId);
+          setCurrentPage(1);
+        }}
       />
 
       {errorElement}
@@ -1313,25 +1502,68 @@ export function InventoryPage(props) {
       {/* Mobile Product Card List (< md) */}
       <div className="flex-1 overflow-y-auto space-y-3 md:hidden" aria-busy={!hasLoadedInventory && !inventoryLoadFailed}>
         {mobileCardsContent}
+        <Pagination
+          totalItems={sortedProducts.length}
+          pageSize={25}
+          currentPage={paginatedProducts.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="products"
+        />
       </div>
 
       {/* Desktop Product Table (>= md) */}
-      <div className="hidden md:block flex-1 overflow-auto rounded-2xl border border-[#E9E9E9] bg-white" aria-busy={!hasLoadedInventory && !inventoryLoadFailed}>
-        <DataTable
-          stickyHead={true}
-          headRow={
-            <tr>
-              <th className="px-5 py-3">Product</th>
-              <th className="px-5 py-3 whitespace-nowrap">Unit</th>
-              <th className="px-5 py-3 text-right whitespace-nowrap">Cost</th>
-              <th className="px-5 py-3 text-right whitespace-nowrap">Price</th>
-              <th className="px-5 py-3 text-right whitespace-nowrap">Stock</th>
-              {canWrite && <th className="px-5 py-3 text-right whitespace-nowrap">Actions</th>}
-            </tr>
-          }
-        >
-          {productTableBody}
-        </DataTable>
+      <div className="hidden md:flex md:flex-col flex-1 overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white" aria-busy={!hasLoadedInventory && !inventoryLoadFailed}>
+        <div className="flex-1 overflow-auto">
+          <DataTable
+            stickyHead={true}
+            headRow={
+              <tr>
+                <SortableHeader
+                  label="Product"
+                  sortKey="name"
+                  activeSortKey={sortKey}
+                  sortDirection={sortDirection}
+                  onSort={handleSort}
+                />
+                <th className="px-5 py-3 whitespace-nowrap">Unit</th>
+                <SortableHeader
+                  label="Cost"
+                  sortKey="cost"
+                  activeSortKey={sortKey}
+                  sortDirection={sortDirection}
+                  onSort={handleSort}
+                  align="right"
+                />
+                <SortableHeader
+                  label="Price"
+                  sortKey="price"
+                  activeSortKey={sortKey}
+                  sortDirection={sortDirection}
+                  onSort={handleSort}
+                  align="right"
+                />
+                <SortableHeader
+                  label="Stock"
+                  sortKey="stock"
+                  activeSortKey={sortKey}
+                  sortDirection={sortDirection}
+                  onSort={handleSort}
+                  align="right"
+                />
+                {canWrite && <th className="px-5 py-3 text-right whitespace-nowrap">Actions</th>}
+              </tr>
+            }
+          >
+            {productTableBody}
+          </DataTable>
+        </div>
+        <Pagination
+          totalItems={sortedProducts.length}
+          pageSize={25}
+          currentPage={paginatedProducts.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="products"
+        />
       </div>
 
       {/* Add / Edit Product Modal */}
@@ -1373,6 +1605,7 @@ export function InventoryPage(props) {
             {/* Add Category Modal */}
       <InventoryCategoryModal
         open={categoryModalOpen}
+        saving={savingCategory}
         errorMessage={modalError}
         name={categoryNameInput}
         onNameChange={setCategoryNameInput}
@@ -1385,6 +1618,7 @@ export function InventoryPage(props) {
       {/* Selling Options Modal */}
       <InventoryOptionsModal
         product={optionsModalProduct}
+        saving={savingOption}
         errorMessage={modalError}
         options={productOptions}
         onToggleOption={handleToggleOptionActive}

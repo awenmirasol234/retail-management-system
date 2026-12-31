@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { DataTable } from "../src/components/DataTable.jsx";
+import { DataTable, SortableHeader } from "../src/components/DataTable.jsx";
 import { EmptyState } from "../src/components/EmptyState.jsx";
 import { Button } from "../src/components/Button.jsx";
+import { ConfirmModal } from "../src/components/ConfirmModal.jsx";
 import { ErrorBanner } from "../src/components/ErrorBanner.jsx";
 import { FilterPill } from "../src/components/FilterPill.jsx";
 import { FilterToolbar } from "../src/components/FilterToolbar.jsx";
 import { Input } from "../src/components/Input.jsx";
 import { FormActions } from "../src/components/FormActions.jsx";
 import { Modal } from "../src/components/Modal.jsx";
+import { Pagination, paginateItems } from "../src/components/Pagination.jsx";
 import { PaymentMethodToggle } from "../src/components/PaymentMethodToggle.jsx";
 import { SearchInput } from "../src/components/SearchInput.jsx";
 import { Select } from "../src/components/Select.jsx";
@@ -379,5 +381,87 @@ describe("Standardized UI primitives & accessibility", function () {
     );
     expect(rowHtml).toContain("No sales in this date range.");
     expect(rowHtml).toContain("Go to POS");
+  });
+
+  it("renders ConfirmModal with message, details, and action labels", function () {
+    const html = renderToString(
+      React.createElement(ConfirmModal, {
+        open: true,
+        title: "Delete Expense",
+        message: "Are you sure you want to delete this expense?",
+        details: "Cash drawer balance will be updated.",
+        confirmLabel: "Delete Expense",
+        confirmVariant: "danger",
+        onCancel: function () {},
+        onConfirm: function () {}
+      })
+    );
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain("Delete Expense");
+    expect(html).toContain("Are you sure you want to delete this expense?");
+    expect(html).toContain("Cash drawer balance will be updated.");
+    expect(html).toContain("Cancel");
+  });
+
+  it("paginates items and renders Pagination controls only when multiple pages exist", function () {
+    const items = [];
+    for (let i = 1; i <= 30; i = i + 1) {
+      items.push(i);
+    }
+    const page2 = paginateItems(items, 2, 25);
+    expect(page2.items).toEqual([26, 27, 28, 29, 30]);
+    expect(page2.startItem).toBe(26);
+    expect(page2.endItem).toBe(30);
+    expect(page2.totalPages).toBe(2);
+
+    const singlePageHtml = renderToString(
+      React.createElement(Pagination, {
+        totalItems: 10,
+        pageSize: 25,
+        currentPage: 1,
+        onPageChange: function () {}
+      })
+    );
+    expect(singlePageHtml).toBe("");
+
+    const multiPageHtml = renderToString(
+      React.createElement(Pagination, {
+        totalItems: 30,
+        pageSize: 25,
+        currentPage: 2,
+        onPageChange: function () {},
+        itemLabel: "products"
+      })
+    );
+    expect(multiPageHtml).toContain("26–30");
+    expect(multiPageHtml).toContain("30");
+    expect(multiPageHtml).toContain("products");
+    expect(multiPageHtml).toContain("Page 2 of 2");
+  });
+
+  it("renders SortableHeader with aria-sort attribute", function () {
+    const html = renderToString(
+      React.createElement(
+        "table",
+        null,
+        React.createElement(
+          "thead",
+          null,
+          React.createElement(
+            "tr",
+            null,
+            React.createElement(SortableHeader, {
+              label: "Product",
+              sortKey: "name",
+              activeSortKey: "name",
+              sortDirection: "asc",
+              onSort: function () {}
+            })
+          )
+        )
+      )
+    );
+    expect(html).toContain('aria-sort="ascending"');
+    expect(html).toContain("Product");
   });
 });

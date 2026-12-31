@@ -17,6 +17,7 @@ describe("Customers & Utang UI components", function () {
     expect(html).toContain("Customer Credit</h1>");
     expect(html).toContain("New Customer");
     expect(html).toContain("Search name, phone, address...");
+    expect(html).toContain("Sort customers");
     expect(html).toContain("md:hidden");
     expect(html).toContain('aria-pressed="true"');
   });

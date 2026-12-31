@@ -39,7 +39,7 @@ export function MobileHeader(props) {
         onClick={openShiftHandler}
         title={mobileShiftTitle}
         aria-label={mobileShiftTitle}
-        className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-[#A3A3A3] hover:bg-white/10 hover:text-white cursor-pointer transition-colors"
+        className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] cursor-pointer transition-colors"
       >
         <Wallet className="h-4 w-4" />
         <span
@@ -82,7 +82,7 @@ export function MobileHeader(props) {
         onClick={toggleFullscreen}
         title={fullscreenTitle}
         aria-label={fullscreenTitle}
-        className="p-1.5 text-[#A3A3A3] hover:text-white cursor-pointer transition-colors"
+        className="p-1.5 text-[#A3A3A3] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] rounded-lg cursor-pointer transition-colors"
       >
         {fullscreenIcon}
       </button>
@@ -91,7 +91,7 @@ export function MobileHeader(props) {
         onClick={handleLogout}
         title="Sign out"
         aria-label="Sign out"
-        className="p-1.5 text-[#A3A3A3] hover:text-rose-300 cursor-pointer transition-colors"
+        className="p-1.5 text-[#A3A3A3] hover:text-rose-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] rounded-lg cursor-pointer transition-colors"
       >
         <LogOut className="h-4 w-4" />
       </button>

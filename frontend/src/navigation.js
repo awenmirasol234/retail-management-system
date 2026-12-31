@@ -9,20 +9,38 @@ import {
   WalletCards
 } from "lucide-react";
 
+export const NAV_GROUPS = [
+  { key: "operations", label: "Daily Operations" },
+  { key: "management", label: "Inventory & Costs" },
+  { key: "admin", label: "Store & Reports" }
+];
+
 export const NAV_ITEMS = [
   {
     key: "dashboard",
     label: "Dashboard",
     shortLabel: "Dashboard",
     pageTitle: "Dashboard",
+    description: "Daily store summary, sales trends, and stock alerts",
+    group: "operations",
     icon: LayoutDashboard
   },
-  { key: "pos", label: "POS", shortLabel: "POS", pageTitle: "Point of Sale", icon: ShoppingBag },
+  {
+    key: "pos",
+    label: "POS",
+    shortLabel: "POS",
+    pageTitle: "Point of Sale",
+    description: "Scan barcodes or tap products to ring up a sale",
+    group: "operations",
+    icon: ShoppingBag
+  },
   {
     key: "inventory",
     label: "Inventory",
     shortLabel: "Inventory",
     pageTitle: "Inventory",
+    description: "Manage products, prices, stock levels, and restocking",
+    group: "management",
     icon: Package
   },
   {
@@ -30,6 +48,8 @@ export const NAV_ITEMS = [
     label: "Customers",
     shortLabel: "Utang",
     pageTitle: "Customer Credit",
+    description: "Track customer balances (utang), credit limits, and payments",
+    group: "operations",
     icon: Users,
     capability: "customer_credit"
   },
@@ -38,6 +58,8 @@ export const NAV_ITEMS = [
     label: "Transactions",
     shortLabel: "History",
     pageTitle: "Transactions",
+    description: "Review completed receipts and process customer returns",
+    group: "operations",
     icon: Receipt
   },
   {
@@ -45,6 +67,8 @@ export const NAV_ITEMS = [
     label: "Expenses",
     shortLabel: "Expenses",
     pageTitle: "Expenses",
+    description: "Track operating costs and cash paid from the drawer",
+    group: "management",
     icon: WalletCards,
     roles: ["OWNER"]
   },
@@ -53,6 +77,8 @@ export const NAV_ITEMS = [
     label: "Reports",
     shortLabel: "Reports",
     pageTitle: "Reports",
+    description: "Analyze sales, profit, inventory value, and stock history",
+    group: "admin",
     icon: BarChart3,
     roles: ["OWNER"]
   },
@@ -61,6 +87,8 @@ export const NAV_ITEMS = [
     label: "Settings",
     shortLabel: "Settings",
     pageTitle: "Store Settings",
+    description: "Configure store details, receipts, printer, staff, and backups",
+    group: "admin",
     icon: Settings,
     roles: ["OWNER"]
   }
@@ -129,6 +157,36 @@ export function getPageTitle(pageKey) {
     }
   }
   return "Dashboard";
+}
+
+export function getPageDescription(pageKey) {
+  for (let index = 0; index < NAV_ITEMS.length; index = index + 1) {
+    if (NAV_ITEMS[index].key === pageKey) {
+      return NAV_ITEMS[index].description || "";
+    }
+  }
+  return "";
+}
+
+export function groupNavItems(items) {
+  const groups = [];
+  for (let g = 0; g < NAV_GROUPS.length; g = g + 1) {
+    const groupDef = NAV_GROUPS[g];
+    const matched = [];
+    for (let i = 0; i < items.length; i = i + 1) {
+      if (items[i].group === groupDef.key) {
+        matched.push(items[i]);
+      }
+    }
+    if (matched.length > 0) {
+      groups.push({
+        key: groupDef.key,
+        label: groupDef.label,
+        items: matched
+      });
+    }
+  }
+  return groups;
 }
 
 export function getPageFromPath(pathname) {

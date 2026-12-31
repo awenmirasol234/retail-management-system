@@ -7,17 +7,20 @@ import {
   listExpenses,
   updateExpense
 } from "../api.js";
-import { formatPeso, getManilaIsoDateOffset } from "../format.js";
+import { formatPeso, formatSmartDate, getManilaIsoDateOffset } from "../format.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
-import { DataTable } from "../components/DataTable.jsx";
+import { ConfirmModal } from "../components/ConfirmModal.jsx";
+import { DataTable, SortableHeader } from "../components/DataTable.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 import { FilterToolbar } from "../components/FilterToolbar.jsx";
+import { FormActions } from "../components/FormActions.jsx";
 import { Input } from "../components/Input.jsx";
 import { Modal } from "../components/Modal.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { PageLayout } from "../components/PageLayout.jsx";
+import { Pagination, paginateItems } from "../components/Pagination.jsx";
 import { Select } from "../components/Select.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
 import { StatCard } from "../components/StatCard.jsx";
@@ -29,6 +32,15 @@ const PAYMENT_METHODS = [
   { value: "PERSONAL", label: "Personal funds" },
   { value: "OTHER", label: "Other" }
 ];
+
+function getPaymentLabel(method) {
+  for (let i = 0; i < PAYMENT_METHODS.length; i = i + 1) {
+    if (PAYMENT_METHODS[i].value === method) {
+      return PAYMENT_METHODS[i].label;
+    }
+  }
+  return method || "Other";
+}
 
 function getCategoryLabel(category) {
   if (!category) {
@@ -89,11 +101,16 @@ export function ExpensesPage(props) {
   const [categoryFilter, setCategoryFilter] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [sortKey, setSortKey] = useState("date");
+  const [sortDirection, setSortDirection] = useState("desc");
+  const [currentPage, setCurrentPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [form, setForm] = useState(createEmptyForm([]));
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const showSkeleton = useDelayedSkeleton(loading) && loading;
 
   async function loadExpenses() {
@@ -227,28 +244,48 @@ export function ExpensesPage(props) {
     }
   }
 
-  async function handleDelete(expense) {
-    if (typeof window !== "undefined" && !window.confirm("Delete this expense?")) {
+  async function handleConfirmDelete() {
+    if (!deleteTarget || deleting) {
       return;
     }
+    const targetExpense = deleteTarget;
+    setDeleting(true);
     setErrorBanner("");
     try {
-      await deleteExpense(expense.expense_id);
+      await deleteExpense(targetExpense.expense_id);
       setExpenses(function removeDeleted(previous) {
         const next = [];
         for (let index = 0; index < previous.length; index = index + 1) {
-          if (previous[index].expense_id !== expense.expense_id) {
+          if (previous[index].expense_id !== targetExpense.expense_id) {
             next.push(previous[index]);
           }
         }
         return next;
       });
-      if (expense.payment_method === "CASH" && typeof props.onShiftChange === "function") {
+      setDeleteTarget(null);
+      if (targetExpense.payment_method === "CASH" && typeof props.onShiftChange === "function") {
         await props.onShiftChange();
       }
     } catch (error) {
       setErrorBanner(error.message);
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
+  }
+
+  function handleSort(columnKey) {
+    if (sortKey === columnKey) {
+      if (sortDirection === "asc") {
+        setSortDirection("desc");
+      } else {
+        setSortDirection("asc");
+      }
+    } else {
+      setSortKey(columnKey);
+      setSortDirection("desc");
+    }
+    setCurrentPage(1);
   }
 
   let totalAmount = 0;
@@ -337,66 +374,151 @@ export function ExpensesPage(props) {
             required={true}
           />
           {cashHelper}
-          <div className="flex justify-end gap-2 border-t border-[#E9E9E9] pt-4">
-            <Button variant="secondary" onClick={closeModal} disabled={submitting}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" disabled={submitting}>
-              {submitLabel}
-            </Button>
-          </div>
+          <FormActions
+            onCancel={closeModal}
+            confirmLabel={submitLabel}
+            submitting={submitting}
+            disabled={submitting}
+            className="border-t border-[#E9E9E9] pt-4"
+          />
         </form>
       </Modal>
     );
   }
 
+  const sortedExpenses = expenses.slice().sort(function compareExpenses(a, b) {
+    let dir = 1;
+    if (sortDirection === "desc") {
+      dir = -1;
+    }
+    if (sortKey === "amount") {
+      let deleteConfirmMessage = "";
+  let deleteConfirmDetails = null;
+  if (deleteTarget) {
+    deleteConfirmMessage =
+      'Are you sure you want to delete "' +
+      deleteTarget.description +
+      '" (' +
+      formatPeso(deleteTarget.amount) +
+      ")? This action cannot be undone.";
+    if (deleteTarget.payment_method === "CASH") {
+      deleteConfirmDetails =
+        "Since this was paid from cash on hand, your active cash drawer balance will be updated.";
+    }
+  }
+
+  return (Number(a.amount || 0) - Number(b.amount || 0)) * dir;
+    }
+    return String(a.expense_date || "").localeCompare(String(b.expense_date || "")) * dir;
+  });
+
+  const paginatedExpenses = paginateItems(sortedExpenses, currentPage, 25);
+  const visibleExpenses = paginatedExpenses.items;
+  const hasFilters = Boolean(categoryFilter || fromDate || toDate);
+
   let content = null;
+  let mobileContent = null;
   if (!hasLoaded && showSkeleton) {
     content = (
-      <div className="rounded-2xl border border-[#E9E9E9] bg-white p-5">
+      <div className="p-5">
         <Skeleton className="h-5 w-full" />
         <Skeleton className="mt-4 h-5 w-full" />
         <Skeleton className="mt-4 h-5 w-4/5" />
       </div>
     );
+    mobileContent = (
+      <div className="rounded-2xl border border-[#E9E9E9] bg-white p-5">
+        <Skeleton className="h-5 w-full" />
+        <Skeleton className="mt-4 h-5 w-4/5" />
+      </div>
+    );
   } else if (hasLoaded && expenses.length === 0) {
-    content = <EmptyState message="No expenses recorded for this period." />;
-  } else if (hasLoaded && expenses.length > 0) {
+    let emptyAction = {
+      label: "Record expense",
+      onClick: openCreateModal
+    };
+    let emptyMsg = "No expenses recorded yet.";
+    if (hasFilters) {
+      emptyMsg = "No expenses recorded for this filter or date range.";
+      emptyAction = {
+        label: "Clear Filters",
+        variant: "secondary",
+        onClick: function clearFilters() {
+          setCategoryFilter("");
+          setFromDate("");
+          setToDate("");
+          setCurrentPage(1);
+        }
+      };
+    }
+    content = <EmptyState message={emptyMsg} action={emptyAction} />;
+    mobileContent = <EmptyState message={emptyMsg} action={emptyAction} />;
+  } else if (hasLoaded && visibleExpenses.length > 0) {
     content = (
       <DataTable
         stickyHead={true}
         headRow={
           <tr>
-            <th className="px-5 py-3">Date</th>
+            <SortableHeader
+              label="Date"
+              sortKey="date"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={handleSort}
+            />
             <th className="px-5 py-3">Category</th>
             <th className="px-5 py-3">Description</th>
             <th className="px-5 py-3">Paid from</th>
-            <th className="px-5 py-3 text-right">Amount</th>
+            <SortableHeader
+              label="Amount"
+              sortKey="amount"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={handleSort}
+              align="right"
+            />
             <th className="px-5 py-3 text-right">Actions</th>
           </tr>
         }
       >
-        {expenses.map(function renderExpense(expense) {
-          return (
+        {visibleExpenses.map(function renderExpense(expense) {
+          let deleteConfirmMessage = "";
+  let deleteConfirmDetails = null;
+  if (deleteTarget) {
+    deleteConfirmMessage =
+      'Are you sure you want to delete "' +
+      deleteTarget.description +
+      '" (' +
+      formatPeso(deleteTarget.amount) +
+      ")? This action cannot be undone.";
+    if (deleteTarget.payment_method === "CASH") {
+      deleteConfirmDetails =
+        "Since this was paid from cash on hand, your active cash drawer balance will be updated.";
+    }
+  }
+
+  return (
             <tr key={expense.expense_id} className="hover:bg-[#EEEEED]/50">
-              <td className="px-5 py-3.5 font-mono text-xs">{expense.expense_date}</td>
+              <td className="px-5 py-3.5 font-mono text-xs whitespace-nowrap">
+                {formatSmartDate(expense.expense_date)}
+              </td>
               <td className="px-5 py-3.5">
                 <Badge tone="neutral">{getCategoryLabel(expense.category)}</Badge>
               </td>
               <td className="px-5 py-3.5 text-sm text-[#171717]">{expense.description}</td>
               <td className="px-5 py-3.5">
                 <Badge tone={getPaymentTone(expense.payment_method)}>
-                  {expense.payment_method}
+                  {getPaymentLabel(expense.payment_method)}
                 </Badge>
               </td>
-              <td className="px-5 py-3.5 text-right font-mono text-sm font-bold">
+              <td className="px-5 py-3.5 text-right font-mono text-sm font-bold whitespace-nowrap">
                 {formatPeso(expense.amount)}
               </td>
               <td className="px-5 py-3.5">
                 <div className="flex justify-end gap-1.5">
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={function edit() {
                       openEditModal(expense);
                     }}
@@ -407,9 +529,10 @@ export function ExpensesPage(props) {
                   </Button>
                   <Button
                     size="sm"
-                    variant="danger"
-                    onClick={function remove() {
-                      handleDelete(expense);
+                    variant="ghost"
+                    className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    onClick={function requestDelete() {
+                      setDeleteTarget(expense);
                     }}
                     ariaLabel={"Delete " + expense.description}
                   >
@@ -423,6 +546,89 @@ export function ExpensesPage(props) {
         })}
       </DataTable>
     );
+
+    mobileContent = visibleExpenses.map(function renderExpenseCard(expense) {
+      let deleteConfirmMessage = "";
+  let deleteConfirmDetails = null;
+  if (deleteTarget) {
+    deleteConfirmMessage =
+      'Are you sure you want to delete "' +
+      deleteTarget.description +
+      '" (' +
+      formatPeso(deleteTarget.amount) +
+      ")? This action cannot be undone.";
+    if (deleteTarget.payment_method === "CASH") {
+      deleteConfirmDetails =
+        "Since this was paid from cash on hand, your active cash drawer balance will be updated.";
+    }
+  }
+
+  return (
+        <div
+          key={expense.expense_id}
+          className="rounded-2xl border border-[#E9E9E9] bg-white p-4 space-y-3"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="font-semibold text-sm text-[#171717]">{expense.description}</div>
+              <div className="mt-0.5 font-mono text-xs text-[#777777]">
+                {formatSmartDate(expense.expense_date)}
+              </div>
+            </div>
+            <div className="font-mono text-base font-bold text-[#171717] shrink-0">
+              {formatPeso(expense.amount)}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge tone="neutral">{getCategoryLabel(expense.category)}</Badge>
+            <Badge tone={getPaymentTone(expense.payment_method)}>
+              {getPaymentLabel(expense.payment_method)}
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-2 border-t border-[#E9E9E9] pt-2.5">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={function edit() {
+                openEditModal(expense);
+              }}
+              className="flex-1 justify-center"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+              onClick={function requestDelete() {
+                setDeleteTarget(expense);
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete
+            </Button>
+          </div>
+        </div>
+      );
+    });
+  }
+
+  let deleteConfirmMessage = "";
+  let deleteConfirmDetails = null;
+  if (deleteTarget) {
+    deleteConfirmMessage =
+      'Are you sure you want to delete "' +
+      deleteTarget.description +
+      '" (' +
+      formatPeso(deleteTarget.amount) +
+      ")? This action cannot be undone.";
+    if (deleteTarget.payment_method === "CASH") {
+      deleteConfirmDetails =
+        "Since this was paid from cash on hand, your active cash drawer balance will be updated.";
+    }
   }
 
   return (
@@ -451,6 +657,7 @@ export function ExpensesPage(props) {
               value={categoryFilter}
               onChange={function changeCategoryFilter(event) {
                 setCategoryFilter(event.target.value);
+                setCurrentPage(1);
               }}
               options={[{ value: "", label: "All categories" }].concat(
                 categories.map(function mapCategory(category) {
@@ -464,6 +671,7 @@ export function ExpensesPage(props) {
               value={fromDate}
               onChange={function changeFromDate(event) {
                 setFromDate(event.target.value);
+                setCurrentPage(1);
               }}
             />
             <Input
@@ -472,15 +680,50 @@ export function ExpensesPage(props) {
               value={toDate}
               onChange={function changeToDate(event) {
                 setToDate(event.target.value);
+                setCurrentPage(1);
               }}
             />
           </div>
         }
       />
-      <div className="flex-1 overflow-auto rounded-2xl border border-[#E9E9E9] bg-white">
-        {content}
+      <div className="space-y-3 md:hidden">
+        {mobileContent}
+        <Pagination
+          totalItems={sortedExpenses.length}
+          pageSize={25}
+          currentPage={paginatedExpenses.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="expenses"
+        />
+      </div>
+      <div className="hidden md:flex md:flex-col flex-1 overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white">
+        <div className="flex-1 overflow-auto">
+          {content}
+        </div>
+        <Pagination
+          totalItems={sortedExpenses.length}
+          pageSize={25}
+          currentPage={paginatedExpenses.currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="expenses"
+        />
       </div>
       {formModal}
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onCancel={function cancelDelete() {
+          if (!deleting) {
+            setDeleteTarget(null);
+          }
+        }}
+        title="Delete Expense"
+        message={deleteConfirmMessage}
+        details={deleteConfirmDetails}
+        confirmLabel="Delete Expense"
+        confirmVariant="danger"
+        submitting={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </PageLayout>
   );
 }

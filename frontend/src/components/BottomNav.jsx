@@ -97,7 +97,7 @@ export function BottomNav(props) {
               const isActive = props.activePage === item.key;
 
               let itemClass =
-                "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer ";
+                "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] ";
               let ariaCurrent = undefined;
               if (isActive) {
                 ariaCurrent = "page";
@@ -132,7 +132,7 @@ export function BottomNav(props) {
   if (hasOverflow) {
     const isMoreHighlighted = moreOpen || overflowActive;
     let moreButtonClass =
-      "flex min-w-0 flex-col items-center justify-center gap-1 py-1 font-medium transition-colors cursor-pointer ";
+      "flex min-w-0 flex-col items-center justify-center gap-1 py-1 font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] ";
     let moreIconClass = "h-5 w-5 shrink-0 ";
     if (isMoreHighlighted) {
       moreButtonClass = moreButtonClass + "text-white font-semibold";
@@ -173,7 +173,7 @@ export function BottomNav(props) {
 
             let ariaCurrent = undefined;
             let buttonClass =
-              "flex min-w-0 flex-col items-center justify-center gap-1 py-1 font-medium transition-colors cursor-pointer ";
+              "flex min-w-0 flex-col items-center justify-center gap-1 py-1 font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] ";
             if (isActive) {
               ariaCurrent = "page";
               buttonClass = buttonClass + "text-white font-semibold";

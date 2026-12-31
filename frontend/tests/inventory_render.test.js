@@ -3,7 +3,9 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { Globe, MoreVertical } from "lucide-react";
 import { InventoryPage } from "../src/pages/InventoryPage.jsx";
-import { validateProductImageFile } from "../src/products.js";
+import { InventoryAdjustModal } from "../src/components/InventoryAdjustModal.jsx";
+import { InventoryStockInModal } from "../src/components/InventoryStockInModal.jsx";
+import { getStockStatusLabel, sortInventoryProducts, validateProductImageFile } from "../src/products.js";
 import { getImportFileTypeLabel, getImportStageLabel } from "../src/products.js";
 import { Badge } from "../src/components/Badge.jsx";
 import { Button } from "../src/components/Button.jsx";
@@ -35,7 +37,7 @@ describe("InventoryPage SSR test", function () {
       })
     );
     expect(html).toContain("Search products or barcode");
-    expect(html).toContain("Stock</th>");
+    expect(html).toContain("<span>Stock</span>");
     expect(html).not.toContain("Actions</th>");
     expect(html).not.toContain("Add Product");
     expect(html).not.toContain("Add Category");
@@ -127,5 +129,89 @@ describe("InventoryPage SSR test", function () {
     expect(getImportFileTypeLabel("products.xlsx")).toBe("XLSX");
     expect(getImportFileTypeLabel("products.CSV")).toBe("CSV");
     expect(getImportFileTypeLabel("other.txt")).toBe("FILE");
+  });
+
+  it("renders inventory status filter pills and sort controls", function () {
+    const html = renderToString(React.createElement(InventoryPage));
+    expect(html).toContain("In Stock");
+    expect(html).toContain("Low Stock");
+    expect(html).toContain("Out of Stock");
+    expect(html).toContain("Sort products");
+  });
+
+  it("sorts products predictably by name, price, and stock and formats status labels", function () {
+    const items = [
+      { product_id: "1", product_name: "Vinegar", selling_price: 25, current_stock: 10, reorder_level: 5, is_active: true },
+      { product_id: "2", product_name: "Coffee", selling_price: 15, current_stock: 3, reorder_level: 5, is_active: true },
+      { product_id: "3", product_name: "Bread", selling_price: 45, current_stock: 0, reorder_level: 5, is_active: true },
+      { product_id: "4", product_name: "Old Candy", selling_price: 5, current_stock: 2, reorder_level: 5, is_active: false }
+    ];
+
+    const byName = sortInventoryProducts(items, "name", "asc");
+    expect(byName[0].product_name).toBe("Bread");
+    expect(byName[3].product_name).toBe("Vinegar");
+
+    const byStockDesc = sortInventoryProducts(items, "stock", "desc");
+    expect(byStockDesc[0].product_name).toBe("Vinegar");
+    expect(byStockDesc[3].product_name).toBe("Bread");
+
+    const byPriceAsc = sortInventoryProducts(items, "price", "asc");
+    expect(byPriceAsc[0].product_name).toBe("Old Candy");
+
+    expect(getStockStatusLabel(items[0])).toBe("In Stock");
+    expect(getStockStatusLabel(items[1])).toBe("Low Stock");
+    expect(getStockStatusLabel(items[2])).toBe("Out of Stock");
+    expect(getStockStatusLabel(items[3])).toBe("Inactive");
+  });
+
+  it("renders live stock previews in StockIn and Adjust modals", function () {
+    const sampleProduct = {
+      product_id: "p1",
+      product_name: "Sardines 155g",
+      base_unit: "Can",
+      current_stock: 10
+    };
+
+    const stockInHtml = renderToString(
+      React.createElement(InventoryStockInModal, {
+        product: sampleProduct,
+        options: [],
+        suppliers: [],
+        optionId: "",
+        qty: "12",
+        unitCost: "20",
+        supplierId: "",
+        reference: "",
+        saving: false,
+        onClose: function () {},
+        onSubmit: function () {},
+        onOptionIdChange: function () {},
+        onQtyChange: function () {},
+        onUnitCostChange: function () {},
+        onSupplierIdChange: function () {},
+        onReferenceChange: function () {}
+      })
+    );
+    expect(stockInHtml).toContain("Stock After Restock");
+    expect(stockInHtml).toContain("22 Cans");
+    expect(stockInHtml).toContain("₱240.00");
+
+    const adjustHtml = renderToString(
+      React.createElement(InventoryAdjustModal, {
+        product: sampleProduct,
+        adjustType: "DAMAGED",
+        qty: "2",
+        remarks: "Broken seal",
+        saving: false,
+        onClose: function () {},
+        onSubmit: function () {},
+        onAdjustTypeChange: function () {},
+        onQtyChange: function () {},
+        onRemarksChange: function () {}
+      })
+    );
+    expect(adjustHtml).toContain("Damaged (Remove from stock)");
+    expect(adjustHtml).toContain("New Stock After Adjustment");
+    expect(adjustHtml).toContain("8 Cans");
   });
 });

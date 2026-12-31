@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, RefreshCw, ShoppingBag } from "lucide-react";
 import {
   getCategorySalesReport,
   getDailyReport,
@@ -15,6 +16,7 @@ import {
   getManilaIsoDateOffset
 } from "../format.js";
 import { buildDailySeries, groupTopItems } from "../chart-data.js";
+import { getPageDescription } from "../navigation.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
@@ -189,7 +191,20 @@ export function DashboardPage(props) {
     [trendRange]
   );
 
-  let errorElement = <ErrorBanner message={errorBanner} className="mb-4 sm:mb-5" />;
+  let errorElement = null;
+  if (errorBanner) {
+    errorElement = (
+      <div className="mb-4 sm:mb-5 space-y-2">
+        <ErrorBanner message={errorBanner} />
+        <div>
+          <Button variant="secondary" size="sm" onClick={loadDashboard}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Retry</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   let todaySales = "₱0.00";
   let transactionCount = "0";
@@ -226,7 +241,6 @@ export function DashboardPage(props) {
     profitTrend = calculatePercentageTrend(summary.net_profit, previousSummary.net_profit);
   }
 
-  // Format line chart trend series spanning full calendar range
   const today = getManilaIsoDateOffset(0);
   let daysOffset = -6;
   if (trendRange === "30D") {
@@ -240,7 +254,6 @@ export function DashboardPage(props) {
     endDate: today
   });
 
-  // Format category sales for pie chart, grouping items beyond top 5
   const rawCategoryItems = [];
   for (let i = 0; i < (categorySales || []).length; i++) {
     const cat = categorySales[i];
@@ -257,7 +270,6 @@ export function DashboardPage(props) {
     otherLabel: "Other"
   });
 
-  // Format payment breakdown for pie chart using the selected range summary
   const paymentPieData = [];
   let paymentSource = summary;
   if (rangeSummary) {
@@ -299,6 +311,13 @@ export function DashboardPage(props) {
     };
   }
 
+  let inventoryAction = "View Inventory";
+  let sectionsClass = "grid grid-cols-1 gap-4 sm:gap-5";
+  if (isOwner) {
+    inventoryAction = "Restock";
+    sectionsClass = sectionsClass + " lg:grid-cols-2";
+  }
+
   let lowStockList = (
     <EmptyState
       message="All stock levels are healthy."
@@ -308,31 +327,46 @@ export function DashboardPage(props) {
   );
   if (lowStock.length > 0) {
     lowStockList = (
-      <div className="divide-y divide-[#E9E9E9]">
-        {lowStock.slice(0, 6).map(function renderLowItem(product) {
-          const isOut = Number(product.current_stock) <= 0;
-          let badgeTone = "amber";
-          let badgeText = formatQuantityWithUnit(product.current_stock, product.base_unit);
-          if (isOut) {
-            badgeTone = "red";
-            badgeText = "OUT OF STOCK";
-          }
-          return (
-            <div key={product.product_id} className="flex items-center justify-between py-3">
-              <div className="min-w-0 pr-3">
-                <div className="truncate text-sm font-medium text-[#171717]">
-                  {product.product_name}
+      <div>
+        <div className="divide-y divide-[#E9E9E9]">
+          {lowStock.slice(0, 6).map(function renderLowItem(product) {
+            const isOut = Number(product.current_stock) <= 0;
+            let badgeTone = "amber";
+            let badgeText = "Low: " + formatQuantityWithUnit(product.current_stock, product.base_unit);
+            if (isOut) {
+              badgeTone = "red";
+              badgeText = "Out of Stock";
+            }
+            return (
+              <div key={product.product_id} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0 pr-3">
+                  <div className="truncate text-sm font-medium text-[#171717]">
+                    {product.product_name}
+                  </div>
+                  <div className="mt-0.5 font-mono text-xs text-[#777777]">
+                    Reorder at {formatQuantityWithUnit(product.reorder_level, product.base_unit)}
+                  </div>
                 </div>
-                <div className="mt-0.5 font-mono text-xs text-[#777777]">
-                  Reorder at {formatQuantityWithUnit(product.reorder_level, product.base_unit)}
-                </div>
+                <Badge tone={badgeTone} className="font-mono shrink-0">
+                  {badgeText}
+                </Badge>
               </div>
-              <Badge tone={badgeTone} className="font-mono shrink-0">
-                {badgeText}
-              </Badge>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        {lowStock.length > 6 && typeof props.onNavigate === "function" && (
+          <div className="mt-2 border-t border-[#E9E9E9] pt-3 text-center">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={function viewAllAlerts() {
+                props.onNavigate("inventory");
+              }}
+            >
+              {"Showing 6 of " + String(lowStock.length) + " alerts — View all in Inventory"}
+            </Button>
+          </div>
+        )}
       </div>
     );
   }
@@ -378,13 +412,6 @@ export function DashboardPage(props) {
     );
   }
 
-  let inventoryAction = "View Inventory";
-  let sectionsClass = "grid grid-cols-1 gap-4 sm:gap-5";
-  if (isOwner) {
-    inventoryAction = "Restock";
-    sectionsClass = sectionsClass + " lg:grid-cols-2";
-  }
-
   let rangeCaption = "Last 7 days";
   if (trendRange === "30D") {
     rangeCaption = "Last 30 days";
@@ -409,15 +436,102 @@ export function DashboardPage(props) {
     pieCenterLabel = "Payments";
   }
 
+  let dashboardSubtitle = getPageDescription("dashboard");
+  if (!isOwner) {
+    dashboardSubtitle = "Today's stock alerts and quick store access";
+  }
+
+  let outOfStockTotal = 0;
+  let lowStockOnlyTotal = 0;
+  for (let i = 0; i < lowStock.length; i = i + 1) {
+    if (Number(lowStock[i].current_stock) <= 0) {
+      outOfStockTotal = outOfStockTotal + 1;
+    } else {
+      lowStockOnlyTotal = lowStockOnlyTotal + 1;
+    }
+  }
+
+  let stockAlertBanner = null;
+  if (!showDashboardSkeleton && lowStock.length > 0) {
+    const alertParts = [];
+    if (outOfStockTotal > 0) {
+      let outWord = "products are";
+      if (outOfStockTotal === 1) {
+        outWord = "product is";
+      }
+      alertParts.push(String(outOfStockTotal) + " " + outWord + " out of stock");
+    }
+    if (lowStockOnlyTotal > 0) {
+      let lowWord = "products are";
+      if (lowStockOnlyTotal === 1) {
+        lowWord = "product is";
+      }
+      alertParts.push(String(lowStockOnlyTotal) + " " + lowWord + " running low");
+    }
+    let alertBannerClass = "border-amber-200 bg-amber-50 text-amber-900";
+    if (outOfStockTotal > 0) {
+      alertBannerClass = "border-rose-200 bg-rose-50 text-rose-900";
+    }
+    stockAlertBanner = (
+      <div
+        role="status"
+        className={
+          "mb-4 sm:mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs " +
+          alertBannerClass
+        }
+      >
+        <div className="flex items-center gap-2.5">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="font-medium">
+            {"Attention needed: " + alertParts.join(" and ") + "."}
+          </span>
+        </div>
+        {typeof props.onNavigate === "function" && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={function openAlertsInInventory() {
+              props.onNavigate("inventory");
+            }}
+          >
+            {inventoryAction}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  let headerActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="secondary" size="sm" onClick={loadDashboard}>
+        <RefreshCw className="h-3.5 w-3.5" />
+        <span>Refresh</span>
+      </Button>
+      {typeof props.onNavigate === "function" && (
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={function openPos() {
+            props.onNavigate("pos");
+          }}
+        >
+          <ShoppingBag className="h-3.5 w-3.5" />
+          <span>Open POS</span>
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <PageLayout scroll={true}>
-      <PageHeader title="Dashboard" />
+      <PageHeader title="Dashboard" subtitle={dashboardSubtitle} actions={headerActions} />
 
       {errorElement}
+      {stockAlertBanner}
 
       {showDashboardSkeleton && <DashboardSkeleton isOwner={isOwner} />}
 
-      {/* 1. Summary KPI Cards (Unchanged) */}
+      {/* 1. Summary KPI Cards */}
       {!showDashboardSkeleton && isOwner && (
         <div className="mb-4 sm:mb-5 grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
@@ -425,7 +539,7 @@ export function DashboardPage(props) {
             value={todaySales}
             countUpValue={todaySalesValue}
             formatCountUp={formatPeso}
-            meta={transactionCount + " transactions today"}
+            meta={transactionCount + " completed sales"}
             trend={salesTrend}
             trendLabel="Compared to yesterday"
           />
@@ -434,7 +548,7 @@ export function DashboardPage(props) {
             value={transactionCount}
             countUpValue={transactionCountValue}
             formatCountUp={formatQuantity}
-            meta="Completed checkouts"
+            meta="Completed checkouts today"
             trend={transactionsTrend}
             trendLabel="Compared to yesterday"
           />
@@ -443,7 +557,7 @@ export function DashboardPage(props) {
             value={itemsSoldCount}
             countUpValue={itemsSoldCountValue}
             formatCountUp={formatQuantity}
-            meta="Units moved today"
+            meta="Total units sold today"
             trend={itemsTrend}
             trendLabel="Compared to yesterday"
           />
@@ -452,7 +566,7 @@ export function DashboardPage(props) {
             value={grossProfit}
             countUpValue={grossProfitValue}
             formatCountUp={formatPeso}
-            meta="Gross profit today"
+            meta="Sales minus item cost"
             trend={profitTrend}
             trendLabel="Compared to yesterday"
           />
@@ -555,7 +669,9 @@ export function DashboardPage(props) {
               variant="ghost"
               size="sm"
               onClick={function goInventory() {
-                props.onNavigate("inventory");
+                if (typeof props.onNavigate === "function") {
+                  props.onNavigate("inventory");
+                }
               }}
             >
               {inventoryAction}
