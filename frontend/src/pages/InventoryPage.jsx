@@ -206,8 +206,8 @@ export function InventoryPage(props) {
     const rect = event.currentTarget.getBoundingClientRect();
     let topPos = rect.bottom + 4;
     if (typeof window !== "undefined") {
-      if (rect.bottom + 190 > window.innerHeight) {
-        topPos = Math.max(8, rect.top - 190);
+      if (rect.bottom + 150 > window.innerHeight) {
+        topPos = Math.max(8, rect.top - 150);
       }
     }
     let rightPos = 8;
@@ -1700,20 +1700,6 @@ export function InventoryPage(props) {
               event.stopPropagation();
             }}
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={function handleEdit() {
-                const targetProduct = actionMenu.product;
-                setActionMenu(null);
-                openEditProduct(targetProduct);
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-[#171717] hover:bg-[#EEEEED] transition-colors cursor-pointer text-left"
-            >
-              <Pencil className="h-3.5 w-3.5 text-[#777777]" />
-              <span>Edit Product</span>
-            </button>
-
             <button
               type="button"
               role="menuitem"

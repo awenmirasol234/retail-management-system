@@ -241,7 +241,21 @@ describe("Frontend redesign full regression suite", function () {
     expect(container.textContent).not.toContain("Product 01");
 
     await clickButton("All");
+    await clickButton("Edit Product 01");
+    const editDialog = openDialog();
+    expect(editDialog).not.toBeNull();
+    expect(editDialog.querySelector("h2").textContent).toBe("Edit Product");
+    await clickButton("Cancel", editDialog);
+    expect(openDialog()).toBeNull();
+
     await clickButton("More actions for Product 01");
+    const actionMenu = container.querySelector('[role="menu"]');
+    expect(actionMenu).not.toBeNull();
+    expect(actionMenu.textContent).not.toContain("Edit Product");
+    expect(actionMenu.textContent).toContain("Selling Options");
+    expect(actionMenu.textContent).toContain("Adjust Stock");
+    expect(actionMenu.textContent).toContain("Remove Product");
+
     await clickButton("Remove Product");
     const dialog = openDialog();
     expect(dialog).not.toBeNull();
