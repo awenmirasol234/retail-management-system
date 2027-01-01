@@ -574,6 +574,18 @@ export function syncDatabaseToCloud() {
   return request("POST", "/api/settings/cloud-sync");
 }
 
+export function listAuditLogs(options) {
+  const params = new URLSearchParams();
+  const safeOptions = options || {};
+  if (safeOptions.limit) {
+    params.set("limit", String(safeOptions.limit));
+  }
+  if (safeOptions.offset) {
+    params.set("offset", String(safeOptions.offset));
+  }
+  return request("GET", "/api/audit-logs" + buildQuery(params));
+}
+
 function buildDateRangeQuery(fromDate, toDate) {
   const params = new URLSearchParams();
   if (fromDate) {

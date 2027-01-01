@@ -52,6 +52,11 @@ const ExpensesPage = lazy(function loadExpensesPage() {
     return { default: module.ExpensesPage };
   });
 });
+const AuditLogsPage = lazy(function loadAuditLogsPage() {
+  return import("./pages/AuditLogsPage.jsx").then(function (module) {
+    return { default: module.AuditLogsPage };
+  });
+});
 function reportStorageError(error) {
   if (import.meta.env.DEV && typeof console !== "undefined" && console.warn) {
         console.warn("Retail Management System local storage is unavailable.", error);
@@ -459,6 +464,18 @@ function AuthenticatedApp(props) {
           onNavigate={handleNavigate}
           currentUser={currentUser}
           requestedPath="settings"
+        />
+      );
+    }
+  } else if (activePage === "audit-logs") {
+    if (currentUser.role === "OWNER") {
+      pageElement = <AuditLogsPage />;
+    } else {
+      pageElement = (
+        <NotFoundPage
+          onNavigate={handleNavigate}
+          currentUser={currentUser}
+          requestedPath="audit-logs"
         />
       );
     }

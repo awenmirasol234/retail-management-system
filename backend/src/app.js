@@ -23,6 +23,12 @@ import { createCreditRepositories, createCreditUseCases, mountCreditRoutes } fro
 import { createShiftsRepositories, createShiftsUseCases, mountShiftsRoutes } from "./shifts/module.js";
 import { createSettingsRepositories, createSettingsUseCases, mountSettingsRoutes } from "./settings/module.js";
 import { createExpensesRepositories, createExpensesUseCases, mountExpensesRoutes } from "./expenses/module.js";
+import {
+  createAuditRepositories,
+  createAuditUseCases,
+  mountAuditRoutes
+} from "./audit/module.js";
+import { createAuditMiddleware } from "./audit/middleware.js";
 
 function resolveCorsOrigin(config) {
   if (config.corsOrigin !== undefined) {
@@ -53,7 +59,8 @@ export function createApp(options) {
     createCreditRepositories(database),
     createShiftsRepositories(database),
     createSettingsRepositories(database, clock),
-    createExpensesRepositories(database)
+    createExpensesRepositories(database),
+    createAuditRepositories(database)
   );
 
   const databaseBackupService = createSqliteBackupService({
@@ -89,7 +96,8 @@ export function createApp(options) {
     credit: createCreditUseCases(sharedDeps),
     shifts: createShiftsUseCases(sharedDeps),
     settings: createSettingsUseCases(sharedDeps, cloudSyncUploader),
-    expenses: createExpensesUseCases(sharedDeps)
+    expenses: createExpensesUseCases(sharedDeps),
+    audit: createAuditUseCases(sharedDeps)
   };
 
   const cloudSyncScheduler = createCloudSyncScheduler({
@@ -106,6 +114,11 @@ export function createApp(options) {
   app.set("trust proxy", 1);
   app.use(securityHeaders);
   app.use(createCorsMiddleware({ origins: resolveCorsOrigin(config) }));
+  app.use(createAuditMiddleware({
+    auditLogRepository: repositories.auditLogRepository,
+    idGenerator: idGenerator,
+    clock: clock
+  }));
   app.use(express.json({ limit: "1mb" }));
   app.use("/uploads", express.static(uploadsDir));
   app.use(authenticate);
@@ -125,6 +138,7 @@ export function createApp(options) {
   mountShiftsRoutes(app, { useCases: useCases.shifts, features: features });
   mountSettingsRoutes(app, { useCases: useCases.settings, features: features });
   mountExpensesRoutes(app, useCases.expenses);
+  mountAuditRoutes(app, useCases.audit);
 
   app.use(function handleNotFound(request, response, next) {
     next(new NotFoundError("Route not found"));

@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  ClipboardList,
   LayoutDashboard,
   Package,
   Receipt,
@@ -90,6 +91,16 @@ export const NAV_ITEMS = [
     description: "Configure store details, receipts, printer, staff, and backups",
     group: "admin",
     icon: Settings,
+    roles: ["OWNER"]
+  },
+  {
+    key: "audit-logs",
+    label: "Audit Log",
+    shortLabel: "Audit",
+    pageTitle: "Audit Log",
+    description: "Review activity across the store",
+    group: "admin",
+    icon: ClipboardList,
     roles: ["OWNER"]
   }
 ];

@@ -199,6 +199,7 @@ describe("Responsive navigation & components", function () {
     expect(isValidPage("pos")).toBe(true);
     expect(isValidPage("inventory")).toBe(true);
     expect(isValidPage("reports")).toBe(true);
+    expect(isValidPage("audit-logs")).toBe(true);
     expect(isValidPage("invalid")).toBe(false);
     expect(isValidPage("")).toBe(false);
   });

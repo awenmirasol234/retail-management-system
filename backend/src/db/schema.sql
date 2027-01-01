@@ -222,6 +222,22 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_user_sessions_token
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id
   ON user_sessions(user_id);
 
+CREATE TABLE IF NOT EXISTS audit_logs (
+  audit_log_id TEXT PRIMARY KEY,
+  actor_user_id TEXT,
+  actor_username TEXT,
+  actor_role TEXT,
+  method TEXT NOT NULL,
+  path TEXT NOT NULL,
+  status_code INTEGER NOT NULL,
+  ip_address TEXT,
+  user_agent TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at
+  ON audit_logs(created_at);
+
 CREATE TABLE IF NOT EXISTS cashier_shifts (
   shift_id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,

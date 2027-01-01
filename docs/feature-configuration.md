@@ -2,7 +2,7 @@
 
 Retail Management System always runs with staff management and the `OWNER`
 and `CASHIER` roles enabled. The owner can use POS, inventory, sales,
-transactions, reports, settings, and the dashboard. Authentication is
+transactions, reports, settings, audit logs, and the dashboard. Authentication is
 always required.
 
 ## Optional features

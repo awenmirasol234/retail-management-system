@@ -75,6 +75,9 @@ Retail Management System is a local-first retail point-of-sale (POS) and invento
 - Store expense recording with categories, amounts, and notes.
 - Expense history listing and filtering for daily and monthly operational tracking.
 
+### 3.8 Audit Logs (`backend/src/audit/`)
+- Owner-only request audit history for API activity, including actor, route, response status, IP address, and timestamp.
+
 ---
 
 ## 4. Verification & Testing

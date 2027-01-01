@@ -41,6 +41,15 @@ describe("api client", function () {
     expect(fetchMock.mock.calls[1][0]).toBe("/api/products");
   });
 
+  it("lists audit logs with pagination", async function () {
+    const fetchMock = stubFetchSuccess({ items: [], total: 0, limit: 25, offset: 25 });
+
+    const result = await api.listAuditLogs({ limit: 25, offset: 25 });
+
+    expect(result.total).toBe(0);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/audit-logs?limit=25&offset=25");
+  });
+
   it("listAllProducts fetches every page until a partial page", async function () {
     const allItems = [{ id: 1 }, { id: 2 }, { id: 3 }];
     const fetchMock = vi.fn(function mockFetch(url) {
