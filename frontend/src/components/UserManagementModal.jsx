@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { KeyRound, Plus } from "lucide-react";
 import {
   createUser,
   listUsers,
@@ -9,6 +9,7 @@ import { Badge } from "./Badge.jsx";
 import { Button } from "./Button.jsx";
 import { ConfirmModal } from "./ConfirmModal.jsx";
 import { ErrorBanner } from "./ErrorBanner.jsx";
+import { FormActions } from "./FormActions.jsx";
 import { Input } from "./Input.jsx";
 import { Modal } from "./Modal.jsx";
 import { Select } from "./Select.jsx";
@@ -26,6 +27,11 @@ export function UserManagementModal(props) {
   const [creating, setCreating] = useState(false);
   const [confirmDeactivateUser, setConfirmDeactivateUser] = useState(null);
   const [togglingUser, setTogglingUser] = useState(false);
+  const [resetPinUser, setResetPinUser] = useState(null);
+  const [resetPin, setResetPin] = useState("");
+  const [confirmResetPin, setConfirmResetPin] = useState("");
+  const [resettingPin, setResettingPin] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
 
   async function loadUsers() {
     if (!props.open) {
@@ -41,6 +47,20 @@ export function UserManagementModal(props) {
     } finally {
       setLoading(false);
     }
+  }
+
+  function openResetPinModal(user) {
+    setResetPinUser(user);
+    setResetPin("");
+    setConfirmResetPin("");
+    setErrorBanner("");
+    setSuccessMessage("");
+  }
+
+  function closeResetPinModal() {
+    setResetPinUser(null);
+    setResetPin("");
+    setConfirmResetPin("");
   }
 
   useEffect(
@@ -74,6 +94,7 @@ export function UserManagementModal(props) {
 
     setCreating(true);
     setErrorBanner("");
+    setSuccessMessage("");
 
     try {
       await createUser({
@@ -100,6 +121,7 @@ export function UserManagementModal(props) {
     }
     setTogglingUser(true);
     setErrorBanner("");
+    setSuccessMessage("");
     try {
       await updateUser(user.user_id, {
         is_active: !user.is_active
@@ -113,9 +135,52 @@ export function UserManagementModal(props) {
     }
   }
 
+  async function handleResetPinSubmit(event) {
+    if (event) {
+      event.preventDefault();
+    }
+    if (resettingPin || !resetPinUser) {
+      return;
+    }
+    if (!resetPin || resetPin.length < 4 || resetPin.length > 8) {
+      setErrorBanner("PIN must be 4 to 8 digits");
+      return;
+    }
+    if (resetPin !== confirmResetPin) {
+      setErrorBanner("New PIN and confirmation do not match");
+      return;
+    }
+
+    setResettingPin(true);
+    setErrorBanner("");
+    setSuccessMessage("");
+    try {
+      const userName = resetPinUser.full_name;
+      await updateUser(resetPinUser.user_id, { pin: resetPin });
+      closeResetPinModal();
+      setSuccessMessage("PIN reset for " + userName);
+    } catch (error) {
+      setErrorBanner(error.message || "Failed to reset PIN");
+    } finally {
+      setResettingPin(false);
+    }
+  }
+
   let errorElement = null;
   if (errorBanner) {
     errorElement = <ErrorBanner message={errorBanner} />;
+  }
+
+  let successElement = null;
+  if (successMessage) {
+    successElement = (
+      <div
+        role="status"
+        className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700"
+      >
+        {successMessage}
+      </div>
+    );
   }
 
   let addCashierButton = null;
@@ -294,6 +359,19 @@ export function UserManagementModal(props) {
             <Badge tone={activeTone} className="px-2 py-0.5 text-2xs">
               {activeLabel}
             </Badge>
+            {!isSelf && props.currentUser && props.currentUser.role === "OWNER" ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={function () {
+                  openResetPinModal(user);
+                }}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                Reset PIN
+              </Button>
+            ) : null}
             {toggleButton}
           </div>
         </div>
@@ -311,6 +389,66 @@ export function UserManagementModal(props) {
       ")? They will no longer be able to sign in until reactivated.";
   }
 
+  let resetPinModal = null;
+  if (resetPinUser) {
+    resetPinModal = (
+      <Modal
+        open={true}
+        onClose={closeResetPinModal}
+        dismissDisabled={resettingPin}
+        title="Reset User PIN"
+        size="sm"
+      >
+        <form onSubmit={handleResetPinSubmit} className="space-y-4">
+          {errorElement}
+
+          <p className="text-sm leading-relaxed text-[#777777]">
+            Set a new PIN for {resetPinUser.full_name}. Their active sessions will be signed out.
+          </p>
+
+          <Input
+            label="New PIN (4–8 digits)"
+            type="password"
+            inputMode="numeric"
+            maxLength={8}
+            autoComplete="new-password"
+            placeholder="Enter new PIN"
+            value={resetPin}
+            onChange={function (e) {
+              setErrorBanner("");
+              setResetPin(e.target.value.replace(/\D/g, ""));
+            }}
+            disabled={resettingPin}
+            required
+            autoFocus
+          />
+
+          <Input
+            label="Confirm New PIN"
+            type="password"
+            inputMode="numeric"
+            maxLength={8}
+            autoComplete="new-password"
+            placeholder="Re-enter new PIN"
+            value={confirmResetPin}
+            onChange={function (e) {
+              setErrorBanner("");
+              setConfirmResetPin(e.target.value.replace(/\D/g, ""));
+            }}
+            disabled={resettingPin}
+            required
+          />
+
+          <FormActions
+            onCancel={closeResetPinModal}
+            confirmLabel="Reset PIN"
+            submitting={resettingPin}
+          />
+        </form>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       open={props.open}
@@ -319,7 +457,8 @@ export function UserManagementModal(props) {
       size="lg"
     >
       <div className="space-y-3">
-        {errorElement}
+        {resetPinUser ? null : errorElement}
+        {successElement}
 
         <div className="flex justify-end">
           {addCashierButton}
@@ -351,6 +490,7 @@ export function UserManagementModal(props) {
           }
         }}
       />
+      {resetPinModal}
     </Modal>
   );
 }

@@ -497,4 +497,54 @@ describe("Frontend redesign full regression suite", function () {
       return url === "/api/users/cashier-1" && options && options.method === "PATCH";
     })).toBe(true);
   });
+
+  it("UserManagementModal lets the owner reset another user's PIN", async function () {
+    const users = [
+      owner,
+      {
+        user_id: "cashier-1",
+        username: "juan",
+        full_name: "Juan Dela Cruz",
+        role: "CASHIER",
+        is_active: true
+      }
+    ];
+    const fetchMock = vi.fn(async function mockFetch(url, options) {
+      if (url === "/api/users" && (!options || !options.method || options.method === "GET")) {
+        return Response.json({ data: users });
+      }
+      if (url === "/api/users/cashier-1" && options && options.method === "PATCH") {
+        expect(JSON.parse(options.body)).toEqual({ pin: "9999" });
+        return Response.json({ data: users[1] });
+      }
+      return Response.json({ data: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await render(
+      <UserManagementModal open={true} currentUser={owner} onClose={function () {}} />
+    );
+    await clickButton("Reset PIN");
+
+    const dialogs = container.querySelectorAll("dialog[open]");
+    const resetDialog = dialogs[dialogs.length - 1];
+    expect(resetDialog.textContent).toContain("Reset User PIN");
+
+    const newPinInput = resetDialog.querySelector('input[placeholder="Enter new PIN"]');
+    const confirmPinInput = resetDialog.querySelector('input[placeholder="Re-enter new PIN"]');
+    await act(async function setResetPinInputs() {
+      setInputValue(newPinInput, "9999");
+      setInputValue(confirmPinInput, "9999");
+    });
+
+    await clickButton("Reset PIN", resetDialog);
+
+    expect(fetchMock.mock.calls.some(function ([url, options]) {
+      return url === "/api/users/cashier-1" &&
+        options &&
+        options.method === "PATCH" &&
+        JSON.parse(options.body).pin === "9999";
+    })).toBe(true);
+    expect(container.textContent).toContain("PIN reset for Juan Dela Cruz");
+  });
 });
