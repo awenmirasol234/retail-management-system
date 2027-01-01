@@ -5,6 +5,7 @@ tests
 coverage
 .env
 .env.*
+.env.example
 .git
 .gitignore
 .npm

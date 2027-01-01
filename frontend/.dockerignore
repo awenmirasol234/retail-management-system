@@ -5,6 +5,7 @@ coverage
 .vite
 .env
 .env.*
+.env.example
 .git
 .gitignore
 .npm
@@ -13,6 +14,7 @@ coverage
 Dockerfile
 .dockerignore
 *.md
+vitest.config.*
 *.tgz
 tmp
 temp

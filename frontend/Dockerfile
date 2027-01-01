@@ -3,10 +3,14 @@ FROM node:24-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund && \
+    npm cache clean --force && \
+    rm -rf /root/.npm /tmp/*
 
-COPY . .
-RUN npm run build
+COPY index.html vite.config.js ./
+COPY public ./public
+COPY src ./src
+RUN npm run build && rm -rf /tmp/*
 
 FROM nginx:alpine-slim
 
