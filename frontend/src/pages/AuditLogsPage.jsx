@@ -14,6 +14,202 @@ import { useDelayedSkeleton } from "../use-delayed-skeleton.js";
 
 const PAGE_SIZE = 25;
 
+function cleanPath(path) {
+  if (!path || typeof path !== "string") {
+    return "";
+  }
+  return path.split("?")[0].replace(/\/+$/, "") || "/";
+}
+
+export function formatAuditActivity(method, path) {
+  const requestMethod = String(method || "GET").toUpperCase();
+  const requestPath = cleanPath(path);
+
+  if (requestPath === "/api/auth/login") {
+    return "Signed in";
+  }
+  if (requestPath === "/api/auth/logout") {
+    return "Signed out";
+  }
+  if (requestPath === "/api/auth/setup") {
+    return "Set up the owner account";
+  }
+  if (requestPath === "/api/auth/change-pin") {
+    return "Changed a PIN";
+  }
+  if (requestPath === "/api/auth/status") {
+    return "Checked sign-in status";
+  }
+  if (requestPath === "/api/auth/me") {
+    return "Viewed account details";
+  }
+  if (requestPath === "/api/users" || requestPath.startsWith("/api/users/")) {
+    if (requestMethod === "POST") {
+      return "Added a staff account";
+    }
+    if (requestMethod === "PATCH") {
+      return "Updated a staff account";
+    }
+    return "Viewed staff accounts";
+  }
+  if (requestPath.startsWith("/api/products/export")) {
+    return "Exported the product catalog";
+  }
+  if (requestPath.startsWith("/api/products/template")) {
+    return "Downloaded a product template";
+  }
+  if (requestPath.startsWith("/api/products/import")) {
+    return "Imported products";
+  }
+  if (requestPath === "/api/products/low-stock") {
+    return "Viewed low-stock products";
+  }
+  if (requestPath.startsWith("/api/products/barcode/")) {
+    return "Looked up a barcode";
+  }
+  if (requestPath.includes("/options")) {
+    if (requestMethod === "GET") {
+      return "Viewed product selling options";
+    }
+    return "Updated product selling options";
+  }
+  if (requestPath.endsWith("/image") || requestPath.endsWith("/image-url")) {
+    return "Updated a product image";
+  }
+  if (requestPath === "/api/products") {
+    if (requestMethod === "POST") {
+      return "Added a product";
+    }
+    return "Viewed the product catalog";
+  }
+  if (requestPath.startsWith("/api/products/")) {
+    if (requestMethod === "PATCH") {
+      return "Updated a product";
+    }
+    if (requestMethod === "DELETE") {
+      return "Deleted a product";
+    }
+    return "Viewed a product";
+  }
+  if (requestPath === "/api/inventory/stock-in") {
+    return "Added stock";
+  }
+  if (requestPath === "/api/inventory/adjust") {
+    return "Adjusted inventory";
+  }
+  if (requestPath.startsWith("/api/categories")) {
+    if (requestMethod === "POST") {
+      return "Added a product category";
+    }
+    return "Viewed product categories";
+  }
+  if (requestPath.startsWith("/api/suppliers")) {
+    if (requestMethod === "POST") {
+      return "Added a supplier";
+    }
+    return "Viewed suppliers";
+  }
+  if (requestPath.startsWith("/api/units")) {
+    return "Viewed product units";
+  }
+  if (requestPath === "/api/sales/calculate") {
+    return "Calculated a sale total";
+  }
+  if (requestPath.endsWith("/returns")) {
+    return "Processed a return";
+  }
+  if (requestPath === "/api/sales") {
+    if (requestMethod === "POST") {
+      return "Completed a sale";
+    }
+    return "Viewed sales";
+  }
+  if (requestPath.startsWith("/api/sales/")) {
+    return "Viewed sale details";
+  }
+  if (requestPath.includes("/payments")) {
+    return "Recorded a customer payment";
+  }
+  if (requestPath.startsWith("/api/customers")) {
+    if (requestMethod === "POST") {
+      return "Added a customer";
+    }
+    if (requestMethod === "PATCH") {
+      return "Updated a customer";
+    }
+    return "Viewed customer records";
+  }
+  if (requestPath === "/api/shifts/open") {
+    return "Opened a cash drawer shift";
+  }
+  if (requestPath.endsWith("/close")) {
+    return "Closed a cash drawer shift";
+  }
+  if (requestPath.includes("/movements")) {
+    return "Recorded a cash movement";
+  }
+  if (requestPath.startsWith("/api/shifts")) {
+    return "Viewed cash drawer activity";
+  }
+  if (requestPath === "/api/settings") {
+    if (requestMethod === "PATCH") {
+      return "Updated store settings";
+    }
+    return "Viewed store settings";
+  }
+  if (requestPath === "/api/settings/backup") {
+    return "Downloaded a database backup";
+  }
+  if (requestPath === "/api/settings/cloud-sync") {
+    return "Started a cloud backup";
+  }
+  if (requestPath.startsWith("/api/expenses")) {
+    if (requestMethod === "POST") {
+      return "Added an expense";
+    }
+    if (requestMethod === "PATCH") {
+      return "Updated an expense";
+    }
+    if (requestMethod === "DELETE") {
+      return "Deleted an expense";
+    }
+    return "Viewed expenses";
+  }
+  if (requestPath.startsWith("/api/reports")) {
+    return "Viewed reports";
+  }
+  if (requestPath.startsWith("/api/audit-logs")) {
+    return "Viewed the audit log";
+  }
+  if (requestPath === "/api/health" || requestPath === "/api/capabilities") {
+    return "Checked system status";
+  }
+  return "Performed a system action";
+}
+
+export function formatAuditResult(statusCode) {
+  const numericStatus = Number(statusCode);
+  if (numericStatus >= 200 && numericStatus < 300) {
+    return "Completed";
+  }
+  if (numericStatus >= 300 && numericStatus < 400) {
+    return "Redirected";
+  }
+  if (numericStatus === 401 || numericStatus === 403) {
+    return "Access denied";
+  }
+  if (numericStatus === 404) {
+    return "Not found";
+  }
+  if (numericStatus === 429) {
+    return "Too many attempts";
+  }
+  if (numericStatus >= 500) {
+    return "System error";
+  }
+  return "Could not complete";
+}
+
 function getStatusTone(statusCode) {
   if (statusCode >= 500) {
     return "red";
@@ -34,14 +230,14 @@ function getActorLabel(log) {
   return "Anonymous";
 }
 
-function getMethodTone(method) {
-  if (method === "GET") {
-    return "blue";
+function getRoleLabel(role) {
+  if (role === "OWNER") {
+    return "Owner";
   }
-  if (method === "DELETE") {
-    return "red";
+  if (role === "CASHIER") {
+    return "Cashier";
   }
-  return "neutral";
+  return role || "";
 }
 
 export function AuditLogsPage() {
@@ -111,10 +307,10 @@ export function AuditLogsPage() {
         headRow={
           <tr>
             <th className="px-5 py-3">Time</th>
-            <th className="px-5 py-3">Actor</th>
-            <th className="px-5 py-3">Request</th>
-            <th className="px-5 py-3">Status</th>
-            <th className="px-5 py-3">IP address</th>
+            <th className="px-5 py-3">User</th>
+            <th className="px-5 py-3">Activity</th>
+            <th className="px-5 py-3">Result</th>
+            <th className="px-5 py-3">Source</th>
           </tr>
         }
       >
@@ -127,22 +323,27 @@ export function AuditLogsPage() {
               <td className="px-5 py-3">
                 <div className="font-medium">{getActorLabel(log)}</div>
                 {log.actor_role && (
-                  <div className="mt-0.5 text-xs text-[#777777]">{log.actor_role}</div>
+                  <div className="mt-0.5 text-xs text-[#777777]">
+                    {getRoleLabel(log.actor_role)}
+                  </div>
                 )}
               </td>
               <td className="px-5 py-3">
-                <div className="flex items-center gap-2">
-                  <Badge tone={getMethodTone(log.method)}>{log.method}</Badge>
-                  <span className="max-w-[32rem] truncate font-mono text-xs">{log.path}</span>
+                <div className="font-medium">{formatAuditActivity(log.method, log.path)}</div>
+                <div className="mt-0.5 max-w-[36rem] truncate text-xs text-[#777777]">
+                  Technical details: {String(log.method || "GET") + " " + String(log.path || "")}
                 </div>
               </td>
               <td className="px-5 py-3">
                 <Badge tone={getStatusTone(Number(log.status_code))}>
-                  {String(log.status_code)}
+                  {formatAuditResult(log.status_code)}
                 </Badge>
+                <div className="mt-1 text-xs text-[#777777]">
+                  Code {String(log.status_code)}
+                </div>
               </td>
-              <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-[#777777]">
-                {log.ip_address || "—"}
+              <td className="whitespace-nowrap px-5 py-3 text-xs text-[#777777]">
+                {log.ip_address || "Unknown"}
               </td>
             </tr>
           );
