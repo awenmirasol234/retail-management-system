@@ -60,6 +60,15 @@ For each request:
 5. Implement only the requested behavior while following the architecture and specifications below.
 6. Run relevant tests and checks, review the full diff, and report checks, skipped work, and remaining risks.
 
+## Release and Deployment Rules
+
+- Keep the release version synchronized in `backend/package.json`, `backend/package-lock.json`, `frontend/package.json`, `frontend/package-lock.json`, and `frontend/src/version.js`; use semantic versioning for user-visible changes.
+- Treat `frontend/src/version.js` as the displayed application version and keep it separate from the deployment `VITE_BUILD_ID`.
+- Preserve the generated `version.json` and no-cache update check so open browser sessions can detect a newer frontend build.
+- Enforce owner-only operations in backend routes; hiding an action in the frontend is not authorization.
+- When the POS catalog refreshes after a tab becomes visible, reconcile cart prices and warn the cashier before checkout when totals changed.
+- Keep deployment verification in `deploy.py`: pull fast-forward updates, wait for healthy Compose services, and check `/api/health`.
+
 ## Documentation Responsibilities
 
 - Treat this file as persistent agent rules, not as a project overview or detailed specification.
