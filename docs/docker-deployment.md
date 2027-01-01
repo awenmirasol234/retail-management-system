@@ -100,8 +100,9 @@ From the project root on the host running Docker Compose, run:
 python deploy.py
 ```
 
-This pulls the latest published images and runs
-`docker compose up -d --remove-orphans`.
+This pulls the latest published images, updates the backend first, reloads
+Nginx without replacing its container, then updates the frontend. Each service
+is waited on for a healthy status before the deployment continues.
 
 ### Deploying a Specific Release / Tag
 
@@ -129,11 +130,11 @@ IMAGE_TAG=sha-previous docker compose up -d
 
 ## 5. Recreating Services & Upstream Resolution
 
-Nginx resolves `backend:3001` at container startup. When recreating only the backend container, always restart Nginx to refresh DNS resolution:
+Nginx resolves `backend:3001` at container startup. When recreating only the backend container, reload Nginx to refresh DNS resolution without dropping its host port:
 
 ```bash
-docker compose up -d --force-recreate backend
-docker compose restart frontend
+docker compose up -d --no-deps --force-recreate --wait backend
+docker compose exec -T frontend nginx -s reload
 ```
 
 ---
