@@ -68,8 +68,8 @@ export function SetupPage(props) {
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[#F5F5F4] px-4 py-8 select-none">
-      <div className="w-full max-w-md rounded-2xl border border-[#E9E9E9] bg-white p-6 shadow-sm md:p-8">
+    <div className="flex min-h-dvh w-full items-center justify-center bg-[#F5F5F4] px-4 py-4 sm:py-8 select-none">
+      <div className="w-full max-w-md rounded-2xl border border-[#E9E9E9] bg-white p-5 shadow-sm sm:p-6 md:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#171717] text-[#B9F36B] shadow-xs">
             <Store className="h-6 w-6" />
@@ -105,7 +105,7 @@ export function SetupPage(props) {
             required={true}
           />
 
-          <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
             <Input
               label="Security PIN (4-8 digits)"
               type="password"

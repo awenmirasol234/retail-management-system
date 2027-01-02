@@ -116,7 +116,8 @@ describe("Standardized UI primitives & accessibility", function () {
         })
       )
     );
-    expect(html).toContain("md:flex-nowrap");
+    expect(html).toContain("lg:flex-row");
+    expect(html).toContain("xl:flex-nowrap");
     expect(html).toContain("Search");
     expect(html).toContain("All");
   });

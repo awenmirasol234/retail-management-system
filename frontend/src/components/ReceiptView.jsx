@@ -184,7 +184,7 @@ export function ReceiptView(props) {
       {thermalErrorBanner}
       <div
         id="thermal-receipt"
-        className="mx-auto w-full max-w-[400px] rounded-xl border border-[#E9E9E9] bg-white p-5 font-mono text-xs text-[#171717]"
+        className="mx-auto w-full max-w-[400px] rounded-xl border border-[#E9E9E9] bg-white p-3.5 font-mono text-xs text-[#171717] sm:p-5"
       >
         <div className="text-center border-b border-dashed border-[#E9E9E9] pb-3 mb-3 space-y-0.5">
           <div className="text-sm font-bold uppercase">{storeName}</div>
@@ -249,7 +249,7 @@ export function ReceiptView(props) {
         {footerNoteElement}
       </div>
 
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         {directPrintButton}
         <Button
           variant="primary"

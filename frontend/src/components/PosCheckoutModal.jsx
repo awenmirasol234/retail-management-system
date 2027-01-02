@@ -342,7 +342,7 @@ export function PosCheckoutModal(props) {
   }
 
   const productListClass =
-    "divide-y divide-[#E9E9E9] max-h-48 sm:max-h-none sm:flex-1 sm:min-h-0 overflow-y-auto pr-1";
+    "divide-y divide-[#E9E9E9] max-h-48 md:max-h-none md:flex-1 md:min-h-0 overflow-y-auto pr-1";
 
   let discountRows = null;
   if (hasDiscount) {
@@ -625,7 +625,7 @@ export function PosCheckoutModal(props) {
     <form id={formId} onSubmit={handleFormSubmit} className="flex flex-1 min-h-0 flex-col gap-4">
       <ErrorBanner message={props.errorMessage} />
 
-      <div className="grid flex-1 min-h-0 grid-cols-1 sm:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] gap-5 items-stretch">
+      <div className="grid flex-1 min-h-0 grid-cols-1 md:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] gap-4 md:gap-5 items-stretch">
         {leftOrderSummary}
 
         <section
@@ -646,7 +646,7 @@ export function PosCheckoutModal(props) {
             {paymentBody}
           </div>
 
-          <div className="mt-auto flex items-center justify-end gap-2.5 border-t border-[#E9E9E9] pt-3">
+          <div className="mt-auto flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 border-t border-[#E9E9E9] pt-3">
             <Button
               type="button"
               variant="secondary"
@@ -800,7 +800,7 @@ export function PosCheckoutModal(props) {
       onClose={props.onClose}
       title={modalTitle}
       maxWidth="max-w-[820px]"
-      panelClassName="rounded-[18px] sm:h-[580px]"
+      panelClassName="rounded-[18px] md:h-[min(580px,88dvh)]"
       dismissDisabled={Boolean(props.submitting || savingCustomer || paymentStage === "processing")}
     >
       {modalBody}

@@ -352,7 +352,7 @@ export function UserManagementModal(props) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pl-11 sm:shrink-0 sm:pl-0">
+          <div className="flex flex-wrap items-center justify-start gap-2 sm:shrink-0 sm:justify-end">
             <span className="text-2xs font-medium capitalize text-[#777777]">
               {user.role.toLowerCase()}
             </span>

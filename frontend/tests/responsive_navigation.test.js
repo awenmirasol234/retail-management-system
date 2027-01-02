@@ -5,6 +5,10 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { BottomNav } from "../src/components/BottomNav.jsx";
+import { PageLayout } from "../src/components/PageLayout.jsx";
+import { SearchInput } from "../src/components/SearchInput.jsx";
+import { MultiTrendBarChart } from "../src/components/TrendBarChart.jsx";
+import { AuditLogsPage } from "../src/pages/AuditLogsPage.jsx";
 import { PosCheckoutModal } from "../src/components/PosCheckoutModal.jsx";
 import { Sidebar } from "../src/components/Sidebar.jsx";
 import { App } from "../src/App.jsx";
@@ -235,5 +239,62 @@ describe("Responsive navigation & components", function () {
     expect(sidebarHtml).toContain("Inventory &amp; Costs");
     expect(sidebarHtml).toContain("Store &amp; Reports");
     expect(getPageDescription("inventory")).toContain("Manage products");
+  });
+});
+
+describe("Responsive layout breakpoints", function () {
+  it("adapts Sidebar to compact icon rail on small tablets and caps PageLayout width on large monitors", function () {
+    const sidebarHtml = renderToString(
+      React.createElement(Sidebar, {
+        activePage: "pos",
+        currentUser: { full_name: "Maria Santos", role: "OWNER" },
+        onNavigate: function () {}
+      })
+    );
+    expect(sidebarHtml).toContain("w-20 lg:w-60");
+
+    const layoutHtml = renderToString(
+      React.createElement(PageLayout, { scroll: "mobile" }, React.createElement("div", null, "Body"))
+    );
+    expect(layoutHtml).toContain("overflow-y-auto md:overflow-hidden");
+    expect(layoutHtml).toContain("max-w-[1520px]");
+  });
+
+  it("hides SearchInput keyboard shortcut hint below md and adapts checkout and charts for mobile", function () {
+    const searchHtml = renderToString(
+      React.createElement(SearchInput, {
+        value: "",
+        onChange: function () {},
+        shortcutHint: "Ctrl K"
+      })
+    );
+    expect(searchHtml).toContain("hidden -translate-y-1/2");
+    expect(searchHtml).toContain("md:inline-block");
+
+    const checkoutHtml = renderToString(
+      React.createElement(PosCheckoutModal, {
+        open: true,
+        paymentMethod: "CASH",
+        total: 100,
+        amountPaid: "100",
+        onClose: function () {},
+        onSubmit: function () {},
+        onAmountPaidChange: function () {}
+      })
+    );
+    expect(checkoutHtml).toContain("md:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]");
+    expect(checkoutHtml).toContain("flex-col-reverse sm:flex-row");
+
+    const auditHtml = renderToString(React.createElement(AuditLogsPage));
+    expect(auditHtml).toContain("md:hidden");
+    expect(auditHtml).toContain("hidden min-h-0 flex-1 flex-col overflow-hidden");
+
+    const bars = [];
+    for (let i = 1; i <= 15; i = i + 1) {
+      bars.push({ label: "Day " + String(i), shortLabel: String(i), sales: i * 10, profit: i * 3 });
+    }
+    const barChartHtml = renderToString(React.createElement(MultiTrendBarChart, { data: bars }));
+    expect(barChartHtml).toContain("overflow-x-auto");
+    expect(barChartHtml).toContain("min-w-[540px]");
   });
 });

@@ -51,14 +51,13 @@ function DashboardSkeleton(props) {
         <div className="mb-4 sm:mb-5 grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {statCards}
         </div>
-        <div className="mb-4 sm:mb-5 grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3">
-          <div className="h-72 rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5 lg:col-span-2">
+        <div className="mb-4 sm:mb-5 grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
+          <div className="h-72 rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5 lg:col-span-7 xl:col-span-8">
             <Skeleton className="h-4 w-36" />
             <Skeleton className="mt-2 h-3 w-48 max-w-full" />
             <Skeleton className="mt-5 h-48 w-full rounded-xl" />
           </div>
-          <div className="h-72 rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5">
-            <Skeleton className="h-4 w-32" />
+          <div className="h-72 rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5 lg:col-span-5 xl:col-span-4">
             <Skeleton className="mt-2 h-3 w-44 max-w-full" />
             <Skeleton className="mx-auto mt-5 h-44 w-44 rounded-full" />
           </div>
@@ -601,9 +600,9 @@ export function DashboardPage(props) {
           </div>
 
           {/* Equal Height Charts Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
             {/* Sales & Profit Line Chart Card */}
-            <section className="h-full flex flex-col rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5 lg:col-span-2 chart-card-animate">
+            <section className="h-full flex flex-col rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5 lg:col-span-7 xl:col-span-8 chart-card-animate">
               <div className="mb-2">
                 <h3 className="text-sm font-semibold text-[#171717]">Sales &amp; Profit Trend</h3>
                 <p className="text-xs text-[#777777]">Daily performance over time</p>
@@ -612,7 +611,7 @@ export function DashboardPage(props) {
             </section>
 
             {/* Distribution Donut Chart Card */}
-            <section className="h-full flex flex-col rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5 lg:col-span-1 chart-card-animate">
+            <section className="h-full flex flex-col rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5 lg:col-span-5 xl:col-span-4 chart-card-animate">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-[#171717]">Sales Distribution</h3>

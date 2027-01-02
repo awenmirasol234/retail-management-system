@@ -86,13 +86,13 @@ export function StatCard(props) {
 
   return (
     <div className="rounded-2xl border border-[#E9E9E9] bg-white p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="truncate text-xs font-semibold text-[#777777]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 truncate text-xs font-semibold text-[#777777]">
           {props.label}
         </div>
         {trendElement}
       </div>
-      <div className="mt-2 font-mono text-2xl font-bold text-[#171717]">
+      <div className="mt-2 break-words font-mono text-2xl font-bold text-[#171717]">
         {displayedValue}
       </div>
       {footerElement}

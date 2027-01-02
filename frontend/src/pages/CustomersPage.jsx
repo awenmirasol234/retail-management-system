@@ -208,8 +208,9 @@ export function CustomersPage(props) {
         activeSortKey={sortKey}
         sortDirection={sortDirection}
         onSort={handleSort}
+        className="px-3.5 lg:px-5"
       />
-      <th className="hidden px-5 py-3 whitespace-nowrap lg:table-cell">Contact & Address</th>
+      <th className="hidden px-3.5 py-3 whitespace-nowrap lg:table-cell lg:px-5">Contact & Address</th>
       <SortableHeader
         label="Current Utang"
         sortKey="balance"
@@ -217,10 +218,11 @@ export function CustomersPage(props) {
         sortDirection={sortDirection}
         onSort={handleSort}
         align="right"
+        className="px-3.5 lg:px-5"
       />
-      <th className="px-5 py-3 text-right whitespace-nowrap">Credit Limit</th>
-      <th className="px-5 py-3 whitespace-nowrap">Status</th>
-      <th className="px-5 py-3 text-right whitespace-nowrap">Actions</th>
+      <th className="px-3.5 py-3 text-right whitespace-nowrap lg:px-5">Credit Limit</th>
+      <th className="px-3.5 py-3 whitespace-nowrap lg:px-5">Status</th>
+      <th className="px-3.5 py-3 text-right whitespace-nowrap lg:px-5">Actions</th>
     </tr>
   );
 
@@ -355,21 +357,21 @@ export function CustomersPage(props) {
 
       return (
         <tr key={customer.customer_id} className="hover:bg-[#EEEEED]/50 transition-colors">
-          <td className="px-5 py-3.5">
+          <td className="px-3.5 py-3.5 lg:px-5">
             <div className="font-semibold text-[#171717]">{customer.full_name}</div>
           </td>
-          <td className="hidden px-5 py-3.5 text-xs text-[#777777] lg:table-cell">
+          <td className="hidden px-3.5 py-3.5 text-xs text-[#777777] lg:table-cell lg:px-5">
             <div>{phoneDisplay}</div>
             <div className="text-[#777777]/70 max-w-xs truncate">{addressDisplay}</div>
           </td>
-          <td className={"px-5 py-3.5 text-right text-sm " + balanceClass}>
+          <td className={"px-3.5 py-3.5 text-right text-sm lg:px-5 " + balanceClass}>
             {formatPeso(customer.current_balance)}
           </td>
-          <td className="px-5 py-3.5 text-right font-mono text-xs text-[#777777]">
+          <td className="px-3.5 py-3.5 text-right font-mono text-xs text-[#777777] lg:px-5">
             {limitDisplay}
           </td>
-          <td className="px-5 py-3.5">{statusBadge}</td>
-          <td className="px-5 py-3.5 text-right">
+          <td className="px-3.5 py-3.5 lg:px-5">{statusBadge}</td>
+          <td className="px-3.5 py-3.5 text-right lg:px-5">
             <div className="flex items-center justify-end gap-1.5">
               <Button
                 size="sm"
@@ -465,7 +467,7 @@ export function CustomersPage(props) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 border-t border-[#E9E9E9] pt-2.5">
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#E9E9E9] pt-2.5">
             <Button
               size="sm"
               variant={payVariant}
@@ -575,7 +577,7 @@ export function CustomersPage(props) {
                 setCurrentPage(1);
               }}
               placeholder="Search name, phone, address..."
-              className="flex-1 min-w-52"
+              className="w-full sm:w-auto sm:flex-1 sm:min-w-52"
             />
             <Select
               size="sm"
@@ -587,7 +589,7 @@ export function CustomersPage(props) {
                 setSortDirection(parts[1]);
                 setCurrentPage(1);
               }}
-              className="w-44"
+              className="w-full sm:w-44"
             >
               <option value="name:asc">Name (A–Z)</option>
               <option value="name:desc">Name (Z–A)</option>

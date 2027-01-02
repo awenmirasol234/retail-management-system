@@ -88,7 +88,7 @@ describe("PosCheckoutModal two-column redesign", function () {
     expect(html).toContain("Payment Details");
     expect(html).toContain("max-w-[820px]");
     expect(html).toContain("rounded-[18px]");
-    expect(html).toContain("sm:h-[580px]");
+    expect(html).toContain("md:h-[min(580px,88dvh)]");
     expect(html).toContain("2 × Rice 1kg");
     expect(html).toContain("Subtotal");
     expect(html).toContain("Discount");

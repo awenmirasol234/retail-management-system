@@ -24,7 +24,7 @@ export function SearchInput(props) {
     clearButtonClass =
       "absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-[#777777] hover:bg-[#EEEEED] hover:text-[#171717] cursor-pointer transition-colors";
   } else if (!hasValue && props.shortcutHint) {
-    inputSizeClass = "py-2.5 pl-10 pr-20 text-sm";
+    inputSizeClass = "py-2.5 pl-10 pr-3.5 md:pr-20 text-sm";
   }
 
   let computedAriaLabel = "Search";
@@ -64,7 +64,7 @@ export function SearchInput(props) {
     );
   } else if (props.shortcutHint) {
     trailingElement = (
-      <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded border border-[#E9E9E9] bg-[#EEEEED] px-2 py-0.5 font-mono text-tiny text-[#777777]">
+      <span className="pointer-events-none absolute right-3.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#E9E9E9] bg-[#EEEEED] px-2 py-0.5 font-mono text-tiny text-[#777777] md:inline-block">
         {props.shortcutHint}
       </span>
     );

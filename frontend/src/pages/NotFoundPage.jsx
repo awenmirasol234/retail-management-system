@@ -69,7 +69,7 @@ export function NotFoundPage(props) {
   return (
     <PageLayout scroll={true}>
       <div className="flex flex-1 items-center justify-center py-12">
-        <div className="w-full max-w-md rounded-2xl border border-[#E9E9E9] bg-white p-8 text-center shadow-xs sm:p-10">
+        <div className="w-full max-w-md rounded-2xl border border-[#E9E9E9] bg-white p-6 text-center shadow-xs sm:p-10">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEEEED] text-[#171717]">
             <FileQuestion className="h-8 w-8" />
           </div>

@@ -1005,7 +1005,7 @@ export function SettingsPage(props) {
           <div className="text-xs text-[#777777]">
             {saveStatusText}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
             {isDirty && (
               <Button
                 type="button"

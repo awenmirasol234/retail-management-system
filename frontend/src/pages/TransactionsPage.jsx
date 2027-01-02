@@ -362,29 +362,29 @@ export function TransactionsPage(props) {
     tableBody = visibleSales.map(function renderSaleRow(sale) {
       return (
         <tr key={sale.sale_id} className="hover:bg-[#EEEEED]/50 transition-colors">
-          <td className="px-5 py-3.5 font-mono text-sm font-semibold text-[#171717]">
+          <td className="px-3.5 py-3.5 font-mono text-sm font-semibold text-[#171717] lg:px-5">
             #{sale.receipt_number}
           </td>
-          <td className="px-5 py-3.5 font-mono text-xs text-[#777777]">
+          <td className="px-3.5 py-3.5 font-mono text-xs text-[#777777] lg:px-5">
             {formatSmartDateTime(sale.created_at)}
           </td>
-          <td className="px-5 py-3.5">
+          <td className="px-3.5 py-3.5 lg:px-5">
             <Badge tone={getPaymentTone(sale.payment_method)}>
               {getPaymentLabel(sale.payment_method)}
             </Badge>
           </td>
-          <td className="px-5 py-3.5">
+          <td className="px-3.5 py-3.5 lg:px-5">
             <Badge tone={getStatusTone(sale.status)}>
               {getStatusLabel(sale.status)}
             </Badge>
           </td>
-          <td className="px-5 py-3.5 font-mono text-sm font-bold text-[#171717] text-right">
+          <td className="px-3.5 py-3.5 font-mono text-sm font-bold text-[#171717] text-right lg:px-5">
             {formatPeso(sale.total_amount)}
           </td>
-          <td className="px-5 py-3.5 font-mono text-xs text-[#777777] text-right">
+          <td className="hidden px-3.5 py-3.5 font-mono text-xs text-[#777777] text-right lg:table-cell lg:px-5">
             {formatPeso(sale.change_amount)}
           </td>
-          <td className="px-5 py-3.5 text-right">
+          <td className="px-3.5 py-3.5 text-right lg:px-5">
             <Button
               variant="secondary"
               size="sm"
@@ -487,7 +487,7 @@ export function TransactionsPage(props) {
 
     function getTabClass(tabKey) {
       let cls =
-        "flex-1 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ";
+        "flex-1 rounded-lg px-2 py-2 text-2xs sm:px-3 sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ";
       if (activeModalTab === tabKey) {
         cls = cls + "bg-[#171717] text-white font-semibold shadow-2xs";
       } else {
@@ -856,7 +856,7 @@ export function TransactionsPage(props) {
   }
 
   return (
-    <PageLayout>
+    <PageLayout scroll="mobile">
       <PageHeader
         title="Transactions"
         subtitle={getPageDescription("transactions")}
@@ -874,7 +874,7 @@ export function TransactionsPage(props) {
                 setCurrentPage(1);
               }}
               placeholder="Search receipt #..."
-              className="flex-1 min-w-48"
+              className="w-full sm:w-auto sm:flex-1 sm:min-w-48"
             />
             <Select
               size="sm"
@@ -884,7 +884,7 @@ export function TransactionsPage(props) {
                 setStatusFilter(event.target.value);
                 setCurrentPage(1);
               }}
-              className="w-40"
+              className="w-full sm:w-40"
             >
               <option value="ALL">All Statuses</option>
               <option value="COMPLETED">Completed</option>
@@ -927,7 +927,7 @@ export function TransactionsPage(props) {
       {showSalesSkeleton && <span role="status" aria-label="Loading transaction list" className="sr-only">Loading transactions</span>}
 
       {/* Mobile Card List (< md) */}
-      <div className="flex-1 overflow-y-auto space-y-3 md:hidden" aria-busy={!hasLoadedSales && !salesLoadFailed}>
+      <div className="space-y-3 md:hidden" aria-busy={!hasLoadedSales && !salesLoadFailed}>
         {mobileSalesList}
         <Pagination
           totalItems={filteredSales.length}
@@ -945,13 +945,13 @@ export function TransactionsPage(props) {
             stickyHead={true}
             headRow={
               <tr>
-                <th className="px-5 py-3">Receipt</th>
-                <th className="px-5 py-3">Date</th>
-                <th className="px-5 py-3">Payment</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3 text-right">Total</th>
-                <th className="px-5 py-3 text-right">Change</th>
-                <th className="px-5 py-3 text-right">Action</th>
+                <th className="px-3.5 py-3 lg:px-5">Receipt</th>
+                <th className="px-3.5 py-3 lg:px-5">Date</th>
+                <th className="px-3.5 py-3 lg:px-5">Payment</th>
+                <th className="px-3.5 py-3 lg:px-5">Status</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Total</th>
+                <th className="hidden px-3.5 py-3 text-right lg:table-cell lg:px-5">Change</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Action</th>
               </tr>
             }
           >

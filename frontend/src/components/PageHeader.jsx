@@ -40,7 +40,7 @@ export function PageHeader(props) {
   return (
     <div className={containerClass}>
       <div className="min-w-0">
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="text-xl font-bold text-[#171717]">{props.title}</h1>
           {badgeElement}
         </div>

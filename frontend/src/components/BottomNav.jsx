@@ -91,13 +91,13 @@ export function BottomNav(props) {
           aria-label="More navigation"
           className="fixed right-2 bottom-16 left-2 z-40 rounded-2xl border border-white/10 bg-[#171717] p-2 shadow-xl md:hidden"
         >
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-1.5">
             {overflowItems.map(function renderOverflowItem(item) {
               const IconComponent = item.icon;
               const isActive = props.activePage === item.key;
 
               let itemClass =
-                "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] ";
+                "flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] ";
               let ariaCurrent = undefined;
               if (isActive) {
                 ariaCurrent = "page";
@@ -164,7 +164,7 @@ export function BottomNav(props) {
       {overflowPanel}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 flex h-16 border-t border-[#171717] bg-[#171717] select-none md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 flex h-16 pb-[env(safe-area-inset-bottom)] border-t border-[#171717] bg-[#171717] select-none md:hidden"
       >
         <div className={gridClass}>
           {visibleItems.map(function renderBottomItem(item) {

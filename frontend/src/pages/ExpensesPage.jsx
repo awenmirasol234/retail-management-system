@@ -466,9 +466,9 @@ export function ExpensesPage(props) {
               sortDirection={sortDirection}
               onSort={handleSort}
             />
-            <th className="px-5 py-3">Category</th>
-            <th className="px-5 py-3">Description</th>
-            <th className="px-5 py-3">Paid from</th>
+            <th className="px-3.5 py-3 lg:px-5">Category</th>
+            <th className="px-3.5 py-3 lg:px-5">Description</th>
+            <th className="px-3.5 py-3 lg:px-5">Paid from</th>
             <SortableHeader
               label="Amount"
               sortKey="amount"
@@ -476,8 +476,9 @@ export function ExpensesPage(props) {
               sortDirection={sortDirection}
               onSort={handleSort}
               align="right"
+              className="px-3.5 lg:px-5"
             />
-            <th className="px-5 py-3 text-right">Actions</th>
+            <th className="px-3.5 py-3 text-right lg:px-5">Actions</th>
           </tr>
         }
       >
@@ -499,22 +500,22 @@ export function ExpensesPage(props) {
 
   return (
             <tr key={expense.expense_id} className="hover:bg-[#EEEEED]/50">
-              <td className="px-5 py-3.5 font-mono text-xs whitespace-nowrap">
+              <td className="px-3.5 py-3.5 font-mono text-xs whitespace-nowrap lg:px-5">
                 {formatSmartDate(expense.expense_date)}
               </td>
-              <td className="px-5 py-3.5">
+              <td className="px-3.5 py-3.5 lg:px-5">
                 <Badge tone="neutral">{getCategoryLabel(expense.category)}</Badge>
               </td>
-              <td className="px-5 py-3.5 text-sm text-[#171717]">{expense.description}</td>
-              <td className="px-5 py-3.5">
+              <td className="px-3.5 py-3.5 text-sm text-[#171717] lg:px-5">{expense.description}</td>
+              <td className="px-3.5 py-3.5 lg:px-5">
                 <Badge tone={getPaymentTone(expense.payment_method)}>
                   {getPaymentLabel(expense.payment_method)}
                 </Badge>
               </td>
-              <td className="px-5 py-3.5 text-right font-mono text-sm font-bold whitespace-nowrap">
+              <td className="px-3.5 py-3.5 text-right font-mono text-sm font-bold whitespace-nowrap lg:px-5">
                 {formatPeso(expense.amount)}
               </td>
-              <td className="px-5 py-3.5">
+              <td className="px-3.5 py-3.5 lg:px-5">
                 <div className="flex justify-end gap-1.5">
                   <Button
                     size="sm"

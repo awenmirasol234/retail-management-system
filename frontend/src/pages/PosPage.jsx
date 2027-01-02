@@ -1106,7 +1106,7 @@ export function PosPage(props) {
       }
 
       return (
-        <div key={item.key} className="flex items-center gap-3.5 py-3.5">
+        <div key={item.key} className="flex items-center gap-2.5 py-3 sm:gap-3.5 sm:py-3.5">
           <ProductThumb
             imageUrl={item.image_url}
             name={item.product_name}
@@ -1275,7 +1275,7 @@ export function PosPage(props) {
         setErrorBanner("");
       }}
       title={"Current Sale (" + String(cartItems.length) + ")"}
-      size="sm"
+      size="md"
     >
       <div className="flex flex-col space-y-4">
         {cartErrorBanner}
@@ -1432,7 +1432,7 @@ export function PosPage(props) {
     }
 
     rightSideCartPanel = (
-      <aside className="hidden md:flex w-80 xl:w-96 shrink-0 flex-col border-l border-[#E9E9E9] bg-white transition-all duration-200 ease-in-out">
+      <aside className="hidden md:flex w-72 lg:w-80 xl:w-96 shrink-0 flex-col border-l border-[#E9E9E9] bg-white transition-all duration-200 ease-in-out">
         <div className="flex items-center justify-between border-b border-[#E9E9E9] px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2">
             <button
@@ -1476,6 +1476,11 @@ export function PosPage(props) {
     );
   }
 
+  let productGridWrapperClass = "@container flex-1 overflow-y-auto pr-1";
+  if (cartItems.length > 0) {
+    productGridWrapperClass = productGridWrapperClass + " pb-20 md:pb-0";
+  }
+
   return (
     <div className="flex h-full flex-1 overflow-hidden bg-[#F5F5F4]">
       {/* Center Catalog Workspace */}
@@ -1483,7 +1488,7 @@ export function PosPage(props) {
         <PageHeader
           title="Point of Sale"
           subtitle={getPageDescription("pos")}
-          stackOnMobile={true}
+          stackOnMobile={false}
         >
           <div className="flex items-center gap-2 sm:gap-3">
             {shiftButton}
@@ -1535,7 +1540,7 @@ export function PosPage(props) {
         />
 
         {/* Product Grid */}
-        <div className="@container flex-1 overflow-y-auto pr-1">
+        <div className={productGridWrapperClass}>
           {productGridContent}
         </div>
       </div>

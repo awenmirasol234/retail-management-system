@@ -1033,7 +1033,7 @@ export function InventoryPage(props) {
 
       return (
         <tr key={product.product_id} className="hover:bg-[#EEEEED]/50 transition-colors">
-          <td className="px-5 py-3.5">
+          <td className="px-3.5 py-3.5 lg:px-5">
             <div className="flex items-center gap-3.5">
               <ProductThumb imageUrl={product.image_url} name={product.product_name} size="md" bg="white" noBorder={true} />
               <div className="min-w-0">
@@ -1045,19 +1045,19 @@ export function InventoryPage(props) {
               </div>
             </div>
           </td>
-          <td className="px-5 py-3.5 text-xs text-[#777777] whitespace-nowrap">{product.base_unit}</td>
-          <td className="px-5 py-3.5 font-mono text-sm text-[#777777] text-right whitespace-nowrap">
+          <td className="hidden px-3.5 py-3.5 text-xs text-[#777777] whitespace-nowrap lg:table-cell lg:px-5">{product.base_unit}</td>
+          <td className="px-3.5 py-3.5 font-mono text-sm text-[#777777] text-right whitespace-nowrap lg:px-5">
             {formatPeso(product.cost_price)}
           </td>
-          <td className="px-5 py-3.5 font-mono text-sm font-semibold text-[#171717] text-right whitespace-nowrap">
+          <td className="px-3.5 py-3.5 font-mono text-sm font-semibold text-[#171717] text-right whitespace-nowrap lg:px-5">
             {formatPeso(product.selling_price)}
           </td>
-          <td className="px-5 py-3.5 text-right whitespace-nowrap">
+          <td className="px-3.5 py-3.5 text-right whitespace-nowrap lg:px-5">
             <Badge tone={getStockBadgeTone(product)} className="font-mono">
               {stockBadgeLabel}
             </Badge>
           </td>
-          {canWrite && <td className="px-5 py-3.5 text-right whitespace-nowrap">
+          {canWrite && <td className="px-3.5 py-3.5 text-right whitespace-nowrap lg:px-5">
             <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
               <Button
                 variant="soft"
@@ -1271,7 +1271,7 @@ export function InventoryPage(props) {
 
 
   return (
-    <PageLayout>
+    <PageLayout scroll="mobile">
       <PageHeader title="Inventory" subtitle={getPageDescription("inventory")} stackOnMobile={true}>
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <div ref={dataMenuRef} className="relative">
@@ -1292,7 +1292,7 @@ export function InventoryPage(props) {
             {dataMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-full mt-1.5 z-40 w-56 rounded-xl border border-[#E9E9E9] bg-white p-1.5 shadow-lg select-none"
+                className="absolute left-0 top-full mt-1.5 z-40 w-56 rounded-xl border border-[#E9E9E9] bg-white p-1.5 shadow-lg select-none sm:left-auto sm:right-0"
               >
                 {canWrite && (
                   <div>
@@ -1406,7 +1406,7 @@ export function InventoryPage(props) {
               setCurrentPage(1);
             }}
             placeholder="Search products or barcode..."
-            className="flex-1 min-w-56 sm:min-w-64 max-w-md"
+            className="w-full sm:w-auto sm:flex-1 sm:min-w-64 sm:max-w-md"
           />
           <Select
             size="sm"
@@ -1418,7 +1418,7 @@ export function InventoryPage(props) {
               setSortDirection(parts[1]);
               setCurrentPage(1);
             }}
-            className="w-44"
+            className="w-full sm:w-44"
           >
             <option value="name:asc">Name (A–Z)</option>
             <option value="name:desc">Name (Z–A)</option>
@@ -1494,7 +1494,7 @@ export function InventoryPage(props) {
       {showInventorySkeleton && <span role="status" aria-label="Loading inventory" className="sr-only">Loading inventory</span>}
 
       {/* Mobile Product Card List (< md) */}
-      <div className="flex-1 overflow-y-auto space-y-3 md:hidden" aria-busy={!hasLoadedInventory && !inventoryLoadFailed}>
+      <div className="space-y-3 md:hidden" aria-busy={!hasLoadedInventory && !inventoryLoadFailed}>
         {mobileCardsContent}
         <Pagination
           totalItems={sortedProducts.length}
@@ -1518,8 +1518,9 @@ export function InventoryPage(props) {
                   activeSortKey={sortKey}
                   sortDirection={sortDirection}
                   onSort={handleSort}
+                  className="px-3.5 lg:px-5"
                 />
-                <th className="px-5 py-3 whitespace-nowrap">Unit</th>
+                <th className="hidden px-3.5 py-3 whitespace-nowrap lg:table-cell lg:px-5">Unit</th>
                 <SortableHeader
                   label="Cost"
                   sortKey="cost"
@@ -1527,6 +1528,7 @@ export function InventoryPage(props) {
                   sortDirection={sortDirection}
                   onSort={handleSort}
                   align="right"
+                  className="px-3.5 lg:px-5"
                 />
                 <SortableHeader
                   label="Price"
@@ -1535,6 +1537,7 @@ export function InventoryPage(props) {
                   sortDirection={sortDirection}
                   onSort={handleSort}
                   align="right"
+                  className="px-3.5 lg:px-5"
                 />
                 <SortableHeader
                   label="Stock"
@@ -1543,8 +1546,9 @@ export function InventoryPage(props) {
                   sortDirection={sortDirection}
                   onSort={handleSort}
                   align="right"
+                  className="px-3.5 lg:px-5"
                 />
-                {canWrite && <th className="px-5 py-3 text-right whitespace-nowrap">Actions</th>}
+                {canWrite && <th className="px-3.5 py-3 text-right whitespace-nowrap lg:px-5">Actions</th>}
               </tr>
             }
           >

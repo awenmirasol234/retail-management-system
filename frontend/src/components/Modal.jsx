@@ -233,14 +233,14 @@ function OpenModal(props) {
         className={
           "relative z-10 w-full " +
           panelRadiusClass +
-          " bg-white shadow-xl border border-[#E9E9E9] max-h-[92vh] flex flex-col " +
+          " bg-white shadow-xl border border-[#E9E9E9] max-h-[92dvh] flex flex-col " +
           widthClass +
           " " +
           panelAnimClass
         }
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[#E9E9E9] px-5 py-3.5 sm:px-6 sm:py-4">
-          <h2 id={titleId} className="text-base font-semibold text-[#171717]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E9E9E9] px-4 py-3 sm:px-6 sm:py-4">
+          <h2 id={titleId} className="min-w-0 truncate text-base font-semibold text-[#171717]">
             {props.title}
           </h2>
           <button
@@ -249,7 +249,7 @@ function OpenModal(props) {
             disabled={props.dismissDisabled || props.isClosing}
             title="Close"
             aria-label="Close modal"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-[#777777] hover:bg-[#EEEEED] hover:text-[#171717] cursor-pointer transition-colors"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#777777] hover:bg-[#EEEEED] hover:text-[#171717] cursor-pointer transition-colors"
           >
             <X className="h-4 w-4" />
           </button>

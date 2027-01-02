@@ -59,15 +59,15 @@ export function Sidebar(props) {
   if (collapsed) {
     asideClass = asideClass + "w-20";
   } else {
-    asideClass = asideClass + "w-60";
+    asideClass = asideClass + "w-20 lg:w-60";
   }
 
-  let headerClass = "relative flex items-center px-5 py-5";
+  let headerClass = "relative flex items-center justify-center py-5 lg:justify-start lg:px-5";
   let brandNameClass =
-    "text-sm font-bold text-white leading-tight overflow-hidden whitespace-nowrap transition-all duration-200 ease-in-out motion-reduce:transition-none";
-  let brandGroupClass = "flex items-center gap-3";
+    "hidden lg:block text-sm font-bold text-white leading-tight overflow-hidden whitespace-nowrap transition-all duration-200 ease-in-out motion-reduce:transition-none";
+  let brandGroupClass = "flex items-center lg:gap-3";
   let toggleClass =
-    "absolute right-4 rounded-lg p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] cursor-pointer transition-colors";
+    "hidden lg:inline-flex absolute right-4 rounded-lg p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] cursor-pointer transition-colors";
   let toggleTitle = "Collapse sidebar";
   let toggleIcon = <ChevronLeft className="h-4 w-4" />;
   if (collapsed) {
@@ -75,7 +75,7 @@ export function Sidebar(props) {
     brandNameClass = brandNameClass + " max-w-0 max-h-0 opacity-0";
     brandGroupClass = "flex items-center gap-0";
     toggleClass =
-      "rounded-lg p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] cursor-pointer transition-colors";
+      "hidden lg:inline-flex rounded-lg p-1.5 text-[#A3A3A3] hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] cursor-pointer transition-colors";
     toggleTitle = "Expand sidebar";
     toggleIcon = <ChevronRight className="h-4 w-4" />;
   } else {
@@ -190,47 +190,59 @@ export function Sidebar(props) {
         </div>
       );
     } else {
-      drawerElement = <div className="px-3 pb-3">{cashDrawerButton}</div>;
+      drawerElement = (
+        <>
+          <div className="flex justify-center pb-3 lg:hidden">
+            {collapsedDrawerButton}
+          </div>
+          <div className="hidden px-3 pb-3 lg:block">{cashDrawerButton}</div>
+        </>
+      );
     }
   }
 
   let footerElement = null;
-  if (collapsed) {
-    footerElement = (
-      <div className="border-t border-white/10 p-3 flex flex-col items-center gap-2">
-        <div
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white shrink-0"
-          title={displayName + " (" + displayRole + ")"}
-        >
-          {initials}
-        </div>
-        {fullscreenButton}
-        {logoutButton}
-        <div className="text-3xs text-[#777777]" title={"Version " + APP_VERSION}>
-          v{APP_VERSION}
-        </div>
+  const compactFooter = (
+    <div className="border-t border-white/10 p-3 flex flex-col items-center gap-2">
+      <div
+        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white shrink-0"
+        title={displayName + " (" + displayRole + ")"}
+      >
+        {initials}
       </div>
-    );
+      {fullscreenButton}
+      {logoutButton}
+      <div className="text-3xs text-[#777777]" title={"Version " + APP_VERSION}>
+        v{APP_VERSION}
+      </div>
+    </div>
+  );
+
+  if (collapsed) {
+    footerElement = compactFooter;
   } else {
     footerElement = (
-      <div className="border-t border-white/10 px-4 py-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white shrink-0">
-              {initials}
+      <>
+        <div className="lg:hidden">{compactFooter}</div>
+        <div className="hidden border-t border-white/10 px-4 py-3 space-y-2 lg:block">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white shrink-0">
+                {initials}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-white">{displayName}</div>
+                <div className="text-tiny text-[#A3A3A3]">{displayRole}</div>
+              </div>
             </div>
-            <div className="min-w-0">
-              <div className="truncate text-xs font-semibold text-white">{displayName}</div>
-              <div className="text-tiny text-[#A3A3A3]">{displayRole}</div>
+            <div className="flex items-center gap-1 shrink-0">
+              {fullscreenButton}
+              {logoutButton}
             </div>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
-            {fullscreenButton}
-            {logoutButton}
-          </div>
+          <div className="pt-1 text-3xs text-[#777777]">Version {APP_VERSION}</div>
         </div>
-        <div className="pt-1 text-3xs text-[#777777]">Version {APP_VERSION}</div>
-      </div>
+      </>
     );
   }
 
@@ -243,9 +255,12 @@ export function Sidebar(props) {
           let groupHeader = null;
           if (!collapsed) {
             groupHeader = (
-              <div className="px-3 pb-1 text-3xs font-semibold uppercase tracking-wider text-[#777777]">
-                {group.label}
-              </div>
+              <>
+                {groupIndex > 0 && <div className="mx-2 my-1 border-t border-white/10 lg:hidden" />}
+                <div className="hidden px-3 pb-1 text-3xs font-semibold uppercase tracking-wider text-[#777777] lg:block">
+                  {group.label}
+                </div>
+              </>
             );
           } else if (groupIndex > 0) {
             groupHeader = <div className="mx-2 my-1 border-t border-white/10" />;
@@ -258,11 +273,11 @@ export function Sidebar(props) {
                 const IconComponent = item.icon;
                 const isActive = props.activePage === item.key;
                 let itemClass =
-                  "flex w-full items-center rounded-xl text-xs font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] ";
+                  "flex w-full min-h-[40px] items-center rounded-xl text-xs font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] ";
                 if (collapsed) {
                   itemClass = itemClass + "justify-center px-0 py-2.5 ";
                 } else {
-                  itemClass = itemClass + "gap-3 px-3.5 py-2.5 ";
+                  itemClass = itemClass + "justify-center px-0 py-2.5 lg:justify-start lg:gap-3 lg:px-3.5 ";
                 }
 
                 let ariaCurrent = undefined;
@@ -273,7 +288,7 @@ export function Sidebar(props) {
                   itemClass = itemClass + "text-[#A3A3A3] hover:bg-white/5 hover:text-white";
                 }
 
-                let labelSpan = <span>{item.label}</span>;
+                let labelSpan = <span className="hidden lg:inline truncate">{item.label}</span>;
                 if (collapsed) {
                   labelSpan = null;
                 }

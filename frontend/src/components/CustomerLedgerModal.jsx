@@ -95,12 +95,12 @@ export function CustomerLedgerModal(props) {
     );
 
     contentElement = (
-      <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
-        <DataTable headRow={headRow} stickyHead={true}>
-          {transactions.map(function renderTxRow(tx) {
+      <>
+        <div className="space-y-2.5 sm:hidden">
+          {transactions.map(function renderMobileTxCard(tx) {
             let badgeTone = "neutral";
             let badgeLabel = tx.type;
-            let amountClass = "font-mono font-semibold ";
+            let amountClass = "font-mono text-sm font-bold ";
             let amountDisplay = formatPeso(tx.amount);
 
             if (tx.type === "CHARGE") {
@@ -133,27 +133,84 @@ export function CustomerLedgerModal(props) {
             }
 
             return (
-              <tr key={tx.credit_tx_id} className="hover:bg-[#EEEEED]/50 transition-colors">
-                <td className="px-4 py-3 text-xs text-[#171717] whitespace-nowrap">
-                  {formatSmartDateTime(tx.created_at)}
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
+              <div
+                key={tx.credit_tx_id}
+                className="rounded-xl border border-[#E9E9E9] bg-white p-3.5 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
                   <Badge tone={badgeTone}>{badgeLabel}</Badge>
-                </td>
-                <td className={"px-4 py-3 text-right text-xs whitespace-nowrap " + amountClass}>
-                  {amountDisplay}
-                </td>
-                <td className="px-4 py-3 text-xs text-[#777777] whitespace-nowrap">
-                  {cashierDisplay}
-                </td>
-                <td className="px-4 py-3 text-xs text-[#777777] max-w-xs truncate">
-                  {remarksDisplay}
-                </td>
-              </tr>
+                  <span className={amountClass}>{amountDisplay}</span>
+                </div>
+                <div className="text-xs text-[#171717] break-words">{remarksDisplay}</div>
+                <div className="flex items-center justify-between text-2xs text-[#777777]">
+                  <span className="font-mono">{formatSmartDateTime(tx.created_at)}</span>
+                  <span>{cashierDisplay}</span>
+                </div>
+              </div>
             );
           })}
-        </DataTable>
-      </div>
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto rounded-xl border border-[#E9E9E9]">
+          <DataTable headRow={headRow} stickyHead={true}>
+            {transactions.map(function renderTxRow(tx) {
+              let badgeTone = "neutral";
+              let badgeLabel = tx.type;
+              let amountClass = "font-mono font-semibold ";
+              let amountDisplay = formatPeso(tx.amount);
+
+              if (tx.type === "CHARGE") {
+                badgeTone = "amber";
+                badgeLabel = "Utang Charge";
+                amountClass = amountClass + "text-rose-600";
+                amountDisplay = "+" + formatPeso(tx.amount);
+              } else if (tx.type === "PAYMENT") {
+                badgeTone = "green";
+                badgeLabel = "Payment";
+                amountClass = amountClass + "text-emerald-600";
+                amountDisplay = "-" + formatPeso(tx.amount);
+              } else if (tx.type === "RETURN_ADJUSTMENT") {
+                badgeTone = "blue";
+                badgeLabel = "Return Refund";
+                amountClass = amountClass + "text-blue-600";
+                amountDisplay = "-" + formatPeso(tx.amount);
+              }
+
+              let remarksDisplay = "-";
+              if (tx.remarks && tx.remarks.trim().length > 0) {
+                remarksDisplay = tx.remarks;
+              } else if (tx.sale_id) {
+                remarksDisplay = "Sale: " + tx.sale_id;
+              }
+
+              let cashierDisplay = tx.created_by;
+              if (!cashierDisplay) {
+                cashierDisplay = "staff";
+              }
+
+              return (
+                <tr key={tx.credit_tx_id} className="hover:bg-[#EEEEED]/50 transition-colors">
+                  <td className="px-4 py-3 text-xs text-[#171717] whitespace-nowrap">
+                    {formatSmartDateTime(tx.created_at)}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <Badge tone={badgeTone}>{badgeLabel}</Badge>
+                  </td>
+                  <td className={"px-4 py-3 text-right text-xs whitespace-nowrap " + amountClass}>
+                    {amountDisplay}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-[#777777] whitespace-nowrap">
+                    {cashierDisplay}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-[#777777] max-w-xs truncate">
+                    {remarksDisplay}
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
+        </div>
+      </>
     );
   }
 

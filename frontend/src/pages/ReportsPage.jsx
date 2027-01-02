@@ -24,6 +24,7 @@ import { getPageDescription } from "../navigation.js";
 import { Badge } from "../components/Badge.jsx";
 import { Button } from "../components/Button.jsx";
 import { DataTable } from "../components/DataTable.jsx";
+import { EmptyState } from "../components/EmptyState.jsx";
 import { ErrorBanner } from "../components/ErrorBanner.jsx";
 import { FormActions } from "../components/FormActions.jsx";
 import { Input } from "../components/Input.jsx";
@@ -433,6 +434,7 @@ export function ReportsPage(props) {
     const paginatedDaily = paginateItems(dailyRows, currentPage, 25);
     const visibleDailyRows = paginatedDaily.items;
     let dailyRowsContent = null;
+    let dailyMobileContent = null;
     if (visibleDailyRows.length === 0) {
       dailyRowsContent = (
         <TableEmptyRow
@@ -442,15 +444,42 @@ export function ReportsPage(props) {
           secondaryAction={dateEmptySecondaryAction}
         />
       );
+      dailyMobileContent = (
+        <EmptyState
+          message="No sales in this date range."
+          action={dateEmptyPrimaryAction}
+          secondaryAction={dateEmptySecondaryAction}
+        />
+      );
     } else {
       dailyRowsContent = visibleDailyRows.map(function (row) {
         return (
           <tr key={row.date} className="hover:bg-[#EEEEED]/40 transition-colors">
-            <td className="px-5 py-3.5 font-mono text-sm font-medium text-[#171717]">{formatSmartDate(row.date)}</td>
-            <td className="px-5 py-3.5 font-mono text-sm text-[#777777] text-right">{row.sale_count}</td>
-            <td className="px-5 py-3.5 font-mono text-sm font-semibold text-[#171717] text-right">{formatPeso(row.gross_sales)}</td>
-            <td className="px-5 py-3.5 font-mono text-sm font-semibold text-emerald-700 text-right">{formatPeso(row.profit)}</td>
+            <td className="px-3.5 py-3.5 font-mono text-sm font-medium text-[#171717] lg:px-5">{formatSmartDate(row.date)}</td>
+            <td className="px-3.5 py-3.5 font-mono text-sm text-[#777777] text-right lg:px-5">{row.sale_count}</td>
+            <td className="px-3.5 py-3.5 font-mono text-sm font-semibold text-[#171717] text-right lg:px-5">{formatPeso(row.gross_sales)}</td>
+            <td className="px-3.5 py-3.5 font-mono text-sm font-semibold text-emerald-700 text-right lg:px-5">{formatPeso(row.profit)}</td>
           </tr>
+        );
+      });
+      dailyMobileContent = visibleDailyRows.map(function renderDailyCard(row) {
+        return (
+          <div key={row.date} className="px-4 py-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-xs font-semibold text-[#171717]">{formatSmartDate(row.date)}</span>
+              <span className="font-mono text-xs text-[#777777]">{String(row.sale_count) + " orders"}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <div>
+                <div className="text-2xs text-[#777777]">Gross Sales</div>
+                <div className="font-mono font-semibold text-[#171717]">{formatPeso(row.gross_sales)}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-2xs text-[#777777]">Profit</div>
+                <div className="font-mono font-semibold text-emerald-700">{formatPeso(row.profit)}</div>
+              </div>
+            </div>
+          </div>
         );
       });
     }
@@ -473,17 +502,20 @@ export function ReportsPage(props) {
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white">
-          <div className="border-b border-[#E9E9E9] px-5 py-3.5 text-sm font-semibold text-[#171717]">
+          <div className="border-b border-[#E9E9E9] px-4 py-3.5 text-sm font-semibold text-[#171717] sm:px-5">
             Daily Sales Breakdown
           </div>
-          <div className="overflow-x-auto">
+          <div className="divide-y divide-[#E9E9E9] md:hidden">
+            {dailyMobileContent}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <DataTable
               headRow={
                 <tr>
-                  <th className="px-5 py-3">Date</th>
-                  <th className="px-5 py-3 text-right">Orders</th>
-                  <th className="px-5 py-3 text-right">Gross Sales</th>
-                  <th className="px-5 py-3 text-right">Profit</th>
+                  <th className="px-3.5 py-3 lg:px-5">Date</th>
+                  <th className="px-3.5 py-3 text-right lg:px-5">Orders</th>
+                  <th className="px-3.5 py-3 text-right lg:px-5">Gross Sales</th>
+                  <th className="px-3.5 py-3 text-right lg:px-5">Profit</th>
                 </tr>
               }
             >
@@ -508,6 +540,7 @@ export function ReportsPage(props) {
     const visibleTopProducts = paginatedTopProducts.items;
 
     let productRowsContent = null;
+    let productMobileContent = null;
     if (visibleTopProducts.length === 0) {
       let productEmptyMsg = "No product sales in this date range.";
       let productEmptyAction = expandDateRangeAction;
@@ -529,33 +562,64 @@ export function ReportsPage(props) {
           action={productEmptyAction}
         />
       );
+      productMobileContent = (
+        <EmptyState
+          message={productEmptyMsg}
+          action={productEmptyAction}
+        />
+      );
     } else {
       productRowsContent = visibleTopProducts.map(function (item) {
         return (
           <tr key={item.product_id} className="hover:bg-[#EEEEED]/40 transition-colors">
-            <td className="px-5 py-3.5 text-sm font-medium text-[#171717]">
+            <td className="px-3.5 py-3.5 text-sm font-medium text-[#171717] lg:px-5">
               <div className="flex items-center gap-3">
                 <ProductThumb imageUrl={item.image_url} name={item.product_name} size="sm" bg="white" />
                 <span className="truncate">{item.product_name}</span>
               </div>
             </td>
-            <td className="px-5 py-3.5 font-mono text-sm text-[#777777] text-right">
+            <td className="px-3.5 py-3.5 font-mono text-sm text-[#777777] text-right lg:px-5">
               {formatQuantityWithUnit(item.quantity_sold, item.base_unit)}
             </td>
-            <td className="px-5 py-3.5 font-mono text-sm font-semibold text-[#171717] text-right">
+            <td className="px-3.5 py-3.5 font-mono text-sm font-semibold text-[#171717] text-right lg:px-5">
               {formatPeso(item.revenue)}
             </td>
-            <td className="px-5 py-3.5 font-mono text-sm font-semibold text-emerald-700 text-right">
+            <td className="px-3.5 py-3.5 font-mono text-sm font-semibold text-emerald-700 text-right lg:px-5">
               {formatPeso(item.profit)}
             </td>
           </tr>
+        );
+      });
+      productMobileContent = visibleTopProducts.map(function renderProductMobileCard(item) {
+        return (
+          <div key={item.product_id} className="px-4 py-3.5 space-y-2.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <ProductThumb imageUrl={item.image_url} name={item.product_name} size="sm" bg="white" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold text-[#171717]">{item.product_name}</div>
+                <div className="font-mono text-xs text-[#777777]">
+                  {formatQuantityWithUnit(item.quantity_sold, item.base_unit)} sold
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <div>
+                <div className="text-2xs text-[#777777]">Revenue</div>
+                <div className="font-mono font-semibold text-[#171717]">{formatPeso(item.revenue)}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-2xs text-[#777777]">Gross Profit</div>
+                <div className="font-mono font-semibold text-emerald-700">{formatPeso(item.profit)}</div>
+              </div>
+            </div>
+          </div>
         );
       });
     }
 
     activeTabContent = (
       <section className="overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white">
-        <div className="flex flex-wrap items-center justify-between border-b border-[#E9E9E9] px-5 py-3.5 gap-2">
+        <div className="flex flex-wrap items-center justify-between border-b border-[#E9E9E9] px-4 py-3.5 gap-2.5 sm:px-5">
           <div className="text-sm font-semibold text-[#171717]">Product Performance</div>
           <SearchInput
             size="sm"
@@ -565,17 +629,20 @@ export function ReportsPage(props) {
               setSearchTerm(val);
               setCurrentPage(1);
             }}
-            className="w-48 sm:w-60"
+            className="w-full sm:w-60"
           />
         </div>
-        <div className="overflow-x-auto">
+        <div className="divide-y divide-[#E9E9E9] md:hidden">
+          {productMobileContent}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <DataTable
             headRow={
               <tr>
-                <th className="px-5 py-3">Product Name</th>
-                <th className="px-5 py-3 text-right">Quantity Sold</th>
-                <th className="px-5 py-3 text-right">Revenue</th>
-                <th className="px-5 py-3 text-right">Gross Profit</th>
+                <th className="px-3.5 py-3 lg:px-5">Product Name</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Quantity Sold</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Revenue</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Gross Profit</th>
               </tr>
             }
           >
@@ -593,6 +660,7 @@ export function ReportsPage(props) {
     );
   } else if (activeTab === "CATEGORIES") {
     let categorySalesContent = null;
+    let categoryMobileContent = null;
     if (categorySales.length === 0) {
       categorySalesContent = (
         <TableEmptyRow
@@ -601,32 +669,61 @@ export function ReportsPage(props) {
           action={dateEmptyPrimaryAction}
         />
       );
+      categoryMobileContent = (
+        <EmptyState
+          message="No category sales in this date range."
+          action={dateEmptyPrimaryAction}
+        />
+      );
     } else {
       categorySalesContent = categorySales.map(function (cat) {
         return (
           <tr key={cat.category_id} className="hover:bg-[#EEEEED]/40 transition-colors">
-            <td className="px-5 py-3.5 text-sm font-medium text-[#171717]">{cat.category_name}</td>
-            <td className="px-5 py-3.5 font-mono text-sm text-[#777777] text-right">{formatQuantity(cat.quantity_sold)}</td>
-            <td className="px-5 py-3.5 font-mono text-sm font-semibold text-[#171717] text-right">{formatPeso(cat.revenue)}</td>
-            <td className="px-5 py-3.5 font-mono text-sm font-semibold text-emerald-700 text-right">{formatPeso(cat.profit)}</td>
+            <td className="px-3.5 py-3.5 text-sm font-medium text-[#171717] lg:px-5">{cat.category_name}</td>
+            <td className="px-3.5 py-3.5 font-mono text-sm text-[#777777] text-right lg:px-5">{formatQuantity(cat.quantity_sold)}</td>
+            <td className="px-3.5 py-3.5 font-mono text-sm font-semibold text-[#171717] text-right lg:px-5">{formatPeso(cat.revenue)}</td>
+            <td className="px-3.5 py-3.5 font-mono text-sm font-semibold text-emerald-700 text-right lg:px-5">{formatPeso(cat.profit)}</td>
           </tr>
+        );
+      });
+      categoryMobileContent = categorySales.map(function renderCatMobile(cat) {
+        return (
+          <div key={cat.category_id} className="px-4 py-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-sm font-semibold text-[#171717]">{cat.category_name}</span>
+              <span className="font-mono text-xs text-[#777777]">{formatQuantity(cat.quantity_sold)} sold</span>
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <div>
+                <div className="text-2xs text-[#777777]">Revenue</div>
+                <div className="font-mono font-semibold text-[#171717]">{formatPeso(cat.revenue)}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-2xs text-[#777777]">Profit</div>
+                <div className="font-mono font-semibold text-emerald-700">{formatPeso(cat.profit)}</div>
+              </div>
+            </div>
+          </div>
         );
       });
     }
 
     activeTabContent = (
       <section className="overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white">
-        <div className="border-b border-[#E9E9E9] px-5 py-3.5 text-sm font-semibold text-[#171717]">
+        <div className="border-b border-[#E9E9E9] px-4 py-3.5 text-sm font-semibold text-[#171717] sm:px-5">
           Sales by Category
         </div>
-        <div className="overflow-x-auto">
+        <div className="divide-y divide-[#E9E9E9] md:hidden">
+          {categoryMobileContent}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <DataTable
             headRow={
               <tr>
-                <th className="px-5 py-3">Category</th>
-                <th className="px-5 py-3 text-right">Total Quantity Sold</th>
-                <th className="px-5 py-3 text-right">Revenue</th>
-                <th className="px-5 py-3 text-right">Profit</th>
+                <th className="px-3.5 py-3 lg:px-5">Category</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Total Quantity Sold</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Revenue</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Profit</th>
               </tr>
             }
           >
@@ -696,6 +793,7 @@ export function ReportsPage(props) {
     const visibleMovements = paginatedMovements.items;
 
     let movementsRowsContent = null;
+    let movementsMobileContent = null;
     if (visibleMovements.length === 0) {
       const hasMovementFilters = filterType !== "ALL" || searchTerm.trim().length > 0;
       let movementEmptyMsg = "No stock movements in this date range.";
@@ -719,6 +817,12 @@ export function ReportsPage(props) {
           action={movementEmptyAction}
         />
       );
+      movementsMobileContent = (
+        <EmptyState
+          message={movementEmptyMsg}
+          action={movementEmptyAction}
+        />
+      );
     } else {
       movementsRowsContent = visibleMovements.map(function (tx) {
         let badgeTone = "amber";
@@ -730,10 +834,10 @@ export function ReportsPage(props) {
           badgeTone = "red";
         }
 
-        let quantityClass = "px-5 py-3.5 font-mono text-sm font-semibold text-right text-[#171717]";
+        let quantityClass = "px-3.5 py-3.5 font-mono text-sm font-semibold text-right text-[#171717] lg:px-5";
         let quantityPrefix = "";
         if (Number(tx.quantity) > 0) {
-          quantityClass = "px-5 py-3.5 font-mono text-sm font-semibold text-right text-emerald-700";
+          quantityClass = "px-3.5 py-3.5 font-mono text-sm font-semibold text-right text-emerald-700 lg:px-5";
           quantityPrefix = "+";
         }
 
@@ -751,9 +855,9 @@ export function ReportsPage(props) {
 
         return (
           <tr key={tx.transaction_id} className="hover:bg-[#EEEEED]/40 transition-colors">
-            <td className="px-5 py-3.5 font-mono text-xs text-[#777777]">{formatSmartDateTime(tx.created_at)}</td>
-            <td className="px-5 py-3.5 text-sm font-medium text-[#171717]">{tx.product_name}</td>
-            <td className="px-5 py-3.5">
+            <td className="px-3.5 py-3.5 font-mono text-xs text-[#777777] lg:px-5">{formatSmartDateTime(tx.created_at)}</td>
+            <td className="px-3.5 py-3.5 text-sm font-medium text-[#171717] lg:px-5">{tx.product_name}</td>
+            <td className="px-3.5 py-3.5 lg:px-5">
               <Badge tone={badgeTone}>
                 {getMovementTypeLabel(tx.transaction_type)}
               </Badge>
@@ -761,21 +865,70 @@ export function ReportsPage(props) {
             <td className={quantityClass}>
               {quantityPrefix}{formatQuantityWithUnit(tx.quantity, tx.base_unit)}
             </td>
-            <td className="px-5 py-3.5 text-xs text-[#777777]">
+            <td className="px-3.5 py-3.5 text-xs text-[#777777] lg:px-5">
               {supplierPrefix}
               {remarksDisplay}
             </td>
-            <td className="px-5 py-3.5 font-mono text-xs text-[#777777]">{tx.created_by}</td>
+            <td className="px-3.5 py-3.5 font-mono text-xs text-[#777777] lg:px-5">{tx.created_by}</td>
           </tr>
+        );
+      });
+      movementsMobileContent = visibleMovements.map(function renderMovementMobile(tx) {
+        let badgeTone = "amber";
+        if (tx.transaction_type === "STOCK_IN") {
+          badgeTone = "green";
+        } else if (tx.transaction_type === "SALE") {
+          badgeTone = "blue";
+        } else if (tx.transaction_type === "DAMAGED" || tx.transaction_type === "EXPIRED") {
+          badgeTone = "red";
+        }
+
+        let qtyColor = "font-mono text-sm font-semibold text-[#171717]";
+        let quantityPrefix = "";
+        if (Number(tx.quantity) > 0) {
+          qtyColor = "font-mono text-sm font-semibold text-emerald-700";
+          quantityPrefix = "+";
+        }
+
+        let remarksDisplay = "—";
+        if (tx.remarks) {
+          remarksDisplay = tx.remarks;
+        } else if (tx.reference_number) {
+          remarksDisplay = tx.reference_number;
+        }
+        if (tx.supplier_name) {
+          remarksDisplay = tx.supplier_name + " - " + remarksDisplay;
+        }
+
+        return (
+          <div key={tx.transaction_id} className="px-4 py-3.5 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold text-[#171717]">{tx.product_name}</div>
+                <div className="mt-0.5 font-mono text-2xs text-[#777777]">
+                  {formatSmartDateTime(tx.created_at)}
+                </div>
+              </div>
+              <Badge tone={badgeTone} className="shrink-0">
+                {getMovementTypeLabel(tx.transaction_type)}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="truncate text-[#777777]">{remarksDisplay}</span>
+              <span className={qtyColor + " shrink-0"}>
+                {quantityPrefix}{formatQuantityWithUnit(tx.quantity, tx.base_unit)}
+              </span>
+            </div>
+          </div>
         );
       });
     }
 
     activeTabContent = (
       <section className="overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white">
-        <div className="flex flex-wrap items-center justify-between border-b border-[#E9E9E9] px-5 py-3.5 gap-2">
+        <div className="flex flex-wrap items-center justify-between border-b border-[#E9E9E9] px-4 py-3.5 gap-2.5 sm:px-5">
           <div className="text-sm font-semibold text-[#171717]">Inventory Movements</div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Select
               size="sm"
               ariaLabel="Filter movement type"
@@ -784,6 +937,7 @@ export function ReportsPage(props) {
                 setFilterType(e.target.value);
                 setCurrentPage(1);
               }}
+              className="w-full sm:w-auto"
             >
               <option value="ALL">All Types</option>
               <option value="STOCK_IN">Stock In</option>
@@ -801,20 +955,23 @@ export function ReportsPage(props) {
                 setSearchTerm(val);
                 setCurrentPage(1);
               }}
-              className="w-44 sm:w-56"
+              className="w-full sm:w-56"
             />
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="divide-y divide-[#E9E9E9] md:hidden">
+          {movementsMobileContent}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <DataTable
             headRow={
               <tr>
-                <th className="px-5 py-3">Date / Time</th>
-                <th className="px-5 py-3">Product</th>
-                <th className="px-5 py-3">Type</th>
-                <th className="px-5 py-3 text-right">Quantity</th>
-                <th className="px-5 py-3">Reference / Remarks</th>
-                <th className="px-5 py-3">User</th>
+                <th className="px-3.5 py-3 lg:px-5">Date / Time</th>
+                <th className="px-3.5 py-3 lg:px-5">Product</th>
+                <th className="px-3.5 py-3 lg:px-5">Type</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Quantity</th>
+                <th className="px-3.5 py-3 lg:px-5">Reference / Remarks</th>
+                <th className="px-3.5 py-3 lg:px-5">User</th>
               </tr>
             }
           >
@@ -842,6 +999,7 @@ export function ReportsPage(props) {
     const visibleTransactions = paginatedTransactions.items;
 
     let transactionRowsContent = null;
+    let transactionMobileContent = null;
     if (visibleTransactions.length === 0) {
       const hasTxFilters = filterType !== "ALL" || searchTerm.trim().length > 0;
       let txEmptyMsg = "No completed transactions in this date range.";
@@ -868,6 +1026,13 @@ export function ReportsPage(props) {
           secondaryAction={txSecondaryAction}
         />
       );
+      transactionMobileContent = (
+        <EmptyState
+          message={txEmptyMsg}
+          action={txEmptyAction}
+          secondaryAction={txSecondaryAction}
+        />
+      );
     } else {
       transactionRowsContent = visibleTransactions.map(function (sale) {
         let paymentBadgeTone = "blue";
@@ -879,28 +1044,51 @@ export function ReportsPage(props) {
 
         return (
           <tr key={sale.sale_id} className="hover:bg-[#EEEEED]/40 transition-colors">
-            <td className="px-5 py-3.5 font-mono text-sm font-semibold text-[#171717]">#{sale.receipt_number}</td>
-            <td className="px-5 py-3.5 font-mono text-xs text-[#777777]">{formatSmartDateTime(sale.created_at)}</td>
-            <td className="px-5 py-3.5">
+            <td className="px-3.5 py-3.5 font-mono text-sm font-semibold text-[#171717] lg:px-5">#{sale.receipt_number}</td>
+            <td className="px-3.5 py-3.5 font-mono text-xs text-[#777777] lg:px-5">{formatSmartDateTime(sale.created_at)}</td>
+            <td className="px-3.5 py-3.5 lg:px-5">
               <Badge tone={paymentBadgeTone}>
                 {getPaymentMethodLabel(sale.payment_method)}
               </Badge>
             </td>
-            <td className="px-5 py-3.5 font-mono text-sm text-[#777777] text-right">{sale.items_count}</td>
-            <td className="px-5 py-3.5 font-mono text-sm text-[#777777] text-right">{formatPeso(sale.subtotal_amount)}</td>
-            <td className="px-5 py-3.5 font-mono text-sm text-[#777777] text-right">{formatPeso(sale.discount_amount)}</td>
-            <td className="px-5 py-3.5 font-mono text-sm font-bold text-[#171717] text-right">{formatPeso(sale.total_amount)}</td>
-            <td className="px-5 py-3.5 font-mono text-xs text-[#777777]">{sale.created_by}</td>
+            <td className="px-3.5 py-3.5 font-mono text-sm text-[#777777] text-right lg:px-5">{sale.items_count}</td>
+            <td className="hidden px-3.5 py-3.5 font-mono text-sm text-[#777777] text-right lg:table-cell lg:px-5">{formatPeso(sale.subtotal_amount)}</td>
+            <td className="hidden px-3.5 py-3.5 font-mono text-sm text-[#777777] text-right lg:table-cell lg:px-5">{formatPeso(sale.discount_amount)}</td>
+            <td className="px-3.5 py-3.5 font-mono text-sm font-bold text-[#171717] text-right lg:px-5">{formatPeso(sale.total_amount)}</td>
+            <td className="px-3.5 py-3.5 font-mono text-xs text-[#777777] lg:px-5">{sale.created_by}</td>
           </tr>
+        );
+      });
+      transactionMobileContent = visibleTransactions.map(function renderTxMobile(sale) {
+        let paymentBadgeTone = "blue";
+        if (sale.payment_method === "CASH") {
+          paymentBadgeTone = "green";
+        } else if (sale.payment_method === "CREDIT") {
+          paymentBadgeTone = "amber";
+        }
+        return (
+          <div key={sale.sale_id} className="px-4 py-3.5 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-mono text-sm font-bold text-[#171717]">#{sale.receipt_number}</div>
+                <div className="font-mono text-2xs text-[#777777]">{formatSmartDateTime(sale.created_at)}</div>
+              </div>
+              <Badge tone={paymentBadgeTone}>{getPaymentMethodLabel(sale.payment_method)}</Badge>
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#777777]">{String(sale.items_count) + " items · " + sale.created_by}</span>
+              <span className="font-mono text-sm font-bold text-[#171717]">{formatPeso(sale.total_amount)}</span>
+            </div>
+          </div>
         );
       });
     }
 
     activeTabContent = (
       <section className="overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white">
-        <div className="flex flex-wrap items-center justify-between border-b border-[#E9E9E9] px-5 py-3.5 gap-2">
+        <div className="flex flex-wrap items-center justify-between border-b border-[#E9E9E9] px-4 py-3.5 gap-2.5 sm:px-5">
           <div className="text-sm font-semibold text-[#171717]">Completed Transactions</div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Select
               size="sm"
               ariaLabel="Filter payment method"
@@ -909,6 +1097,7 @@ export function ReportsPage(props) {
                 setFilterType(e.target.value);
                 setCurrentPage(1);
               }}
+              className="w-full sm:w-auto"
             >
               <option value="ALL">All Methods</option>
               <option value="CASH">Cash</option>
@@ -922,22 +1111,25 @@ export function ReportsPage(props) {
                 setSearchTerm(val);
                 setCurrentPage(1);
               }}
-              className="w-40 sm:w-52"
+              className="w-full sm:w-52"
             />
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="divide-y divide-[#E9E9E9] md:hidden">
+          {transactionMobileContent}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <DataTable
             headRow={
               <tr>
-                <th className="px-5 py-3">Receipt #</th>
-                <th className="px-5 py-3">Date / Time</th>
-                <th className="px-5 py-3">Payment Method</th>
-                <th className="px-5 py-3 text-right">Items</th>
-                <th className="px-5 py-3 text-right">Subtotal</th>
-                <th className="px-5 py-3 text-right">Discount</th>
-                <th className="px-5 py-3 text-right">Total Amount</th>
-                <th className="px-5 py-3">Cashier</th>
+                <th className="px-3.5 py-3 lg:px-5">Receipt #</th>
+                <th className="px-3.5 py-3 lg:px-5">Date / Time</th>
+                <th className="px-3.5 py-3 lg:px-5">Payment Method</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Items</th>
+                <th className="hidden px-3.5 py-3 text-right lg:table-cell lg:px-5">Subtotal</th>
+                <th className="hidden px-3.5 py-3 text-right lg:table-cell lg:px-5">Discount</th>
+                <th className="px-3.5 py-3 text-right lg:px-5">Total Amount</th>
+                <th className="px-3.5 py-3 lg:px-5">Cashier</th>
               </tr>
             }
           >
@@ -960,7 +1152,7 @@ export function ReportsPage(props) {
       <PageHeader title="Reports" subtitle={getPageDescription("reports")} className="shrink-0">
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Shortcut Chips */}
-          <div className="flex items-center gap-1 rounded-xl border border-[#E9E9E9] bg-white p-1 shadow-xs">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E9E9E9] bg-white p-1 shadow-xs">
             <button
               type="button"
               onClick={function () {

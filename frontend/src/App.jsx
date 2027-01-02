@@ -333,7 +333,7 @@ function AuthenticatedApp(props) {
   // Initial SSR or loading check
   if (!authChecked) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#F5F5F4] text-[#171717]">
+      <div className="flex h-dvh w-full items-center justify-center bg-[#F5F5F4] text-[#171717]">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#171717] text-[#B9F36B]">
             <Store className="h-5 w-5" />
@@ -515,7 +515,7 @@ function AuthenticatedApp(props) {
   }
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#F5F5F4] md:flex-row">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#F5F5F4] md:flex-row">
       <MobileHeader
         currentUser={currentUser}
         activeShift={activeShift}
@@ -536,7 +536,7 @@ function AuthenticatedApp(props) {
         onOpenShiftModal={openShiftHandler}
       />
 
-      <main className="flex flex-1 overflow-hidden pb-16 md:pb-0">
+      <main className="flex min-w-0 flex-1 overflow-hidden pb-16 md:pb-0">
         <Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center bg-[#F5F5F4] text-sm text-[#777777]">
@@ -603,7 +603,7 @@ export function UpdatePrompt(props) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 right-4 z-50 flex items-center gap-3 rounded-xl border border-[#262626] bg-[#171717] px-3.5 py-2.5 text-xs font-medium text-white shadow-lg md:bottom-4"
+      className="fixed bottom-20 left-4 right-4 z-50 flex items-center justify-between gap-3 rounded-xl border border-[#262626] bg-[#171717] px-3.5 py-2.5 text-xs font-medium text-white shadow-lg sm:left-auto sm:right-4 md:bottom-4"
     >
       <span>New update available</span>
       <button

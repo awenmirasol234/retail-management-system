@@ -285,11 +285,18 @@ export function AuditLogsPage() {
   }, [currentPage]);
 
   let content = null;
+  let mobileContent = null;
   if (showSkeleton) {
     content = (
       <div className="p-5">
         <Skeleton className="h-5 w-full" />
         <Skeleton className="mt-4 h-5 w-full" />
+        <Skeleton className="mt-4 h-5 w-4/5" />
+      </div>
+    );
+    mobileContent = (
+      <div className="rounded-2xl border border-[#E9E9E9] bg-white p-5">
+        <Skeleton className="h-5 w-full" />
         <Skeleton className="mt-4 h-5 w-4/5" />
       </div>
     );
@@ -300,27 +307,28 @@ export function AuditLogsPage() {
         description="Requests made through the store API will appear here."
       />
     );
+    mobileContent = content;
   } else {
     content = (
       <DataTable
         stickyHead={true}
         headRow={
           <tr>
-            <th className="px-5 py-3">Time</th>
-            <th className="px-5 py-3">User</th>
-            <th className="px-5 py-3">Activity</th>
-            <th className="px-5 py-3">Result</th>
-            <th className="px-5 py-3">Source</th>
+            <th className="px-3.5 py-3 lg:px-5">Time</th>
+            <th className="px-3.5 py-3 lg:px-5">User</th>
+            <th className="px-3.5 py-3 lg:px-5">Activity</th>
+            <th className="px-3.5 py-3 lg:px-5">Result</th>
+            <th className="hidden px-3.5 py-3 lg:table-cell lg:px-5">Source</th>
           </tr>
         }
       >
         {logs.map(function renderAuditLog(log) {
           return (
             <tr key={log.audit_log_id} className="text-sm text-[#171717]">
-              <td className="whitespace-nowrap px-5 py-3 text-xs text-[#777777]">
+              <td className="whitespace-nowrap px-3.5 py-3 text-xs text-[#777777] lg:px-5">
                 {formatSmartDateTime(log.created_at)}
               </td>
-              <td className="px-5 py-3">
+              <td className="px-3.5 py-3 lg:px-5">
                 <div className="font-medium">{getActorLabel(log)}</div>
                 {log.actor_role && (
                   <div className="mt-0.5 text-xs text-[#777777]">
@@ -328,13 +336,13 @@ export function AuditLogsPage() {
                   </div>
                 )}
               </td>
-              <td className="px-5 py-3">
+              <td className="px-3.5 py-3 lg:px-5">
                 <div className="font-medium">{formatAuditActivity(log.method, log.path)}</div>
-                <div className="mt-0.5 max-w-[36rem] truncate text-xs text-[#777777]">
+                <div className="mt-0.5 max-w-[14rem] md:max-w-[16rem] lg:max-w-md xl:max-w-xl truncate text-xs text-[#777777]">
                   Technical details: {String(log.method || "GET") + " " + String(log.path || "")}
                 </div>
               </td>
-              <td className="px-5 py-3">
+              <td className="px-3.5 py-3 lg:px-5">
                 <Badge tone={getStatusTone(Number(log.status_code))}>
                   {formatAuditResult(log.status_code)}
                 </Badge>
@@ -342,7 +350,7 @@ export function AuditLogsPage() {
                   Code {String(log.status_code)}
                 </div>
               </td>
-              <td className="whitespace-nowrap px-5 py-3 text-xs text-[#777777]">
+              <td className="hidden whitespace-nowrap px-3.5 py-3 text-xs text-[#777777] lg:table-cell lg:px-5">
                 {log.ip_address || "Unknown"}
               </td>
             </tr>
@@ -350,16 +358,60 @@ export function AuditLogsPage() {
         })}
       </DataTable>
     );
+
+    mobileContent = logs.map(function renderMobileAuditLog(log) {
+      let roleText = "";
+      if (log.actor_role) {
+        roleText = " (" + getRoleLabel(log.actor_role) + ")";
+      }
+      return (
+        <div
+          key={log.audit_log_id}
+          className="rounded-2xl border border-[#E9E9E9] bg-white p-4 space-y-2"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-[#171717]">
+                {formatAuditActivity(log.method, log.path)}
+              </div>
+              <div className="mt-0.5 text-xs text-[#777777]">
+                {getActorLabel(log) + roleText}
+              </div>
+            </div>
+            <Badge tone={getStatusTone(Number(log.status_code))} className="shrink-0">
+              {formatAuditResult(log.status_code)}
+            </Badge>
+          </div>
+          <div className="truncate font-mono text-2xs text-[#777777]">
+            {String(log.method || "GET") + " " + String(log.path || "")}
+          </div>
+          <div className="flex items-center justify-between border-t border-[#E9E9E9] pt-2 text-2xs text-[#777777]">
+            <span>{formatSmartDateTime(log.created_at)}</span>
+            <span>{log.ip_address || "Unknown"}</span>
+          </div>
+        </div>
+      );
+    });
   }
 
   return (
-    <PageLayout scroll={true}>
+    <PageLayout scroll="mobile">
       <PageHeader
         title="Audit Log"
         subtitle={getPageDescription("audit-logs")}
       />
       <ErrorBanner message={errorMessage} className="mb-4" />
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white">
+      <div className="space-y-3 md:hidden">
+        {mobileContent}
+        <Pagination
+          totalItems={totalLogs}
+          pageSize={PAGE_SIZE}
+          currentPage={currentPage}
+          onPageChange={setCurrentPage}
+          itemLabel="audit events"
+        />
+      </div>
+      <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E9E9E9] bg-white md:flex">
         <div className="min-h-0 flex-1 overflow-auto">{content}</div>
         <Pagination
           totalItems={totalLogs}

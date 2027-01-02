@@ -120,8 +120,8 @@ export function LoginPage(props) {
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[#F5F5F4] px-4 py-8 select-none">
-      <div className="w-full max-w-sm rounded-2xl border border-[#E9E9E9] bg-white p-6 shadow-sm md:p-8">
+    <div className="flex min-h-dvh w-full items-center justify-center bg-[#F5F5F4] px-4 py-4 sm:py-8 select-none">
+      <div className="w-full max-w-sm rounded-2xl border border-[#E9E9E9] bg-white p-5 shadow-sm sm:p-6 md:p-8">
         {/* Branding header */}
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#171717] text-[#B9F36B] shadow-xs">
@@ -186,7 +186,7 @@ export function LoginPage(props) {
                   onClick={function () {
                     handleKeypadPress(num);
                   }}
-                  className="btn-glossy btn-glossy-secondary flex h-13 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white font-mono text-xl font-bold text-[#171717] shadow-xs hover:border-[#171717] hover:bg-[#EEEEED] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 active:bg-[#171717] active:text-white transition-all cursor-pointer select-none"
+                  className="btn-glossy btn-glossy-secondary flex h-11 sm:h-13 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white font-mono text-xl font-bold text-[#171717] shadow-xs hover:border-[#171717] hover:bg-[#EEEEED] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 active:bg-[#171717] active:text-white transition-all cursor-pointer select-none"
                 >
                   {num}
                 </button>
@@ -195,7 +195,7 @@ export function LoginPage(props) {
             <button
               type="button"
               onClick={handleClear}
-              className="btn-glossy btn-glossy-secondary flex h-13 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white text-xs font-semibold text-[#777777] hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 transition-all cursor-pointer select-none"
+              className="btn-glossy btn-glossy-secondary flex h-11 sm:h-13 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white text-xs font-semibold text-[#777777] hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 transition-all cursor-pointer select-none"
               title="Clear PIN"
             >
               Clear
@@ -205,14 +205,14 @@ export function LoginPage(props) {
               onClick={function () {
                 handleKeypadPress(0);
               }}
-              className="btn-glossy btn-glossy-secondary flex h-13 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white font-mono text-xl font-bold text-[#171717] shadow-xs hover:border-[#171717] hover:bg-[#EEEEED] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 active:bg-[#171717] active:text-white transition-all cursor-pointer select-none"
+              className="btn-glossy btn-glossy-secondary flex h-11 sm:h-13 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white font-mono text-xl font-bold text-[#171717] shadow-xs hover:border-[#171717] hover:bg-[#EEEEED] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 active:bg-[#171717] active:text-white transition-all cursor-pointer select-none"
             >
               0
             </button>
             <button
               type="button"
               onClick={handleBackspace}
-              className="btn-glossy btn-glossy-secondary flex h-13 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white text-[#777777] hover:border-[#171717] hover:bg-[#EEEEED] hover:text-[#171717] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 transition-all cursor-pointer select-none"
+              className="btn-glossy btn-glossy-secondary flex h-11 sm:h-13 items-center justify-center rounded-xl border border-[#E9E9E9] bg-white text-[#777777] hover:border-[#171717] hover:bg-[#EEEEED] hover:text-[#171717] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] active:scale-95 transition-all cursor-pointer select-none"
               title="Backspace"
               aria-label="Backspace"
             >

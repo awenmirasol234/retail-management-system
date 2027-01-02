@@ -75,14 +75,15 @@ Centralized danger and alert color tokens are declared in `frontend/src/index.cs
 ### Proportions & Sizing
 
 1. **Persistent Left Sidebar (`#171717`)**:
-   - Desktop (`>= 1024px`): `w-20` (80px) collapsed, `w-60` (240px) expanded.
-   - Mobile (`< 768px`): Hidden; replaced by fixed `BottomNav` (`h-16`).
+   - Large Tablet & Desktop (`>= 1024px`): `w-20` (80px) collapsed, `w-60` (240px) expanded.
+   - Small Tablet (`768px - 1023px`): Compact `w-20` (80px) icon rail so workspace and tables retain full usability.
+   - Mobile (`< 768px`): Hidden; replaced by fixed `BottomNav` (`h-16`) and `MobileHeader` (`h-14`).
 2. **Central Product Workspace**:
    - Takes remaining horizontal space (`flex-1`).
-   - Pinned search bar and category filter row; product grid scrolls independently (`overflow-y-auto`).
+   - Pinned search bar and category filter row; product grid scrolls independently (`overflow-y-auto`, with bottom clearance when the sticky mobile cart bar is visible).
 3. **Right Transaction Panel**:
-   - Desktop: Dedicated locked column `w-80 xl:w-96` (`border-l border-[#E9E9E9]`).
-   - Collapsible to an icon rail (`w-16`) on smaller viewports.
+   - Tablet & Desktop (`>= 768px`): Dedicated locked column `w-72 lg:w-80 xl:w-96` (`border-l border-[#E9E9E9]`).
+   - Collapsible to an icon rail (`w-16 sm:w-20`) on smaller viewports.
    - Pinned header, independent cart item scroll, and pinned bottom checkout CTA.
 
 ---
@@ -138,7 +139,7 @@ Centralized danger and alert color tokens are declared in `frontend/src/index.cs
 
 ### 4.6 Standard Spacing Rhythm
 All application pages share a uniform spacing scale:
-- **Outer Page Padding**: `p-4 sm:p-6 lg:p-7` (`PageLayout` and `PosPage` catalog workspace).
+- **Outer Page Padding**: `p-4 sm:p-6 lg:p-7` (`PageLayout` and `PageHeader`-driven screens, with non-POS `PageLayout` content capped at `max-w-[1520px]`).
 - **Page Header Margin**: `mb-3 sm:mb-4` (`PageHeader`).
 - **Page Banners / Toolbars / Tab Bars**: `mb-4 sm:mb-5`.
 - **Stat Card Grids**: `gap-3 sm:gap-4`.

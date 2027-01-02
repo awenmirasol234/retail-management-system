@@ -85,7 +85,7 @@ export function InventoryOptionsModal(props) {
 
       <form onSubmit={props.onSubmit} className="space-y-4 border-t border-[#E9E9E9] pt-4">
         <div className="text-xs font-semibold text-[#171717]">Add Selling Option</div>
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
           <Input
             label="Option Name"
             value={props.optionName}
@@ -105,7 +105,7 @@ export function InventoryOptionsModal(props) {
             placeholder="Optional"
           />
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
           <Input
             label="Base Quantity"
             type="number"

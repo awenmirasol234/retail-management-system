@@ -58,22 +58,29 @@ export function MobileHeader(props) {
     fullscreenIcon = <Minimize className="h-4 w-4" />;
   }
 
+  let userTitle = "Staff";
+  if (currentUser && currentUser.full_name) {
+    userTitle = currentUser.full_name + " (" + currentUser.role + ")";
+  } else if (currentUser && currentUser.username) {
+    userTitle = currentUser.username + " (" + currentUser.role + ")";
+  }
+
   return (
-  <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#171717] bg-[#171717] px-4 text-white select-none md:hidden">
-    <div className="flex items-center gap-2.5">
-      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#B9F36B] text-[#171717]">
+  <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#171717] bg-[#171717] px-3 sm:px-4 text-white select-none md:hidden">
+    <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#B9F36B] text-[#171717]">
         <Store className="h-4 w-4" />
       </div>
-      <div>
-        <div className="text-xs font-bold leading-tight">Retail Management</div>
-        <div className="text-2xs text-[#A3A3A3]">{getPageTitle(activePage)}</div>
+      <div className="min-w-0">
+        <div className="truncate text-xs font-bold leading-tight">Retail Management</div>
+        <div className="truncate text-2xs text-[#A3A3A3]">{getPageTitle(activePage)}</div>
       </div>
     </div>
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
       {mobileDrawerElement}
       <div
-        className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-2xs font-semibold text-white"
-        title={currentUser.full_name + " (" + currentUser.role + ")"}
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-2xs font-semibold text-white"
+        title={userTitle}
       >
         {mobileInitials}
       </div>
@@ -82,7 +89,7 @@ export function MobileHeader(props) {
         onClick={toggleFullscreen}
         title={fullscreenTitle}
         aria-label={fullscreenTitle}
-        className="p-1.5 text-[#A3A3A3] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] rounded-lg cursor-pointer transition-colors"
+        className="flex h-8 w-8 items-center justify-center text-[#A3A3A3] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] rounded-lg cursor-pointer transition-colors"
       >
         {fullscreenIcon}
       </button>
@@ -91,7 +98,7 @@ export function MobileHeader(props) {
         onClick={handleLogout}
         title="Sign out"
         aria-label="Sign out"
-        className="p-1.5 text-[#A3A3A3] hover:text-rose-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] rounded-lg cursor-pointer transition-colors"
+        className="flex h-8 w-8 items-center justify-center text-[#A3A3A3] hover:text-rose-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F36B] rounded-lg cursor-pointer transition-colors"
       >
         <LogOut className="h-4 w-4" />
       </button>

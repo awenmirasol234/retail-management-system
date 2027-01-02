@@ -188,7 +188,7 @@ export function LineChart(props) {
             <span className="text-[#171717]">Net Profit</span>
           </div>
         </div>
-        <div className="flex items-center gap-3 font-mono text-2xs text-[#777777]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-[#777777]">
           <span>
             Sales: <strong className="text-[#171717]">{formatPeso(totalSales)}</strong>
           </span>
@@ -213,6 +213,7 @@ export function LineChart(props) {
           aria-label={ariaDescription}
           tabIndex={0}
           onKeyDown={handleKeyDown}
+          onPointerDown={handlePointerMove}
           onPointerMove={handlePointerMove}
           onPointerLeave={function () {
             setHoveredIndex(null);
@@ -335,12 +336,22 @@ export function LineChart(props) {
 
       {/* X-Axis HTML Labels Container */}
       <div className="relative mt-2 ml-14 sm:ml-16 h-5">
-        {tickList.map(function (tick) {
+        {tickList.map(function (tick, tickPosition) {
           let alignClass = "-translate-x-1/2 text-center";
           if (tick.index === 0) {
             alignClass = "translate-x-0 text-left";
           } else if (tick.index === data.length - 1) {
             alignClass = "-translate-x-full text-right";
+          }
+
+          let mobileVisibilityClass = "";
+          if (
+            tickList.length > 4 &&
+            tickPosition !== 0 &&
+            tickPosition !== tickList.length - 1 &&
+            tickPosition !== Math.floor((tickList.length - 1) / 2)
+          ) {
+            mobileVisibilityClass = "hidden sm:inline";
           }
 
           const isHovered = hoveredIndex === tick.index;
@@ -356,10 +367,12 @@ export function LineChart(props) {
               key={tick.item.date || tick.index}
               style={{ left: tick.xPercent + "%" }}
               className={
-                "absolute top-0 font-mono text-3xs transition-colors " +
+                "absolute top-0 whitespace-nowrap font-mono text-3xs transition-colors " +
                 alignClass +
                 " " +
-                textStyle
+                textStyle +
+                " " +
+                mobileVisibilityClass
               }
             >
               {tickDisplay}
