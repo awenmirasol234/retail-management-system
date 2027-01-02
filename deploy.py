@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 from urllib.request import urlopen
@@ -5,22 +6,45 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parent
 
 
-def run(command):
-    subprocess.run(command, cwd=ROOT, check=True)
+def run(command, environment=None):
+    subprocess.run(command, cwd=ROOT, check=True, env=environment)
 
 
 def pull_updates():
     run(["git", "pull", "--ff-only", "origin", "main"])
-    run(["docker", "compose", "pull"])
 
 
-def deploy_backend():
-    run(["docker", "compose", "up", "-d", "--no-deps", "--wait", "backend"])
+def image_environment():
+    environment = os.environ.copy()
+    if not environment.get("IMAGE_TAG"):
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        environment["IMAGE_TAG"] = "sha-" + result.stdout.strip()
+    return environment
 
 
-def deploy_frontend():
-    run(["docker", "compose", "exec", "-T", "frontend", "nginx", "-s", "reload"])
-    run(["docker", "compose", "up", "-d", "--no-deps", "--remove-orphans", "--wait", "frontend"])
+def pull_images(environment):
+    run(["docker", "compose", "pull"], environment)
+
+
+def deploy_backend(environment):
+    run(["docker", "compose", "up", "-d", "--no-deps", "--wait", "backend"], environment)
+
+
+def deploy_frontend(environment):
+    run(
+        ["docker", "compose", "exec", "-T", "frontend", "nginx", "-s", "reload"],
+        environment,
+    )
+    run(
+        ["docker", "compose", "up", "-d", "--no-deps", "--remove-orphans", "--wait", "frontend"],
+        environment,
+    )
 
 
 def smoke_test():
@@ -31,8 +55,10 @@ def smoke_test():
 
 def main():
     pull_updates()
-    deploy_backend()
-    deploy_frontend()
+    environment = image_environment()
+    pull_images(environment)
+    deploy_backend(environment)
+    deploy_frontend(environment)
     smoke_test()
 
 

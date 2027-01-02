@@ -127,8 +127,8 @@ From the repository root, run:
 python deploy.py
 ```
 
-The helper pulls the published images, then starts the services and removes
-orphaned containers.
+The helper pulls the immutable SHA-tagged images for the checked-out commit,
+then starts the services and removes orphaned containers.
 
 ### Operational Commands
 

@@ -76,6 +76,8 @@ Registry (GHCR):
 - `ghcr.io/awenmirasol234/rms-backend`
 - `ghcr.io/awenmirasol234/rms-frontend`
 
+Each image is published with the immutable `sha-<full commit SHA>` tag.
+
 After CI completes successfully, the separate `.github/workflows/cd.yml`
 workflow sends an authenticated `POST` request to `$WEBHOOK_URL/rms` with the
 `X-Webhook-Secret` header. Add these repository secrets in GitHub:
@@ -100,9 +102,9 @@ From the project root on the host running Docker Compose, run:
 python deploy.py
 ```
 
-This pulls the latest published images, updates the backend first, reloads
-Nginx without replacing its container, then updates the frontend. Each service
-is waited on for a healthy status before the deployment continues.
+This pulls the SHA-tagged images for the checked-out commit, updates the backend
+first, reloads Nginx without replacing its container, then updates the frontend.
+Each service is waited on for a healthy status before the deployment continues.
 
 ### Deploying a Specific Release / Tag
 
@@ -112,8 +114,8 @@ is waited on for a healthy status before the deployment continues.
    ```
 2. Pull pinned images and recreate services:
    ```bash
-   IMAGE_TAG=sha-abc1234 docker compose pull
-   IMAGE_TAG=sha-abc1234 docker compose up -d
+   IMAGE_TAG=sha-0123456789abcdef0123456789abcdef01234567 docker compose pull
+   IMAGE_TAG=sha-0123456789abcdef0123456789abcdef01234567 docker compose up -d
    ```
 
 ### Rolling Back to a Previous Build
@@ -121,8 +123,8 @@ is waited on for a healthy status before the deployment continues.
 Set `IMAGE_TAG` to the desired earlier SHA or release tag and re-run:
 
 ```bash
-IMAGE_TAG=sha-previous docker compose pull
-IMAGE_TAG=sha-previous docker compose up -d
+IMAGE_TAG=sha-0123456789abcdef0123456789abcdef01234567 docker compose pull
+IMAGE_TAG=sha-0123456789abcdef0123456789abcdef01234567 docker compose up -d
 ```
 *Note: SQLite data in `rms-data` is preserved during rollbacks.*
 
